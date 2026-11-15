@@ -1,9 +1,7 @@
 package ui;
 
 import java.awt.*;
-import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
-import java.util.Random;
 
 final class UiPaint {
     static final Color TEXT=new Color(247,230,190);
