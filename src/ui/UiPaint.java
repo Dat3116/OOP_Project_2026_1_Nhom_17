@@ -15,7 +15,7 @@ final class UiPaint {
     private static final Font DISPLAY=loadDisplay();
     private UiPaint() {}
     private static Font loadDisplay() {
-        String path="/assets/fonts/ui-bold.ttf";
+        String path="/resources/fonts/ui-bold.ttf";
         try {
             java.io.InputStream resource=UiPaint.class.getResourceAsStream(path);
             try(java.io.InputStream stream=resource!=null?resource:new java.io.FileInputStream("src"+path)) {

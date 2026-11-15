@@ -8,7 +8,7 @@ import map.*;
 
 public final class DienBienPhuMap extends GameMap {
     public DienBienPhuMap() {
-        super("dien-bien","/assets/map.png", roads(),slots(),trenches());
+        super("dien-bien","/resources/map.png", roads(),slots(),trenches());
     }
 
     private static List<Path> roads() {

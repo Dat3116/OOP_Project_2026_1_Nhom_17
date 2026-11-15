@@ -147,7 +147,7 @@ public final class MapRenderer {
     }
 
     private void restoreSmokeRegion() {
-        try(InputStream stream=open("/assets/ambient/smoke-restoration.png")) {
+        try(InputStream stream=open("/resources/ambient/smoke-restoration.png")) {
             BufferedImage patch=ImageIO.read(stream);
             if(patch==null||patch.getWidth()!=294||patch.getHeight()!=163) return;
             Graphics2D g=image.createGraphics();

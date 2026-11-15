@@ -19,7 +19,7 @@ final class PaintedSkin {
     private PaintedSkin() {}
 
     private static BufferedImage load(String name,boolean trim) {
-        String path="/assets/ui/"+name;
+        String path="/resources/ui/"+name;
         try {
             InputStream resource=PaintedSkin.class.getResourceAsStream(path);
             try(InputStream stream=resource!=null?resource:new FileInputStream("src"+path)) {
