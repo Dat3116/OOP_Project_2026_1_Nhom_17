@@ -1,0 +1,189 @@
+package map;
+
+import java.awt.AlphaComposite;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RadialGradientPaint;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Path2D;
+import java.awt.image.BufferedImage;
+import java.util.Random;
+
+public final class AmbientEffects {
+    public static final boolean ENABLE_AMBIENT_EFFECTS=Boolean.parseBoolean(
+        System.getProperty("td.ambient","true"));
+
+    private static final int SMOKE_COUNT=24;
+    private static final double SMOKE_PERIOD=0.58;
+    private static final double SMOKE_LIFE=SMOKE_COUNT*SMOKE_PERIOD;
+    private static final double FLIGHT_TIME=20;
+    private static final double DUST_LIFE=3.8;
+    private static final double[][] DISTANT_SITES={{543,86},{753,85},{1161,83}};
+    private static final float[] CLOUD_STOPS={0,.48f,.76f,1};
+
+    private final AffineTransform spriteTransform=new AffineTransform();
+    private final Random weather=new Random();
+    private final BufferedImage[] smoke,dust;
+    private final BufferedImage aircraft;
+    private double time,flightAt,dustAt,flightHeight;
+    private boolean westbound,secondPlane;
+    private int dustSite;
+
+    public AmbientEffects() {
+        smoke=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(46,44,42),new Color(94,91,85)):null;
+        dust=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(113,101,82),new Color(171,151,114)):null;
+        aircraft=ENABLE_AMBIENT_EFFECTS?makeAircraft():null;
+        reset();
+    }
+
+    public void reset() {
+        time=0;
+        flightAt=5+weather.nextDouble()*6;
+        dustAt=3+weather.nextDouble()*4;
+        chooseFlight();
+        dustSite=weather.nextInt(DISTANT_SITES.length);
+    }
+
+    public void update(double seconds) {
+        time+=seconds;
+        if(time>flightAt+FLIGHT_TIME) {
+            flightAt=time+22+weather.nextDouble()*22;
+            chooseFlight();
+        }
+        if(time>dustAt+DUST_LIFE) {
+            dustAt=time+9+weather.nextDouble()*13;
+            dustSite=(dustSite+1+weather.nextInt(DISTANT_SITES.length-1))%DISTANT_SITES.length;
+        }
+    }
+
+    private void chooseFlight() {
+        westbound=weather.nextBoolean();
+        secondPlane=weather.nextDouble()<.4;
+        flightHeight=20+weather.nextDouble()*5;
+    }
+
+    public void draw(Graphics2D graphics,boolean restoredBackground) {
+        if(!ENABLE_AMBIENT_EFFECTS) return;
+        Graphics2D layer=(Graphics2D)graphics.create();
+        layer.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        drawAircraft(layer);
+        drawDistantDust(layer);
+        if(restoredBackground) drawSmoke(layer);
+        layer.dispose();
+    }
+
+    private void drawSmoke(Graphics2D g) {
+        double firstAge=time%SMOKE_PERIOD;
+        long newest=(long)(time/SMOKE_PERIOD);
+        for(int i=SMOKE_COUNT-1;i>=0;i--) {
+            double age=firstAge+i*SMOKE_PERIOD;
+            double t=age/SMOKE_LIFE;
+            long puff=newest-i;
+            double phase=puff*1.73;
+            double spread=7+43*t;
+            double x=403-134*Math.pow(t,1.47)+Math.sin(phase+age*.62)*spread*.20;
+            double y=106-123*t+Math.cos(phase)*spread*.13;
+            double alpha=.67*fade(t,.035,.48);
+            drawSprite(g,smoke[Math.floorMod(puff,smoke.length)],x,y,spread,spread*.86,alpha);
+        }
+    }
+
+    private void drawAircraft(Graphics2D g) {
+        double progress=(time-flightAt)/FLIGHT_TIME;
+        if(progress<=0||progress>=1) return;
+        drawPlane(g,progress,0,1);
+        if(secondPlane) drawPlane(g,progress-.055,-4,.76);
+    }
+
+    private void drawPlane(Graphics2D g,double progress,int altitudeOffset,double scale) {
+        if(progress<=0||progress>=1) return;
+        double x=westbound?1135-888*progress:247+888*progress;
+        double y=flightHeight+altitudeOffset+Math.sin(progress*7)*2;
+        double width=22*scale*(.88+.16*Math.sin(progress*Math.PI));
+        double height=width*aircraft.getHeight()/aircraft.getWidth();
+        drawSprite(g,aircraft,x,y,westbound?-width:width,height,.81*fade(progress,.11,.13));
+    }
+
+    private void drawDistantDust(Graphics2D g) {
+        double age=time-dustAt;
+        if(age<0||age>=DUST_LIFE) return;
+        double x=DISTANT_SITES[dustSite][0],y=DISTANT_SITES[dustSite][1];
+        if(age<.22) {
+            float alpha=(float)(.78*(1-age/.22));
+            g.setComposite(AlphaComposite.SrcOver.derive(alpha));
+            g.setColor(new Color(211,164,94));
+            g.fillOval((int)x-3,(int)y-3,6,4);
+            g.setColor(new Color(246,213,150));
+            g.fillOval((int)x-1,(int)y-2,3,2);
+        }
+        for(int i=0;i<5;i++) {
+            double elapsed=age-.09*i;
+            if(elapsed<=0) continue;
+            double t=elapsed/DUST_LIFE;
+            double size=4+17*t;
+            drawSprite(g,dust[i%dust.length],x+(i-2)*(2+2*t)-2*t,y-1-11*t,
+                size,size*.74,.54*fade(t,.05,.73));
+        }
+    }
+
+    private static double fade(double t,double enter,double exit) {
+        return Math.min(1,t/enter)*Math.min(1,(1-t)/exit);
+    }
+
+    private void drawSprite(Graphics2D g,BufferedImage sprite,double x,double y,
+            double width,double height,double opacity) {
+        if(opacity<=0) return;
+        spriteTransform.setToTranslation(x-width/2,y-height/2);
+        spriteTransform.scale(width/sprite.getWidth(),height/sprite.getHeight());
+        g.setComposite(AlphaComposite.SrcOver.derive((float)opacity));
+        g.drawImage(sprite,spriteTransform,null);
+    }
+
+    private static BufferedImage[] makeClouds(Color shadow,Color light) {
+        var sprites=new BufferedImage[6];
+        var random=new Random(1954);
+        for(int i=0;i<sprites.length;i++) {
+            BufferedImage cloud=new BufferedImage(64,64,BufferedImage.TYPE_INT_ARGB_PRE);
+            Graphics2D g=cloud.createGraphics();
+            for(int lobe=0;lobe<12;lobe++) {
+                double angle=random.nextDouble()*Math.PI*2;
+                double distance=lobe==0?0:6+random.nextDouble()*11;
+                float x=(float)(32+Math.cos(angle)*distance);
+                float y=(float)(32+Math.sin(angle)*distance);
+                float radius=10+random.nextFloat()*10;
+                Color tone=lobe%4==1?light:shadow;
+                Color[] stops={withAlpha(tone,200),withAlpha(tone,135),
+                    withAlpha(tone,66),withAlpha(tone,0)};
+                g.setPaint(new RadialGradientPaint(x,y,radius,CLOUD_STOPS,stops));
+                g.fillRect((int)(x-radius),(int)(y-radius),(int)(radius*2+2),(int)(radius*2+2));
+            }
+            g.dispose();
+            sprites[i]=cloud;
+        }
+        return sprites;
+    }
+
+    private static Color withAlpha(Color color,int alpha) {
+        return new Color(color.getRed(),color.getGreen(),color.getBlue(),alpha);
+    }
+
+    private static BufferedImage makeAircraft() {
+        BufferedImage plane=new BufferedImage(96,38,BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g=plane.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        var body=new Path2D.Double();
+        body.moveTo(4,19);body.lineTo(8,12);body.lineTo(17,12);body.lineTo(23,17);
+        body.lineTo(43,17);body.lineTo(33,7);body.lineTo(44,6);body.lineTo(64,17);
+        body.quadTo(83,16,91,22);body.quadTo(82,26,66,25);
+        body.lineTo(48,34);body.lineTo(38,33);body.lineTo(48,25);
+        body.lineTo(21,23);body.lineTo(9,25);body.closePath();
+        g.setColor(new Color(49,54,55));
+        g.fill(body);
+        g.setColor(new Color(112,119,115));
+        g.drawLine(24,18,76,19);
+        g.fillOval(74,18,9,3);
+        g.dispose();
+        return plane;
+    }
+}

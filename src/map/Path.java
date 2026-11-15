@@ -1,0 +1,111 @@
+package map;
+
+import java.awt.geom.FlatteningPathIterator;
+import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
+import java.awt.geom.Point2D;
+import java.util.ArrayList;
+import java.util.List;
+
+public final class Path {
+    private final List<Point2D.Double> points=new ArrayList<>();
+    private final double[] distances;
+    private final double length;
+    private final Path2D.Double shape=new Path2D.Double();
+
+    public Path(List<Point2D.Double> waypoints) {
+        if(waypoints==null||waypoints.size()<2) throw new IllegalArgumentException("Need at least two points");
+        for(Point2D.Double point:waypoints) {
+            if(point==null||!Double.isFinite(point.x)||!Double.isFinite(point.y))
+                throw new IllegalArgumentException("Invalid point");
+            if(points.isEmpty()||points.get(points.size()-1).distance(point)>0.000001)
+                points.add(new Point2D.Double(point.x,point.y));
+        }
+        if(points.size()<2) throw new IllegalArgumentException("Path must have positive length");
+        distances=new double[points.size()];
+        for(int i=1;i<points.size();i++) distances[i]=distances[i-1]+points.get(i-1).distance(points.get(i));
+        length=distances[distances.length-1];
+        shape.moveTo(points.get(0).x,points.get(0).y);
+        for(int i=1;i<points.size();i++) shape.lineTo(points.get(i).x,points.get(i).y);
+    }
+
+    public static Path smooth(double... xy) {
+        if(xy.length<4||xy.length%2!=0) throw new IllegalArgumentException("Need x,y pairs");
+        for(double value:xy) if(!Double.isFinite(value)) throw new IllegalArgumentException("Invalid coordinate");
+        Path2D.Double curve=new Path2D.Double();
+        curve.moveTo(xy[0],xy[1]);
+        for(int i=2;i<xy.length-2;i+=2) {
+            double endX=(xy[i]+xy[i+2])/2;
+            double endY=(xy[i+1]+xy[i+3])/2;
+            curve.quadTo(xy[i],xy[i+1],endX,endY);
+        }
+        curve.lineTo(xy[xy.length-2],xy[xy.length-1]);
+        FlatteningPathIterator iterator=new FlatteningPathIterator(curve.getPathIterator(null),0.5);
+        List<Point2D.Double> samples=new ArrayList<>();
+        double[] values=new double[6];
+        while(!iterator.isDone()) {
+            int type=iterator.currentSegment(values);
+            if(type==PathIterator.SEG_MOVETO||type==PathIterator.SEG_LINETO)
+                samples.add(new Point2D.Double(values[0],values[1]));
+            iterator.next();
+        }
+        return new Path(samples);
+    }
+
+    public double getLength() { return length; }
+    public Point2D.Double getStart() { return copy(points.get(0)); }
+    public Point2D.Double getEnd() { return copy(points.get(points.size()-1)); }
+
+    public Point2D.Double getPointAtProgress(double progress) {
+        if(!Double.isFinite(progress)) throw new IllegalArgumentException("Invalid progress");
+        return getPointAtDistance(Math.max(0,Math.min(1,progress))*length);
+    }
+
+    public Point2D.Double getPointAtDistance(double distance) {
+        if(!Double.isFinite(distance)) throw new IllegalArgumentException("Invalid distance");
+        if(distance<=0) return getStart();
+        if(distance>=length) return getEnd();
+        int i=segmentAt(distance);
+        double ratio=(distance-distances[i-1])/(distances[i]-distances[i-1]);
+        Point2D.Double a=points.get(i-1),b=points.get(i);
+        return new Point2D.Double(a.x+(b.x-a.x)*ratio,a.y+(b.y-a.y)*ratio);
+    }
+
+    private int segmentAt(double distance) {
+        int low=1,high=distances.length-1;
+        while(low<high) {
+            int middle=(low+high)/2;
+            if(distances[middle]<distance) low=middle+1;
+            else high=middle;
+        }
+        return low;
+    }
+
+    public double getDirectionAtDistance(double distance) {
+        Point2D.Double before=getPointAtDistance(distance-5),after=getPointAtDistance(distance+5);
+        return Math.atan2(after.y-before.y,after.x-before.x);
+    }
+
+    public void draw(java.awt.Graphics2D graphics) { graphics.draw(shape); }
+
+    public double distanceTo(Point2D point) {
+        double best=Double.MAX_VALUE;
+        for(int i=1;i<points.size();i++) {
+            Point2D.Double a=points.get(i-1),b=points.get(i);
+            best=Math.min(best,java.awt.geom.Line2D.ptSegDist(a.x,a.y,b.x,b.y,point.getX(),point.getY()));
+        }
+        return best;
+    }
+
+    public List<Point2D.Double> getWaypoints() {
+        List<Point2D.Double> result=new ArrayList<>();
+        for(Point2D.Double point:points) result.add(copy(point));
+        return java.util.Collections.unmodifiableList(result);
+    }
+
+    public Path2D.Double toShape() {
+        return (Path2D.Double)shape.clone();
+    }
+
+    private Point2D.Double copy(Point2D.Double point) { return new Point2D.Double(point.x,point.y); }
+}
