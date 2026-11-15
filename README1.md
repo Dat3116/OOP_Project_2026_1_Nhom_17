@@ -1,7 +1,3 @@
-# TD-OOP
-
-Game thủ thành viết bằng Java Swing. README này dùng cho bản V33. Mở thư mục `TowerDefense` trong VS Code, dùng JDK 17 trở lên và chạy `src/main/Main.java`.
-
 ## Các lớp có sẵn
 
 | Lớp | Object lấy từ đâu | Dùng để làm gì |
