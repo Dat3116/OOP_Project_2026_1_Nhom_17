@@ -63,6 +63,8 @@ public final class EngineUI {
                 new MenuButton("Tiếp tục",UiIcon.PLAY,460,235,360,70,game::resume),
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,460,335,360,70,game::showSettings),
                 new MenuButton("Về sảnh",UiIcon.HOME,460,435,360,70,game::requestMainMenu));
+            case VICTORY -> List.of();
+            case GAME_OVER -> List.of();
         });
     }
 
