@@ -602,7 +602,6 @@ public final class CombatModule implements GameModule {
         if (game.getDifficulty() == Difficulty.EASY) {
             return "Không giới hạn số tháp";
         }
-        String difficultyName = game.getDifficulty() == Difficulty.HARD ? "Khó" : "Thường";
         String summary = " Hỏa điểm "
             + getTowerCount(TowerType.TRENCH_POST) + "/"
             + getTowerTypeLimit(TowerType.TRENCH_POST) + " · Trung liên "
