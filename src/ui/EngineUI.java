@@ -63,8 +63,10 @@ public final class EngineUI {
                 new MenuButton("Tiếp tục",UiIcon.PLAY,460,235,360,70,game::resume),
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,460,335,360,70,game::showSettings),
                 new MenuButton("Về sảnh",UiIcon.HOME,460,435,360,70,game::requestMainMenu));
-            case VICTORY -> List.of();
-            case GAME_OVER -> List.of();
+            case VICTORY,GAME_OVER -> List.of(
+                new MenuButton("Chơi lại",UiIcon.PLAY,420,420,205,64,
+                    ()->game.startGame(game.getDifficulty())),
+                new MenuButton("Về sảnh",UiIcon.HOME,655,420,205,64,game::showMainMenu));
         });
     }
 
@@ -214,6 +216,17 @@ public final class EngineUI {
             String title=game.getConfirmation()==Game.Confirmation.EXIT?"THOÁT GAME?":"VỀ SẢNH?";
             UiPaint.display(g,title,640,239,27);
             UiPaint.centered(g,game.getConfirmation()==Game.Confirmation.EXIT?"Bạn muốn đóng trò chơi?":"Bạn muốn kết thúc trận và về sảnh?",
+                640,350,UiPaint.BODY.deriveFont(Font.BOLD,17f),new Color(72,58,37));
+        }
+        if(state==GameState.VICTORY||state==GameState.GAME_OVER) {
+            g.setColor(new Color(8,14,8,190));
+            g.fillRect(0,0,1280,720);
+            g.drawImage(confirmPanel,350,220,null);
+            g.drawImage(confirmTitle,450,195,null);
+            boolean victory=state==GameState.VICTORY;
+            UiPaint.display(g,victory?"CHIẾN THẮNG!":"THẤT BẠI!",640,239,27);
+            UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công."
+                :"Căn cứ đã thất thủ.",
                 640,350,UiPaint.BODY.deriveFont(Font.BOLD,17f),new Color(72,58,37));
         }
         for(MenuButton button:buttons(game)) button.draw(g);

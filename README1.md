@@ -55,6 +55,6 @@ Engine cập nhật các toán lính mỗi tick. Phần của thành viên 2 g�
 
 ## Thành viên 3 — HUD, wave, tiền và âm thanh
 
-- **HUD và wave** — Giữ máu căn cứ, tiền và wave trong lớp quản lý trận. Cập nhật qua `update(...)` và vẽ qua `renderOverlay(...)`. `GameState` đang dùng cho các màn hình và tạm dừng. Có thể dùng `game.getEnemyCount()` để hiển thị tổng enemy nếu module combat triển khai `getEnemyCount()`. Số tổng có tính enemy thử khi Debug đang tạo enemy.
-- **Mua và nâng cấp** — Nhận `TowerSlot` qua `onSlotSelected(slot)`, kiểm tra tiền, gọi phần chiến đấu rồi trừ tiền khi thao tác thành công. Thống nhất với thành viên 2 các lệnh sinh enemy, mua/nâng cấp tháp và cách báo quái chết hoặc lọt căn cứ. `CombatSystem`, `WaveManager`, `EconomyManager` và `GameUI` là tên lớp đề xuất trong phân công.
-- **Âm thanh** — Truyền cùng object `game.getAudioSettings()` vào lớp phát âm thanh. Dùng `settings.getMusicVolume()` cho nhạc nền và `settings.getEffectsVolume()` cho tiếng hiệu ứng. Cả hai trả 0–100, mặc định 70. Để nhạc đổi âm lượng ngay trong Cài đặt, phần âm thanh cần đọc giá trị ở menu, chẳng hạn qua Swing Timer riêng. `GameModule.update(...)` chỉ chạy khi trận đang chơi.
+- **HUD, wave và kinh tế** — `CombatModule` hiện quản lý tiền, mạng, quái và tháp; game có 5 đợt, mỗi đợt 8 quái. `GameState` chuyển sang `VICTORY` hoặc `GAME_OVER` khi trận kết thúc.
+- **Mua và nâng cấp** — Nhận `TowerSlot` qua `onSlotSelected(slot)`. `CombatModule` xử lý mua, nâng cấp, bán và hoàn tiền.
+- **Âm thanh** — `AudioSettings` và hai thanh âm lượng đã có; cần nối chúng với phần phát nhạc/hiệu ứng để thay đổi âm lượng có tác dụng thực tế. `GameModule.update(...)` chỉ chạy khi trận đang chơi.

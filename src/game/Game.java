@@ -151,6 +151,16 @@ public final class Game {
         for(GameModule module:modules) module.onMapStarted(map);
     }
 
+    public void finishGame(GameState result) {
+        requireEdt();
+        if(result!=GameState.VICTORY&&result!=GameState.GAME_OVER)
+            throw new IllegalArgumentException("Invalid end-game state");
+        if(state==GameState.PLAYING) {
+            state=result;
+            hoveredSlot=null;
+        }
+    }
+
     public void showLevelSelect() {
         requireEdt();
         endSession();
@@ -209,7 +219,10 @@ public final class Game {
         if(!Double.isFinite(deltaSeconds)||deltaSeconds<0) throw new IllegalArgumentException("Invalid time");
         if(state!=GameState.PLAYING) return;
         squads.update(deltaSeconds);
-        for(GameModule module:modules) module.update(deltaSeconds);
+        for(GameModule module:modules) {
+            if(state!=GameState.PLAYING) break;
+            module.update(deltaSeconds);
+        }
     }
 
     public void render(Graphics2D g) {
