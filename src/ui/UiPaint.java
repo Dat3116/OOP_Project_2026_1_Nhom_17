@@ -11,6 +11,8 @@ final class UiPaint {
     static final Font LABEL=new Font(Font.SANS_SERIF,Font.BOLD,17);
 
     private static final Font DISPLAY=loadDisplay();
+    private static final Color TOOLTIP_BACKGROUND=new Color(30,36,25,241);
+    private static final Color TOOLTIP_EDGE=new Color(163,131,77);
     private UiPaint() {}
     private static Font loadDisplay() {
         String path="/resources/fonts/ui-bold.ttf";
@@ -54,5 +56,13 @@ final class UiPaint {
     static void centered(Graphics2D g,String text,int x,int y,Font font,Color color) {
         g.setFont(font);g.setColor(color);
         g.drawString(text,x-g.getFontMetrics().stringWidth(text)/2,y);
+    }
+
+    static void tooltip(Graphics2D g,String text,Rectangle bounds) {
+        g.setColor(TOOLTIP_BACKGROUND);
+        g.fillRoundRect(bounds.x,bounds.y,bounds.width,bounds.height,10,10);
+        g.setColor(TOOLTIP_EDGE);
+        g.drawRoundRect(bounds.x,bounds.y,bounds.width,bounds.height,10,10);
+        centered(g,text,bounds.x+bounds.width/2,bounds.y+22,BODY,TEXT);
     }
 }

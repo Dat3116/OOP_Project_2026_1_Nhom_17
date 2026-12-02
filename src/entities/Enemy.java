@@ -12,6 +12,7 @@ public class Enemy {
     private final int maxHp;
     private final double speed;
     private final int reward;
+    private final int attackDamage;
     private final Path path;
 
     private double x;
@@ -20,27 +21,40 @@ public class Enemy {
     private int hp;
     private boolean reachedEnd;
 
+    public record Modifiers(double health,double speed,double damage) {
+        public static final Modifiers BASE=new Modifiers(1,1,1);
+    }
+
     public Enemy(EnemyType type, double x, double y) {
-        this(type, new Point2D.Double(x, y), null, false);
+        this(type,x,y,Modifiers.BASE);
+    }
+
+    protected Enemy(EnemyType type,double x,double y,Modifiers modifiers) {
+        this(type,new Point2D.Double(x,y),null,false,modifiers);
     }
 
     public Enemy(EnemyType type, Path path) {
-        this(type, startOf(path), Objects.requireNonNull(path, "path"), false);
+        this(type,path,Modifiers.BASE);
+    }
+
+    public Enemy(EnemyType type,Path path,Modifiers modifiers) {
+        this(type,startOf(path),Objects.requireNonNull(path,"path"),false,modifiers);
     }
 
     public Enemy(EnemyType type, List<Point2D.Double> waypoints) {
-        this(type, startOf(waypoints), pathFrom(waypoints), waypoints.size() == 1);
+        this(type,startOf(waypoints),pathFrom(waypoints),waypoints.size()==1,Modifiers.BASE);
     }
 
-    private Enemy(EnemyType type, Point2D.Double start, Path path, boolean reachedEnd) {
+    private Enemy(EnemyType type,Point2D.Double start,Path path,boolean reachedEnd,Modifiers modifiers) {
         this.type = Objects.requireNonNull(type, "type");
         if (start == null || !Double.isFinite(start.x) || !Double.isFinite(start.y)) {
             throw new IllegalArgumentException("Invalid start point");
         }
-        maxHp = type.getMaxHp();
+        maxHp = (int)Math.round(type.getMaxHp()*modifiers.health());
         hp = maxHp;
-        speed = type.getSpeed() * FRAMES_PER_SECOND;
+        speed = type.getSpeed()*FRAMES_PER_SECOND*modifiers.speed();
         reward = type.getReward();
+        attackDamage=(int)Math.round(type.getAttackDamage()*modifiers.damage());
         this.path = path;
         x = start.x;
         y = start.y;
@@ -107,6 +121,12 @@ public class Enemy {
 
     public int getReward() {
         return reward;
+    }
+
+    public int getAttackDamage() { return attackDamage; }
+
+    public double getRouteHeading() {
+        return path==null?Double.NaN:path.getForwardHeading(distance);
     }
 
     public void move(double deltaTime) {

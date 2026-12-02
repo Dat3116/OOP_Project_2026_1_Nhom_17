@@ -1,5 +1,6 @@
 package ui;
 
+import audio.GameAudio.Cue;
 import game.*;
 import java.awt.*;
 import java.awt.event.KeyEvent;
@@ -13,6 +14,10 @@ public final class EngineUI {
     private static final int MAIN_BUTTON_WIDTH=360;
     private static final int MAIN_BUTTON_X=MAIN_CENTER_X-MAIN_BUTTON_WIDTH/2;
     private static final int LOGO_WIDTH=640;
+    private static final Color INK=new Color(58,43,25);
+    private static final Color VEIL=new Color(12,22,17,132);
+    private static final Color MODAL_VEIL=new Color(10,17,13,183);
+    private static final Font MODAL_BODY=UiPaint.BODY.deriveFont(Font.BOLD,17f);
     private final EnumMap<GameState,List<MenuButton>> screens=new EnumMap<>(GameState.class);
     private final BufferedImage backdrop=PaintedSkin.background();
     private final BufferedImage logo=PaintedSkin.logo(LOGO_WIDTH,182);
@@ -21,30 +26,48 @@ public final class EngineUI {
     private final BufferedImage settingsTitle=PaintedSkin.button(350,70,false);
     private final BufferedImage confirmTitle=PaintedSkin.wood(380,64);
     private final BufferedImage difficultyPanel=PaintedSkin.panel(840,460);
-    private final BufferedImage settingsPanel=PaintedSkin.panel(580,430);
-    private final BufferedImage pausePanel=PaintedSkin.panel(500,440);
+    private final BufferedImage settingsPanel=PaintedSkin.panel(580,446);
+    private final BufferedImage pausePanel=PaintedSkin.panel(620,440);
     private final BufferedImage confirmPanel=PaintedSkin.panel(580,300);
     private final VolumeSlider musicSlider,effectsSlider;
-    private List<MenuButton> confirmationButtons;
+    private final AudioSettings audio;
+    private final EnumMap<Game.Confirmation,List<MenuButton>> confirmationButtons=new EnumMap<>(Game.Confirmation.class);
+    private final MenuButton mute,unmute;
+    private List<MenuButton> settingsAudible,settingsMuted;
+    private final EnumMap<GameState,Shape> titles=new EnumMap<>(GameState.class);
+    private final Shape returnTitle=UiPaint.displayShape("VỀ SẢNH?",640,239,28);
+    private final Shape exitTitle=UiPaint.displayShape("THOÁT GAME?",640,239,28);
     private MenuButton pressed;
     private VolumeSlider focusedSlider,draggingSlider;
     private GameState lastState;
     private Game.Confirmation lastConfirmation=Game.Confirmation.NONE;
     private boolean hovered;
     private double screenAge=1;
+    private double confirmationAge;
+    private final Rectangle pauseTip=new Rectangle(1069,74,189,34);
 
     public EngineUI(AudioSettings audio) {
-        musicSlider=new VolumeSlider("Nhạc nền",580,300,245,audio,true);
-        effectsSlider=new VolumeSlider("Hiệu ứng",580,399,245,audio,false);
+        this.audio=audio;
+        musicSlider=new VolumeSlider("Nhạc nền",570,266,244,audio,true);
+        effectsSlider=new VolumeSlider("Hiệu ứng",570,347,244,audio,false);
+        mute=new MenuButton("Tắt tiếng",UiIcon.MUTE,518,408,244,48,()->audio.setMuted(true));
+        unmute=new MenuButton("Bật tiếng",UiIcon.SOUND,518,408,244,48,()->audio.setMuted(false));
+        titles.put(GameState.LEVEL_SELECT,UiPaint.displayShape("CHỌN ĐỘ KHÓ",640,143,32));
+        titles.put(GameState.SETTINGS,UiPaint.displayShape("CÀI ĐẶT",640,157,32));
+        titles.put(GameState.PAUSED,UiPaint.displayShape("TẠM DỪNG",640,158,32));
+        titles.put(GameState.VICTORY,UiPaint.displayShape("CHIẾN THẮNG",640,239,28));
+        titles.put(GameState.GAME_OVER,UiPaint.displayShape("THẤT BẠI",640,239,28));
     }
 
     private List<MenuButton> buttons(Game game) {
         if(game.isConfirming()) {
-            if(confirmationButtons==null) confirmationButtons=List.of(
-                new MenuButton("Hủy",null,425,414,200,66,game::cancelConfirmation),
-                new MenuButton("Đồng ý",null,655,414,200,66,game::confirmAction));
-            return confirmationButtons;
+            return confirmationButtons.computeIfAbsent(game.getConfirmation(),action->List.of(
+                new MenuButton("Hủy",UiIcon.BACK,418,414,213,62,game::cancelConfirmation),
+                new MenuButton(action==Game.Confirmation.EXIT?"Thoát game":"Về sảnh",
+                    action==Game.Confirmation.EXIT?UiIcon.POWER:UiIcon.HOME,
+                    649,414,213,62,game::confirmAction)));
         }
+        if(game.getState()==GameState.SETTINGS) return settingsButtons(game);
         return screens.computeIfAbsent(game.getState(),state->switch(state) {
             case MAIN_MENU -> List.of(
                 new MenuButton("Bắt đầu",UiIcon.PLAY,MAIN_BUTTON_X,310,MAIN_BUTTON_WIDTH,74,game::showLevelSelect),
@@ -55,8 +78,7 @@ public final class EngineUI {
                 new MenuButton("Thường",null,525,215,230,270,()->game.startGame(Difficulty.NORMAL),true),
                 new MenuButton("Khó",null,780,215,230,270,()->game.startGame(Difficulty.HARD),true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,525,270,56,game::showMainMenu));
-            case SETTINGS -> List.of(
-                new MenuButton("Quay lại",UiIcon.BACK,495,492,290,60,game::closeSettings));
+            case SETTINGS -> throw new IllegalStateException("Settings buttons are dynamic");
             case PLAYING -> List.of(
                 new MenuButton("",UiIcon.MENU,1202,20,56,48,game::pause));
             case PAUSED -> List.of(
@@ -70,6 +92,15 @@ public final class EngineUI {
         });
     }
 
+    private List<MenuButton> settingsButtons(Game game) {
+        if(settingsAudible==null) {
+            MenuButton back=new MenuButton("Quay lại",UiIcon.BACK,495,490,290,58,game::closeSettings);
+            settingsAudible=List.of(mute,back);
+            settingsMuted=List.of(unmute,back);
+        }
+        return audio.isMuted()?settingsMuted:settingsAudible;
+    }
+
     private void syncState(Game game) {
         if(lastState==game.getState()&&lastConfirmation==game.getConfirmation()) return;
         if(pressed!=null) pressed.setHeld(false);
@@ -78,8 +109,12 @@ public final class EngineUI {
         focusedSlider=null;
 
         boolean changedScreen=lastState!=game.getState();
+        boolean changedConfirmation=lastConfirmation!=game.getConfirmation();
         lastState=game.getState();
         lastConfirmation=game.getConfirmation();
+        if(changedScreen&&lastState==GameState.VICTORY) audio.getPlayback().play(Cue.VICTORY);
+        if(changedScreen&&lastState==GameState.GAME_OVER) audio.getPlayback().play(Cue.DEFEAT);
+        if(changedConfirmation) confirmationAge=0;
         if(changedScreen) {
             screenAge=0;
             for(MenuButton button:buttons(game)) button.reset();
@@ -89,6 +124,7 @@ public final class EngineUI {
     public void update(double seconds,Game game) {
         syncState(game);
         screenAge+=seconds;
+        confirmationAge+=seconds;
         Point2D pointer=game.getPointer();
         hovered=false;
         for(MenuButton button:buttons(game)) {
@@ -97,7 +133,7 @@ public final class EngineUI {
             button.update(seconds,over);
             button.setHeld(button==pressed&&over);
         }
-        if(game.getState()==GameState.SETTINGS) {
+        if(game.getState()==GameState.SETTINGS&&!game.isConfirming()) {
             musicSlider.updateHover(pointer);
             effectsSlider.updateHover(pointer);
             hovered|=musicSlider.contains(pointer)||effectsSlider.contains(pointer);
@@ -143,14 +179,17 @@ public final class EngineUI {
         if(draggingSlider!=null) {
             draggingSlider.dragTo(point);
             draggingSlider=null;
+            audio.getPlayback().play(Cue.CLICK);
         }
 
         MenuButton button=pressed;
         pressed=null;
         if(button==null) return;
         button.setHeld(false);
-        if(buttons(game).contains(button)&&button.contains(point)) {
+        if(buttons(game).contains(button)&&button.contains(point)&&button.isEnabled()) {
+            if(button!=unmute) audio.getPlayback().play(Cue.CLICK);
             button.activate();
+            if(button==unmute) audio.getPlayback().play(Cue.CLICK);
             syncState(game);
         }
     }
@@ -177,60 +216,68 @@ public final class EngineUI {
         syncState(game);
         Graphics2D g=(Graphics2D)graphics.create();
         GameState state=game.getState();
-        if(state==GameState.LEVEL_SELECT||state==GameState.SETTINGS||state==GameState.PAUSED) {
-            float fade=(float)Math.min(1,screenAge/.16);
-            fade=fade*fade*(3-2*fade);
-            g.setColor(new Color(8,20,13,(int)(135*fade)));
-            g.fillRect(0,0,1280,720);
-            g.setComposite(AlphaComposite.SrcOver.derive(fade));
+        if(game.isConfirming()) {
+            g.setComposite(AlphaComposite.SrcOver.derive(fade(confirmationAge)));
+            veil(g,MODAL_VEIL);
+            g.drawImage(confirmPanel,350,220,null);
+            g.drawImage(confirmTitle,450,195,null);
+            boolean exit=game.getConfirmation()==Game.Confirmation.EXIT;
+            UiPaint.paintDisplay(g,exit?exitTitle:returnTitle);
+            UiIcon icon=exit?UiIcon.POWER:UiIcon.HOME;
+            icon.draw(g,640,305,37,INK);
+            UiPaint.centered(g,exit?"Bạn muốn đóng trò chơi?":"Bạn muốn kết thúc trận và về sảnh?",
+                640,367,MODAL_BODY,INK);
+        } else {
+            if(state!=GameState.PLAYING) g.setComposite(AlphaComposite.SrcOver.derive(fade(screenAge)));
             switch(state) {
                 case LEVEL_SELECT -> {
+                    veil(g,VEIL);
                     g.drawImage(difficultyPanel,220,130,null);
                     g.drawImage(titlePlate,420,93,null);
-                    UiPaint.display(g,"CHỌN ĐỘ KHÓ",640,143,32);
-
                 }
                 case SETTINGS -> {
+                    veil(g,VEIL);
                     g.drawImage(settingsPanel,350,140,null);
                     g.drawImage(settingsTitle,465,110,null);
-                    UiPaint.display(g,"CÀI ĐẶT",640,157,32);
-                    UiIcon.SETTINGS.draw(g,505,145,27,UiPaint.TEXT);
-
-                    musicSlider.draw(g);effectsSlider.draw(g);
+                    musicSlider.draw(g,focusedSlider==musicSlider);
+                    effectsSlider.draw(g,focusedSlider==effectsSlider);
                 }
                 case PAUSED -> {
-                    g.drawImage(pausePanel,390,150,null);
+                    veil(g,VEIL);
+                    g.drawImage(pausePanel,330,150,null);
                     g.drawImage(pauseTitle,460,112,null);
-                    UiPaint.display(g,"TẠM DỪNG",640,158,32);
-
+                }
+                case VICTORY,GAME_OVER -> {
+                    veil(g,MODAL_VEIL);
+                    g.drawImage(confirmPanel,350,220,null);
+                    g.drawImage(confirmTitle,450,195,null);
+                    boolean victory=state==GameState.VICTORY;
+                    (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,316,68,
+                        victory?new Color(129,83,28):new Color(120,56,41));
+                    UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
+                        640,379,MODAL_BODY,INK);
+                }
+                case PLAYING -> {
+                    if(buttons(game).get(0).contains(game.getPointer())) {
+                        UiPaint.tooltip(g,"Tạm dừng  ·  Esc",pauseTip);
+                    }
                 }
                 default -> {}
             }
-        }
-        if(game.isConfirming()) {
-            for(MenuButton button:screens.getOrDefault(state,List.of())) button.draw(g);
-            g.setComposite(AlphaComposite.SrcOver);
-            g.setColor(new Color(8,14,8,185));g.fillRect(0,0,1280,720);
-            g.drawImage(confirmPanel,350,220,null);
-            g.drawImage(confirmTitle,450,195,null);
-            String title=game.getConfirmation()==Game.Confirmation.EXIT?"THOÁT GAME?":"VỀ SẢNH?";
-            UiPaint.display(g,title,640,239,27);
-            UiPaint.centered(g,game.getConfirmation()==Game.Confirmation.EXIT?"Bạn muốn đóng trò chơi?":"Bạn muốn kết thúc trận và về sảnh?",
-                640,350,UiPaint.BODY.deriveFont(Font.BOLD,17f),new Color(72,58,37));
-        }
-        if(state==GameState.VICTORY||state==GameState.GAME_OVER) {
-            g.setColor(new Color(8,14,8,190));
-            g.fillRect(0,0,1280,720);
-            g.drawImage(confirmPanel,350,220,null);
-            g.drawImage(confirmTitle,450,195,null);
-            boolean victory=state==GameState.VICTORY;
-            UiPaint.display(g,victory?"CHIẾN THẮNG!":"THẤT BẠI!",640,239,27);
-            UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công."
-                :"Căn cứ đã thất thủ.",
-                640,350,UiPaint.BODY.deriveFont(Font.BOLD,17f),new Color(72,58,37));
+            Shape title=titles.get(state);
+            if(title!=null) UiPaint.paintDisplay(g,title);
         }
         for(MenuButton button:buttons(game)) button.draw(g);
         g.dispose();
     }
 
+    private static float fade(double age) {
+        float t=(float)Math.min(1,age/.18);
+        return t*t*(3-2*t);
+    }
+
+    private static void veil(Graphics2D g,Color color) {
+        g.setColor(color);
+        g.fillRect(0,0,1280,720);
+    }
 }

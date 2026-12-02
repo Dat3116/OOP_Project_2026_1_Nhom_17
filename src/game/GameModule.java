@@ -10,6 +10,7 @@ public interface GameModule {
     default void onSessionEnded() {}
     default int getEnemyCount() { return 0; }
     default void update(double deltaSeconds) {}
+    default void renderGround(Graphics2D g) {}
     default void renderWorld(Graphics2D g) {}
     default void renderOverlay(Graphics2D g) {}
     default void onSlotSelected(TowerSlot slot) {}

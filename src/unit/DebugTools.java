@@ -9,10 +9,10 @@ import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
 import map.*;
+import ui.BattlefieldArt;
 import unit.SquadController.Destination;
 
 public final class DebugTools implements GameModule {
-    private static final Color[] UNIT_COLORS={Color.YELLOW,Color.CYAN,Color.PINK,Color.WHITE,Color.ORANGE};
     private static final int RANGE=105;
     private final Game game;
     private final List<TowerSlot> towers=new ArrayList<>();
@@ -20,6 +20,7 @@ public final class DebugTools implements GameModule {
     private TowerSlot source;
     private boolean choosing,instant;
     private double choiceRefresh;
+    private double poseTime;
     private final java.util.Map<TrenchEntryPoint,List<List<DefenseSlot>>> defenseCache=new java.util.HashMap<>();
     private int size=SquadController.DEFAULT_SIZE,serial;
     private Path enemyPath;
@@ -38,12 +39,14 @@ public final class DebugTools implements GameModule {
         enemyPath=null;
         size=SquadController.DEFAULT_SIZE;
         message="";
+        poseTime=0;
     }
 
     @Override public int getEnemyCount() { return enemyPath==null?0:1; }
 
     @Override public void update(double seconds) {
         if(!game.isDebug()) return;
+        poseTime+=seconds;
         choiceRefresh-=seconds;
         if(choosing&&choiceRefresh<=0) {
             choiceRefresh=0.1;
@@ -101,8 +104,8 @@ public final class DebugTools implements GameModule {
             refreshChoices();
             return;
         }
-        message=game.getSquads().hasPendingOrder(source)?"Đã đặt lệnh chờ "+destination.entry().id():
-            "Đã nhận lệnh tới "+destination.entry().id();
+        message=game.getSquads().hasPendingOrder(source)?"Đã đặt lệnh chờ":
+            "Đã nhận lệnh điều quân";
         choosing=false;
         choices=List.of();
     }
@@ -146,7 +149,7 @@ public final class DebugTools implements GameModule {
                 MapRenderer.drawPath(g,entry.access(),color,true);
                 MapRenderer.drawPath(g,entry.descent(),color,true);
                 MapRenderer.drawPath(g,entry.inside(),color,false);
-                MapRenderer.label(g,trench.getId()+"/"+entry.id()+" "+trench.getState(entry.id()),entry.access().getEnd(),color);
+                MapRenderer.label(g,trench.getState(entry.id()).toString(),entry.access().getEnd(),color);
                 for(DefenseSlot slot:defenseCache.computeIfAbsent(entry,
                     key->List.of(key.defenseSlots(3),key.defenseSlots(4),key.defenseSlots(5)))
                     .get((game.getSquads().squadAt(source)==null?size:
@@ -173,31 +176,15 @@ public final class DebugTools implements GameModule {
             if(!squad.getId().startsWith("debug-")) continue;
             for(int i=0;i<squad.getSlots().size();i++) {
                 Squad.UnitPose pose=squad.pose(i);
-                if(!squad.isCovered(pose)) drawUnit(g,pose,0.75);
+                if(!squad.isCovered(pose)) BattlefieldArt.defender(g,pose,poseTime);
             }
         }
-    }
-
-    private void drawUnit(Graphics2D g,Squad.UnitPose pose,double scale) {
-        if(pose.phase()==Squad.Phase.WAITING) return;
-        double x=pose.point().x,y=pose.point().y+pose.idleOffset();
-        Graphics2D sprite=(Graphics2D)g.create();
-        sprite.translate(x,y);
-        sprite.scale(scale,scale);
-        int localX=0,localY=0;
-        sprite.clipRect(localX-10,localY-23,20,23-(int)(pose.descent()*6));
-        sprite.setColor(new Color(28,32,23));
-        sprite.fillRoundRect(localX-6,localY-14,12,14,5,5);
-        sprite.setColor(UNIT_COLORS[pose.index()]);
-        sprite.fillOval(localX-4,localY-19,8,8);
-        sprite.fillRect(localX-4,localY-10,8,8);
-        sprite.dispose();
     }
 
     @Override public void renderOverlay(Graphics2D g) {
         if(!game.isDebug()) return;
         MapRenderer.label(g,Game.ROUTE_BUILD+" · Xanh: trại ↔ hào | Cam: chuyển hào | Hồng: tuyến toán đang chọn",
-            new Point2D.Double(8,28),Color.WHITE);
+            new Point2D.Double(8,669),Color.WHITE);
         MapRenderer.label(g,"F3 Debug | Trái: trại / chọn hào | Phải: tháp thử | E: enemy | R: về trại | T: đổi độ trễ | 3–5: "+size,
             new Point2D.Double(8,692),Color.WHITE);
         MapRenderer.label(g,message,new Point2D.Double(8,714),Color.WHITE);

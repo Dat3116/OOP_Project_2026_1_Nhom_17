@@ -3,18 +3,19 @@ package entities;
 import java.awt.geom.Point2D;
 import java.util.List;
 import map.TowerSlot;
+import map.GroundRange;
 
 public final class Tower {
     public static final int BUILD_COST = TowerType.TRENCH_POST.getCost();
+    private static final int MAX_LEVEL=3,UPGRADE_REFUND_PERCENT=35;
+    private static final double REPAIR_COST_SHARE=.32;
 
     private final TowerSlot slot;
     private final TowerType type;
     private int level = 1;
-    private int damage;
-    private double range;
-    private double fireInterval;
-    private double splashRadius;
     private double cooldown;
+    private int hp;
+    private int invested;
 
     public Tower(TowerSlot slot) {
         this(slot, TowerType.TRENCH_POST);
@@ -29,10 +30,8 @@ public final class Tower {
         }
         this.slot = slot;
         this.type = type;
-        damage = type.getDamage();
-        range = type.getRange();
-        fireInterval = type.getFireInterval();
-        splashRadius = type.getSplashRadius();
+        hp=getMaxHp();
+        invested=type.getCost();
     }
 
     public TowerSlot getSlot() {
@@ -47,62 +46,114 @@ public final class Tower {
         return level;
     }
 
+    public int getHp() { return hp; }
+    public int getMaxHp() { return type.stats(level).hp(); }
+    public void takeDamage(int amount) { if(amount>0) hp=Math.max(0,hp-amount); }
+    public int getRepairCost() { return (int)Math.ceil(REPAIR_COST_SHARE*invested*(getMaxHp()-hp)/getMaxHp()); }
+    public int getSellValue() { return type.getCost()/2+(invested-type.getCost())*UPGRADE_REFUND_PERCENT/100; }
+    public boolean isMaxLevel() { return level>=MAX_LEVEL; }
+    public void repair() { hp=getMaxHp(); }
+
+    public double getFireInterval() {
+        return type.stats(level).interval();
+    }
+
     public int getDamage() {
-        return damage;
+        return type.stats(level).damage();
     }
 
     public double getRange() {
-        return range;
+        return type.stats(level).range();
     }
 
     public double getSplashRadius() {
-        return splashRadius;
+        return type.stats(level).splash();
     }
 
     public int getUpgradeCost() {
-        return 45 + (level - 1) * 25;
+        return type.stats(level).upgradeCost();
     }
 
     public boolean upgrade() {
-        if (level >= 3) {
+        if (isMaxLevel()||hp<=0) {
             return false;
         }
+        int oldMaxHp=getMaxHp();
+        invested+=getUpgradeCost();
         level++;
-        damage += type.getUpgradeDamage();
-        range += 20;
-        fireInterval *= 0.88;
-        if (splashRadius > 0) {
-            splashRadius += 8;
-        }
+        hp+=getMaxHp()-oldMaxHp;
         return true;
     }
 
     public Projectile update(double deltaTime, List<Enemy> enemies) {
-        if (!Double.isFinite(deltaTime) || deltaTime < 0 || enemies == null) {
+        return update(deltaTime,enemies,slot.getPosition());
+    }
+
+    public Projectile update(double deltaTime,List<Enemy> enemies,Point2D position) {
+        return update(deltaTime,enemies,position,position);
+    }
+
+    public Projectile update(double deltaTime,List<Enemy> enemies,Point2D position,Point2D launch) {
+        if(enemies==null) throw new IllegalArgumentException("Missing enemies");
+        return fire(deltaTime,targetInRange(enemies,position),launch);
+    }
+
+    public Projectile fire(double deltaTime,Enemy target,Point2D launch) {
+        if (!Double.isFinite(deltaTime) || deltaTime < 0) {
             throw new IllegalArgumentException("Invalid tower update");
         }
+        if(type.isBarracks()) return null;
         cooldown = Math.max(0, cooldown - deltaTime);
-        if (cooldown > 0) {
+        if (cooldown > 0||target==null) {
             return null;
         }
+        cooldown=getFireInterval();
+        return new Projectile(launch.getX(),launch.getY(),target,getDamage(),
+            type.getProjectileSpeed(),getSplashRadius(),type);
+    }
 
-        Point2D.Double position = slot.getPosition();
+    public Enemy targetInRange(List<Enemy> enemies) {
+        return targetInRange(enemies,slot.getPosition());
+    }
+
+    public Enemy targetInRange(List<Enemy> enemies,Point2D position) {
+        double minimum=type.getMinimumRange();
+        double range=getRange();
         Enemy target = null;
+        double bestPriority=-1;
+        boolean prefersJeep=type==TowerType.MORTAR_82;
         for (Enemy enemy : enemies) {
-            if (enemy.isDead() || enemy.hasReachedEnd()
-                || position.distance(enemy.getX(), enemy.getY()) > range) {
+            double dx=enemy.getX()-position.getX(),dy=enemy.getY()-position.getY();
+            double distance=GroundRange.distanceSquared(dx,dy);
+            if (enemy.isDead() || enemy.hasReachedEnd() || type.damageMultiplier(enemy.getType())==0
+                || (type.targetsAir()&&(enemy.getX()<0||enemy.getX()>map.GameMap.WIDTH))
+                || distance<minimum*minimum || distance>range*range) {
                 continue;
             }
-            if (target == null || enemy.getDistanceTraveled() > target.getDistanceTraveled()) {
+            boolean preferred=prefersJeep&&enemy.getType()==EnemyType.JEEP;
+            boolean bestPreferred=prefersJeep&&target!=null&&target.getType()==EnemyType.JEEP;
+            if(bestPreferred&&!preferred) continue;
+            double priority=priority(enemy,enemies);
+            if(target==null||preferred&&!bestPreferred||priority>bestPriority
+                ||priority==bestPriority&&enemy.getDistanceTraveled()>target.getDistanceTraveled()) {
                 target = enemy;
+                bestPriority=priority;
             }
         }
-        if (target == null) {
-            return null;
-        }
+        return target;
+    }
 
-        cooldown = fireInterval;
-        return new Projectile(position.x, position.y, target, damage,
-            type.getProjectileSpeed(), splashRadius, type);
+    private double priority(Enemy enemy,List<Enemy> enemies) {
+        if(type==TowerType.ARTILLERY_105) {
+            return type.damageMultiplier(enemy.getType());
+        }
+        if(type!=TowerType.MORTAR_82) return 0;
+        int expected=Math.min(enemy.getHp(),type.damageAgainst(enemy.getType(),getDamage()));
+        for(Enemy nearby:enemies) {
+            if(nearby!=enemy&&!nearby.isDead()&&!nearby.hasReachedEnd()) {
+                expected+=Math.min(nearby.getHp(),Projectile.splashDamage(type,getDamage(),getSplashRadius(),enemy,nearby));
+            }
+        }
+        return expected;
     }
 }

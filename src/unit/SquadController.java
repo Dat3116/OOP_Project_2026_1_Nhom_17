@@ -2,6 +2,7 @@ package unit;
 
 import java.util.ArrayList;
 import java.util.List;
+import map.DefenseSlot;
 import map.GameMap;
 import map.TowerSlot;
 import map.Trench;
@@ -57,8 +58,23 @@ public final class SquadController {
     public Squad squadAt(TowerSlot source) {
         if(source==null||!map.getTowerSlots().contains(source)) return null;
         for(Squad squad:squads)
-            if(squad.getSourceId().equals(source.getId())) return squad;
+            if(squad.ownsSection()&&squad.getSourceId().equals(source.getId())) return squad;
         return null;
+    }
+
+    /** Barracks owns the section reservation and assigns the individual firing position. */
+    public Squad deployIndividual(String id,Destination destination,DefenseSlot position) {
+        Squad squad=new Squad(id,destination.trench(),destination.entry(),List.of(position),false);
+        squads.add(squad);
+        return squad;
+    }
+
+    public void relocateIndividual(Squad squad,Destination destination,DefenseSlot position) {
+        squad.relocate(destination.entry(),List.of(position));
+    }
+
+    public void removeIndividual(Squad squad) {
+        if(!squad.ownsSection()) squads.remove(squad);
     }
 
     public List<Destination> relocationDestinations(Squad squad) {
@@ -93,7 +109,7 @@ public final class SquadController {
     private boolean canSelect(Destination destination,boolean includeDeparting) {
         if(waiting.stream().anyMatch(order->sameSection(order.destination(),destination))) return false;
         if(destination.trench().getState(destination.entry().id())==Trench.State.AVAILABLE) return true;
-        return includeDeparting&&squads.stream().anyMatch(squad->squad.getTrench()==destination.trench()
+        return includeDeparting&&squads.stream().anyMatch(squad->squad.ownsSection()&&squad.getTrench()==destination.trench()
             &&squad.isLeaving(destination.entry()));
     }
 

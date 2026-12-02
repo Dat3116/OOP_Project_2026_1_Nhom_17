@@ -12,34 +12,35 @@ public final class DienBienPhuMap extends GameMap {
     }
 
     private static List<Path> roads() {
-        Path tail=road(519,577,563,605,626,617,706,637,788,657,868,679,935,727,
-            1007,770,1082,797,1162,802,1239,785,1308,758,1366,719,1397,677,
-            1385,638,1354,601,1308,568,1258,532,1212,489,1198,453,1225,411,
-            1303,355,1350,310,1380,267,1370,228,1355,209);
-        List<Point2D.Double> tailPoints=tail.getWaypoints();
-        int merge=0;
-        while(tailPoints.get(merge).x<point(578,0).x) merge++;
-        Path lowerTail=new Path(tailPoints.subList(merge,tailPoints.size()));
-        Point2D.Double mergePoint=lowerTail.getStart();
-        List<Point2D.Double> lowerPoints=new ArrayList<>(path(0,740,110,755,210,763,290,747,
-            355,717,419,683,455,657,487,638,520,620,550,608).getWaypoints());
-        lowerPoints.add(mergePoint);
-        return List.of(join(road(0,303,90,291,167,279,240,275,393,271,527,278,620,287,
-            685,318,709,349,695,388,648,426,589,457,533,492,506,533,519,577),tail),
-            join(smooth(lowerPoints),lowerTail));
+        // Trace the middle of the road in the 1672 × 941 background painting.
+        double[] shared={
+            570,607,611,612,672,622,735,636,794,650,839,668,875,693,
+            905,726,936,757,978,778,1028,790,1086,798,1150,800,1210,793,
+            1265,780,1315,760,1357,733,1387,704,1401,673,1392,644,
+            1374,615,1345,589,1305,559,1262,527,1228,497,1207,471,1201,447,
+            1216,422,1245,395,1285,366,1325,337,1357,305,1374,277,1379,256,
+            1368,232,1355,209
+        };
+        return List.of(
+            road(shared,0,304,88,294,173,283,259,276,345,271,429,270,503,271,
+                570,277,627,290,674,310,705,339,714,363,704,388,680,410,644,433,
+                596,455,553,476,519,499,503,522,503,546,514,568,541,591),
+            road(shared,0,739,79,749,157,756,225,757,279,749,326,734,
+                373,707,413,676,454,649,493,628,530,613)
+        );
     }
 
-    private static Path road(double... xy) {
-        return smooth(path(xy).getWaypoints());
-    }
-
-    private static Path smooth(List<Point2D.Double> points) {
-        double[] coords=new double[points.size()*2];
-        for(int i=0;i<points.size();i++) {
-            coords[2*i]=points.get(i).x;
-            coords[2*i+1]=points.get(i).y;
+    private static Path road(double[] shared,double... entrance) {
+        // Smooth the branch and the common road in one pass so the merge has no hard corner.
+        double[] coordinates=new double[entrance.length+shared.length];
+        System.arraycopy(entrance,0,coordinates,0,entrance.length);
+        System.arraycopy(shared,0,coordinates,entrance.length,shared.length);
+        for(int i=0;i<coordinates.length;i+=2) {
+            Point2D.Double waypoint=point(coordinates[i],coordinates[i+1]);
+            coordinates[i]=waypoint.x;
+            coordinates[i+1]=waypoint.y;
         }
-        return Path.smooth(coords);
+        return Path.smooth(coordinates);
     }
 
     private static Path join(Path first,Path second) {
@@ -120,12 +121,6 @@ public final class DienBienPhuMap extends GameMap {
 
     private static TrenchEntryPoint entry(String id,String source,Path access,Path descent,Path inside) {
         return new TrenchEntryPoint(id,source,access,descent,inside);
-    }
-
-    private static Path path(double... xy) {
-        List<Point2D.Double> points=new ArrayList<>();
-        for(int i=0;i<xy.length;i+=2) points.add(point(xy[i],xy[i+1]));
-        return new Path(points);
     }
 
     private static Point2D.Double point(double x,double y) {

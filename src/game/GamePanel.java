@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import javax.swing.JPanel;
 import javax.swing.Timer;
+import audio.GameAudio;
 import input.InputHandler;
 import map.GameMap;
 
@@ -13,15 +14,18 @@ public final class GamePanel extends JPanel {
     private final transient Game game;
     private final transient InputHandler inputHandler;
     private final Timer timer;
+    private final transient GameAudio audio;
     private long previousTime,fpsStarted;
     private int paintedFrames,measuredFps;
     private BufferedImage background;
     private GameState backgroundState;
     private Viewport viewport;
     private int cachedWidth=-1,cachedHeight=-1;
+    private boolean cursorOverControl;
 
     public GamePanel(Game game) {
         this.game=game;
+        audio=game.getAudioSettings().getPlayback();
         setPreferredSize(new Dimension(GameMap.WIDTH,GameMap.HEIGHT));
         setBackground(new Color(19,29,25));
         setDoubleBuffered(true);
@@ -35,10 +39,15 @@ public final class GamePanel extends JPanel {
         previousTime=System.nanoTime();
         fpsStarted=previousTime;
         paintedFrames=0;
+        audio.showScene(game.getState(),game.getCurrentMap()!=null);
+        audio.start();
         timer.start();
     }
 
-    public void stopLoop() { timer.stop(); }
+    public void stopLoop() {
+        timer.stop();
+        audio.stop();
+    }
     public void bindKey(int keyCode) { inputHandler.bindKey(keyCode); }
     public Viewport getViewport() {
         if(viewport==null||cachedWidth!=getWidth()||cachedHeight!=getHeight()) {
@@ -58,13 +67,19 @@ public final class GamePanel extends JPanel {
         previousTime=now;
         game.update(elapsed);
         game.updatePresentation(elapsed);
-        setCursor(Cursor.getPredefinedCursor(game.isUiHovered()?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
+        audio.showScene(game.getState(),game.getCurrentMap()!=null);
+        boolean hovered=game.isUiHovered();
+        if(hovered!=cursorOverControl) {
+            cursorOverControl=hovered;
+            setCursor(Cursor.getPredefinedCursor(hovered?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
+        }
         repaint();
     }
 
     private void prepareBackground() {
         getViewport();
-        GameState state=game.getState()==GameState.PAUSED?GameState.PLAYING:game.getState();
+        GameState state=game.getCurrentMap()!=null?GameState.PLAYING
+            :game.getState()==GameState.MAIN_MENU?GameState.MAIN_MENU:GameState.LEVEL_SELECT;
         if(background!=null&&backgroundState==state) return;
         backgroundState=state;
         background=new BufferedImage(Math.max(1,getWidth()),Math.max(1,getHeight()),BufferedImage.TYPE_INT_RGB);
@@ -84,7 +99,7 @@ public final class GamePanel extends JPanel {
     }
 
     @Override protected void paintComponent(Graphics graphics) {
-        super.paintComponent(graphics);
+        // The opaque cached background already covers the entire panel, including letterboxing.
         prepareBackground();
         graphics.drawImage(background,0,0,null);
         Graphics2D layer=(Graphics2D)graphics.create();

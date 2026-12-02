@@ -22,10 +22,15 @@ public final class MapRenderer {
     private static final float HOVER_WIDTH=1.65f;
     private static final float SELECTED_WIDTH=2.8f;
     private static final Color GOLD_EDGE=new Color(255,232,164);
+    private static final int STYLE_STEPS=12;
+    private static final Point[] SOIL_SAMPLES={
+        new Point(316,263),new Point(446,263),new Point(118,280),new Point(241,740)
+    };
 
     private final Map<TowerSlot,SlotEffect> effects=new HashMap<>();
 
     private record PaintedRim(double left,double top,double right,double bottom) {}
+    private record GroundPatch(BufferedImage image,AffineTransform placement) {}
 
     // Bounds of the painted rims in the original 1672×941 map, excluding each twig.
     private static final Map<String,PaintedRim> DIEN_BIEN_RIMS=Map.ofEntries(
@@ -44,19 +49,25 @@ public final class MapRenderer {
         Map.entry("T09",new PaintedRim(528,687.5,628.5,740)));
 
     private static final class SlotEffect {
-        private final Shape hoverShape,selectedShape;
+        private final Shape[] ornaments=new Shape[STYLE_STEPS+1];
+        private final double centerX,centerY;
+        private final GroundPatch ground;
         private final Shape[] diamonds;
         private final Point2D.Double[] points,normals;
         private final int pointsPerArc;
         private double visibility,selection;
 
-        private SlotEffect(Shape[] diamonds,Point2D.Double[] points,Point2D.Double[] normals) {
+        private SlotEffect(Shape[] diamonds,Point2D.Double[] points,Point2D.Double[] normals,
+                           double centerX,double centerY,GroundPatch ground) {
             this.diamonds=diamonds;
             this.points=points;
             this.normals=normals;
             pointsPerArc=points.length/diamonds.length;
-            hoverShape=makeBands(HOVER_WIDTH);
-            selectedShape=makeOrnament(1);
+            this.centerX=centerX;
+            this.centerY=centerY;
+            this.ground=ground;
+            ornaments[0]=makeBands(HOVER_WIDTH);
+            for(int i=1;i<=STYLE_STEPS;i++) ornaments[i]=makeOrnament(i/(float)STYLE_STEPS);
         }
 
         private Shape makeBands(float width) {
@@ -131,20 +142,92 @@ public final class MapRenderer {
 
     public boolean hasRestoredBackground() { return restoredBackground; }
 
+    /** Center of the painted platform, in the same coordinates as the viewport. */
+    public Point2D.Double getPaintedCenter(TowerSlot slot) {
+        SlotEffect effect=effects.get(slot);
+        return effect==null?slot.getPosition():new Point2D.Double(effect.centerX,effect.centerY);
+    }
+
     public void prepare(GameMap map) {
         String resource=map.getBackgroundResource();
         try(InputStream stream=open(resource)) {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
             restoredBackground=false;
-            if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&map.getId().equals("dien-bien"))
-                restoreSmokeRegion();
+            if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
             for(TowerSlot slot:map.getTowerSlots())
-                effects.computeIfAbsent(slot,key->makeEffect(map,key));
+                effects.put(slot,makeEffect(map,slot));
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
     }
+
+    public void drawBuiltTowerGround(Graphics2D g,TowerSlot slot) {
+        SlotEffect effect=effects.get(slot);
+        if(effect!=null&&effect.ground!=null) {
+            GroundPatch ground=effect.ground;
+            g.drawImage(ground.image,ground.placement,null);
+        }
+    }
+
+    private GroundPatch paintBareSoil(PaintedRim rim,int seed) {
+        double cx=(rim.left+rim.right)/2,cy=(rim.top+rim.bottom)/2;
+        double rx=(rim.right-rim.left)/2,ry=(rim.bottom-rim.top)/2;
+        int left=Math.max(0,(int)Math.floor(cx-rx-12)),top=Math.max(0,(int)Math.floor(cy-43));
+        int right=Math.min(image.getWidth(),(int)Math.floor(cx+rx+12)+1);
+        int bottom=Math.min(image.getHeight(),(int)Math.floor(cy+ry+9)+1);
+        var patch=new BufferedImage(right-left,bottom-top,BufferedImage.TYPE_INT_ARGB_PRE);
+        Point sample=SOIL_SAMPLES[Math.floorMod(seed,SOIL_SAMPLES.length)];
+        for(int y=top;y<bottom;y++) {
+            for(int x=left;x<right;x++) {
+                double dx=x-cx,dy=y-cy;
+                int original=image.getRGB(x,y),under=original;
+                // Pull the nearby grass over the former wooden marker above the soil.
+                if(dy<0&&dy>=-42&&Math.abs(dx)<15) {
+                    double stemWidth=dy<-27?11:7;
+                    double marker=clamp((stemWidth-Math.abs(dx))/4)*clamp((dy+42)/5);
+                    int grassLeft=image.getRGB((int)cx-16,y),grassRight=image.getRGB((int)cx+16,y);
+                    under=blend(under,blend(grassLeft,grassRight,(dx+15)/30),marker);
+                }
+                double edge=Math.hypot(dx/(rx+3),dy/(ry+2));
+                double noise=.041*Math.sin(x*.56+y*.39)+.034*Math.cos(x*.17-y*.57)
+                    +.054*Math.sin(x*.11+y*.27);
+                double alpha=Math.max(clamp((1.17-edge-noise)/.19),clamp((1.069-edge)/.061));
+                if(alpha>0) {
+                    double burl=.12*x+.23*y;
+                    int u=sample.x+(int)(110*clamp((dx+rx+11)/(2*rx+22)));
+                    int v=sample.y+(int)(39*clamp((dy+ry+7+7*Math.sin(burl))/(2*ry+14)));
+                    int mottled=image.getRGB(u,v);
+                    int cross=image.getRGB(sample.x+110-(u-sample.x),sample.y+41-(v-sample.y));
+                    int dirt=blend(mottled,cross,.42+.13*Math.cos(burl));
+                    under=blend(under,packedSoil(dirt,dx/rx,dy/ry,x,y),alpha);
+                }
+                if(under!=original) patch.setRGB(x-left,y-top,under);
+            }
+        }
+        AffineTransform placement=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        placement.translate(left,top);
+        return new GroundPatch(patch,placement);
+    }
+
+    private static int packedSoil(int rgb,double across,double depth,int x,int y) {
+        double light=.99-.04*depth-.018*across;
+        double grain=3*Math.sin(.48*x-.63*y)+3*Math.cos(.16*x+.31*y);
+        int r=(int)((.66*(rgb>>16&255)+34+grain)*light);
+        int g=(int)((.68*(rgb>>8&255)+25+grain)*light);
+        int b=(int)((.64*(rgb&255)+16+grain)*light);
+        return 0xff000000|(r<<16)|(g<<8)|b;
+    }
+
+    private static int blend(int bottom,int top,double weight) {
+        double rest=1-weight;
+        int r=(int)Math.round((bottom>>16&255)*rest+(top>>16&255)*weight);
+        int g=(int)Math.round((bottom>>8&255)*rest+(top>>8&255)*weight);
+        int b=(int)Math.round((bottom&255)*rest+(top&255)*weight);
+        return 0xff000000|(r<<16)|(g<<8)|b;
+    }
+
+    private static double clamp(double value) { return Math.max(0,Math.min(1,value)); }
 
     private void restoreSmokeRegion() {
         try(InputStream stream=open("/resources/ambient/smoke-restoration.png")) {
@@ -169,24 +252,27 @@ public final class MapRenderer {
     }
 
     public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
+        g.drawImage(image,imageTransform(x,y,w,h),null);
+    }
+
+    private AffineTransform imageTransform(int x,int y,int w,int h) {
         double scale=Math.min(w/(double)image.getWidth(),h/(double)image.getHeight());
         AffineTransform transform=AffineTransform.getTranslateInstance(
             x+(w-image.getWidth()*scale)/2,y+(h-image.getHeight()*scale)/2);
         transform.scale(scale,scale);
-        g.drawImage(image,transform,null);
+        return transform;
     }
 
     public void draw(Graphics2D g,GameMap map,TowerSlot hovered,TowerSlot selected,boolean debug) {
         drawPreview(g,map,0,0,GameMap.WIDTH,GameMap.HEIGHT);
-        drawOverlay(g,map,hovered,selected,debug);
+        drawOverlay(g,map,debug);
     }
 
-    public void drawOverlay(Graphics2D g,GameMap map,TowerSlot hovered,TowerSlot selected,boolean debug) {
+    public void drawOverlay(Graphics2D g,GameMap map,boolean debug) {
         if(debug) {
             for(Path path:map.getPaths()) drawPath(g,path,new Color(255,213,103),true);
             for(TowerSlot slot:map.getTowerSlots()) {
                 mark(g,slot.getPosition(),slot.canBuildBarracks()?Color.ORANGE:Color.WHITE,4);
-                label(g,slot.getId(),slot.getPosition(),Color.WHITE);
             }
         }
         Graphics2D layer=null;
@@ -205,10 +291,10 @@ public final class MapRenderer {
         double ry=rx*0.53;
         PaintedRim rim=map.getId().equals("dien-bien")?DIEN_BIEN_RIMS.get(slot.getId()):null;
         if(rim!=null) {
-            double scale=Math.min(GameMap.WIDTH/(double)image.getWidth(),GameMap.HEIGHT/(double)image.getHeight());
-            double x=(GameMap.WIDTH-image.getWidth()*scale)/2;
-            double y=(GameMap.HEIGHT-image.getHeight()*scale)/2;
-            center.setLocation(x+(rim.left+rim.right)*scale/2,y+(rim.top+rim.bottom)*scale/2);
+            var transform=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+            double scale=transform.getScaleX();
+            center.setLocation((rim.left+rim.right)/2,(rim.top+rim.bottom)/2);
+            transform.transform(center,center);
             rx=(rim.right-rim.left)*scale/2;
             ry=(rim.bottom-rim.top)*scale/2;
         }
@@ -230,7 +316,8 @@ public final class MapRenderer {
                 if(degree==quadrant+45) diamonds[quadrant/90]=makeDiamond(point,angle,ry/rx);
             }
         }
-        return new SlotEffect(diamonds,points,normals);
+        GroundPatch ground=rim==null?null:paintBareSoil(rim,slot.getId().hashCode());
+        return new SlotEffect(diamonds,points,normals,center.x,center.y,ground);
     }
 
     private static Shape makeDiamond(Point2D.Double p,double angle,double squash) {
@@ -252,9 +339,7 @@ public final class MapRenderer {
     private static void highlight(Graphics2D g,SlotEffect effect) {
         float alpha=ease(effect.visibility);
         float selection=ease(effect.selection);
-        Shape ornament=effect.hoverShape;
-        if(selection>=1) ornament=effect.selectedShape;
-        else if(selection>0) ornament=effect.makeOrnament(selection);
+        Shape ornament=effect.ornaments[Math.round(selection*STYLE_STEPS)];
 
         g.setComposite(AlphaComposite.SrcOver.derive(alpha));
         g.setColor(GOLD_FILL);

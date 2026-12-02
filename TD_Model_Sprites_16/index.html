@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thủ Thành · Duyệt tháp và hiệu ứng</title>
+  <style>
+    :root { color-scheme:dark; --page:#1d2119; --panel:#282b20; --text:#f3e3c3;
+      --dim:#c4b38e; --bronze:#a58453; --border:#514730; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--page); font:16px/1.5 system-ui,sans-serif; color:var(--text); }
+    main { max-width:1390px; margin:0 auto; padding:26px 24px 36px; }
+    header { display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap; margin-bottom:16px; }
+    h1 { font:700 clamp(26px,4vw,37px) Georgia,serif; margin:0; }
+    a { color:#f0c381; text-underline-offset:3px; }
+    .links { display:flex; flex-wrap:wrap; gap:8px 18px; font-size:14px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(265px,305px); gap:16px; }
+    .caption { margin:0 0 16px; color:var(--dim); font-size:15px; }
+    .panel { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--panel); }
+    .map { display:block; width:100%; aspect-ratio:16/9; height:auto; background:url("map.png") center/cover; }
+    .toolbar { padding:12px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .timeline { flex:1; min-width:150px; }
+    .toolbar label { display:flex; align-items:center; gap:6px; font-size:14px; }
+    button, select { color:var(--text); background:#393727; border:1px solid #735a33;
+      border-radius:7px; padding:7px 11px; font:inherit; cursor:pointer; }
+    button:hover { background:#52462b; }
+    button:active { background:#674f2a; }
+    button:disabled,select:disabled { opacity:.6; cursor:wait; }
+    button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible { outline:2px solid #e2b066; outline-offset:3px; }
+    input { accent-color:#d3a258; }
+    .inspector { padding:12px; align-self:start; }
+    .inspector label { display:block; margin:0 0 4px; font-size:14px; color:var(--dim); }
+    select { width:100%; }
+    .fire-controls { border-top:1px solid var(--border); }
+    .fire-controls label { display:block; min-width:139px; flex:1; }
+    .fire-controls select { display:block; margin-top:4px; font-size:14px; }
+    .fire-controls button { align-self:flex-end; }
+    .stage { display:block; width:100%; aspect-ratio:1; margin:10px 0 4px; touch-action:none; cursor:ew-resize;
+      background:radial-gradient(ellipse at 50% 63%,#5d533a,#383728 66%,#303122); border:1px solid var(--border); border-radius:8px; }
+    .hint { margin:0 0 8px; font-size:13px; color:var(--dim); text-align:center; }
+    .row { display:flex; align-items:center; gap:8px; }
+    .row input { width:100%; min-width:0; }
+    output { min-width:74px; font-size:13px; font-variant-numeric:tabular-nums; color:var(--text); }
+    #atlas, #reference, #model3d { display:block; margin:8px 0 1px; font-size:14px; }
+    .expander { border-top:1px solid var(--border); padding-top:10px; margin-top:10px; }
+    .layers { display:flex; flex-wrap:wrap; gap:4px 12px; margin-top:7px; font-size:13px; }
+    .inspector .crew-control { margin-top:10px; }
+    .stage.fixed { cursor:default; }
+    [hidden] { display:none !important; }
+    #error { color:#ffcd9d; margin:12px; }
+    @media(max-width:800px) { .layout { grid-template-columns:1fr; } .inspector { max-width:360px; width:100%; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Thủ Thành · Duyệt tháp và hiệu ứng</h1>
+    <nav class="links" aria-label="Ảnh xem trước">
+      <a href="bo-model-16-huong.png">Toàn bộ model</a>
+      <a href="thap-va-kip-van-hanh.png">Tháp và kíp vận hành</a>
+      <a href="xe-trung-lien.png">Xe trung liên đã chỉnh</a>
+      <a href="07-dan-va-hieu-ung.png">Đạn và hiệu ứng</a>
+      <a href="08-may-bay-va-bo-binh.png">Mẫu máy bay và lính</a>
+    </nav>
+  </header>
+  <p class="caption">Xoay tháp để kiểm tra vị trí kíp vận hành. Bấm Bắn thử để xem hiệu ứng ngay trên map.</p>
+  <div class="layout">
+    <section class="panel" aria-label="Mô phỏng đội hình trên bản đồ">
+      <canvas id="map" class="map" width="1280" height="720" aria-label="Xe, lính và máy bay trên bản đồ Điện Biên Phủ"></canvas>
+      <div class="toolbar">
+        <button type="button" id="play" aria-pressed="false">Phát mô phỏng</button>
+        <input class="timeline" id="time" type="range" min="0" max="20" value="2.15" step=".01" aria-label="Thời điểm trên bản đồ">
+        <label><input type="checkbox" id="vectors"> Hiện hướng tiến và đường ngắm</label>
+      </div>
+      <div class="toolbar fire-controls">
+        <label>Hiệu ứng bắn
+          <select id="weapon"></select>
+        </label>
+        <label>Mục tiêu của xe và máy bay
+          <select id="target">
+            <option value="tower">Tháp trung liên</option>
+            <option value="trench">Lính chiến hào</option>
+          </select>
+        </label>
+        <button type="button" id="fire">Bắn thử</button>
+      </div>
+      <p id="error" hidden></p>
+    </section>
+    <section class="panel inspector" aria-label="Kiểm tra 16 hướng">
+      <label for="entity">Model</label>
+      <select id="entity"></select>
+      <canvas id="stage" class="stage" width="300" height="300" aria-label="Kéo ngang để xoay model"></canvas>
+      <p class="hint" id="directionHint">Kéo ngang hoặc dùng thanh trượt để xoay.</p>
+      <div id="directionControls">
+        <label for="angle" id="directionLabel">Hướng model</label>
+        <div class="row">
+          <button type="button" id="prev" aria-label="Góc trước">‹</button>
+          <input id="angle" type="range" min="0" max="15" value="1" aria-label="Hướng model">
+          <button type="button" id="next" aria-label="Góc sau">›</button>
+          <output id="angleText" for="angle"></output>
+        </div>
+      </div>
+      <label class="crew-control" id="crewControl" hidden>
+        <input type="checkbox" id="crewMarks"> Đánh dấu vị trí kíp vận hành
+      </label>
+      <p class="hint" id="crewNames" hidden></p>
+      <a id="atlas">Mở bảng đủ 16 góc</a>
+      <a id="model3d" download hidden>Tải model 3D (.glb)</a>
+      <a id="reference">Mở PNG mẫu đã duyệt</a>
+      <div class="expander" id="aimControls" hidden>
+        <label for="aimAngle">Hướng vũ khí</label>
+        <div class="row">
+          <input type="range" id="aimAngle" min="0" max="15" value="14">
+          <output id="aimText" for="aimAngle"></output>
+        </div>
+        <div class="layers">
+          <a id="baseAtlas">Lớp thân xe</a>
+          <a id="upperAtlas">Lớp xoay</a>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="scene-data.js"></script>
+<script src="model-data.js"></script>
+<script src="painted-rig.js"></script>
+<script src="vehicle-effects.js"></script>
+<script src="viewer.js"></script>
+</body>
+</html>
