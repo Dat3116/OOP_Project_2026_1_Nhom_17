@@ -4,7 +4,8 @@ import java.awt.*;
 import java.awt.geom.Path2D;
 
 enum UiIcon {
-    PLAY,SETTINGS,POWER,BACK,MENU,CLOSE,MUSIC,SOUND,HOME,GROUP,ENEMY,BARRACKS,MACHINE_GUN,ARTILLERY;
+    PLAY,SETTINGS,POWER,BACK,MENU,CLOSE,MUSIC,SOUND,MUTE,HOME,GROUP,ENEMY,BARRACKS,MACHINE_GUN,ARTILLERY,
+    MEDAL,FLAG,BULLET,CROSSHAIR,SHIELD,UPGRADE,WRENCH,SELL;
 
     void draw(Graphics2D graphics,double x,double y,double size,Color color) {
         Graphics2D g=(Graphics2D)graphics.create();
@@ -13,6 +14,29 @@ enum UiIcon {
         g.setColor(color);
         g.setStroke(new BasicStroke(2.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
         switch(this) {
+            case BULLET -> { g.rotate(Math.PI/4); g.fillRoundRect(-3,-10,6,21,5,5); }
+            case CROSSHAIR -> {
+                g.drawOval(-8,-8,16,16);g.fillOval(-2,-2,4,4);
+                g.drawLine(-11,0,-6,0);g.drawLine(6,0,11,0);
+                g.drawLine(0,-11,0,-6);g.drawLine(0,6,0,11);
+            }
+            case SHIELD -> {
+                g.fillPolygon(new int[]{-9,0,9,7,0,-7},new int[]{-7,-10,-7,5,10,5},6);
+                g.setColor(new Color(115,82,43));g.drawLine(0,-6,0,5);
+            }
+            case UPGRADE -> {
+                for(int offset:new int[]{-5,2}) {
+                    g.fillPolygon(new int[]{-9,0,9,9,0,-9},
+                        new int[]{offset+4,offset-4,offset+4,offset+8,offset,offset+8},6);
+                }
+            }
+            case WRENCH -> {
+                g.setStroke(new BasicStroke(5,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.drawLine(-7,8,4,-3);g.drawArc(-2,-10,13,13,115,246);
+            }
+            case SELL -> {
+                g.setFont(new Font(Font.SANS_SERIF,Font.BOLD,23));g.drawString("$",-7,8);
+            }
             case PLAY -> {
                 Path2D.Double triangle=new Path2D.Double();
                 triangle.moveTo(-5,-8);triangle.lineTo(8,0);triangle.lineTo(-5,8);triangle.closePath();
@@ -41,9 +65,26 @@ enum UiIcon {
                 g.drawLine(-3,5,-3,-8);g.drawLine(-3,-8,8,-10);g.drawLine(8,-10,8,2);
                 g.fillOval(-9,3,7,5);g.fillOval(2,0,7,5);
             }
-            case SOUND -> {
+            case SOUND,MUTE -> {
                 g.fillPolygon(new int[]{-9,-5,1,1,-5,-9},new int[]{-3,-3,-8,8,3,3},6);
-                g.drawArc(-3,-6,13,12,-65,130);g.drawArc(-3,-10,20,20,-55,110);
+                if(this==MUTE) {
+                    g.drawLine(5,-4,11,4);g.drawLine(11,-4,5,4);
+                } else {
+                    g.drawArc(-3,-6,13,12,-65,130);g.drawArc(-3,-10,20,20,-55,110);
+                }
+            }
+            case MEDAL -> {
+                g.fillPolygon(new int[]{-7,-2,2,-2,-8},new int[]{4,2,11,9,11},5);
+                g.fillPolygon(new int[]{7,2,-2,2,8},new int[]{4,2,11,9,11},5);
+                g.fillOval(-8,-11,16,16);
+                g.setColor(UiPaint.TEXT);
+                g.drawOval(-5,-8,10,10);
+                g.drawLine(-3,-3,-1,-1);g.drawLine(-1,-1,3,-5);
+            }
+            case FLAG -> {
+                g.drawLine(-7,-10,-7,10);
+                g.fillPolygon(new int[]{-7,8,5,9,-7},new int[]{-9,-9,-4,1,1},5);
+                g.drawLine(-10,10,3,10);
             }
             case HOME -> {
                 g.fillPolygon(new int[]{-11,0,11},new int[]{0,-10,0},3);g.fillRect(-7,-1,14,11);

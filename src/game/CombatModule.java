@@ -1,19 +1,26 @@
 package game;
 
+import audio.GameAudio.Cue;
 import entities.Enemy;
 import entities.EnemyType;
 import entities.Projectile;
+import entities.PatrolAircraft;
 import entities.Tower;
 import entities.TowerType;
 import java.awt.BasicStroke;
+import java.awt.AlphaComposite;
 import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,35 +28,47 @@ import java.util.Map;
 import map.GameMap;
 import map.Path;
 import map.TowerSlot;
+import ui.BattlefieldArt;
+import ui.ReviewedArt;
+import ui.BattleHud;
 
 public final class CombatModule implements GameModule {
-    private static final Color PANEL = new Color(20, 32, 25, 225);
-    private static final Color TEXT = new Color(245, 229, 188);
-    private static final Color ENEMY_COLOR = new Color(185, 71, 54);
-    private static final int STARTING_GOLD = 180;
-    private static final int STARTING_BASE_HEALTH = 10;
-    private static final int TOTAL_WAVES = 8;
-    private static final int EARLY_WAVE_ENEMIES = 8;
-    private static final int MIDDLE_WAVE_ENEMIES = 18;
-    private static final int FINAL_WAVE_ENEMIES = 30;
-    private static final double INTERMISSION_SECONDS = 5;
-    private static final int MAX_CONCURRENT_BUILDS = 3;
-    private static final int MAX_HARD_TOWERS = 8;
-    private static final int NORMAL_TRENCH_POST_LIMIT = 5;
-    private static final int HARD_TRENCH_POST_LIMIT = 4;
-    private static final int HARD_MACHINE_GUN_LIMIT = 3;
-    private static final int HARD_MORTAR_LIMIT = 2;
-    private static final int HARD_ARTILLERY_LIMIT = 1;
-    private static final double FIRST_WAVE_WARNING_SECONDS = 5;
+    private static final Color RANGE_FILL=new Color(163,192,101,41);
+    private static final Color RANGE_EDGE=new Color(212,226,151,164);
+    private static final Color BLIND_FILL=new Color(179,96,67,40);
+    private static final Color BLIND_EDGE=new Color(237,140,94,215);
+    private static final Color RAIL=new Color(39,39,27,228);
+    private static final Color AMBER=new Color(235,201,117);
+    private static final BasicStroke RANGE_STROKE=new BasicStroke(1.5f,BasicStroke.CAP_ROUND,
+        BasicStroke.JOIN_ROUND,10,new float[]{7,5},0);
+    private static final BasicStroke SCAFFOLD_STROKE=new BasicStroke(2,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND);
+    private static final Comparator<WorldLayer> DEPTH_ORDER=Comparator.comparingDouble(WorldLayer::y);
+    private static final double HIT_EFFECT_SECONDS=.46;
+    private static final double WAVE_NOTICE_SECONDS=2.4;
+    private static final int TOTAL_WAVES=CombatBalance.waveCount();
 
     private final Game game;
     private final Map<String, Tower> towers = new LinkedHashMap<>();
     private final Map<String, Construction> constructions = new LinkedHashMap<>();
     private final List<Enemy> enemies = new ArrayList<>();
     private final List<Projectile> projectiles = new ArrayList<>();
+    private final BattleHud hud=new BattleHud();
+    private final Ellipse2D.Double rangeOverlay=new Ellipse2D.Double();
+    private final Ellipse2D.Double blindRange=new Ellipse2D.Double();
+    private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
+    private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
+    private final TrenchDefense trenchDefense;
+    private final Map<Tower,Aim> aims=new IdentityHashMap<>();
+    private final Map<Projectile,ProjectileFlight> flights=new IdentityHashMap<>();
+    private final Map<Enemy,Double> headings=new IdentityHashMap<>();
+    private final Map<Enemy,Double> hitAt=new IdentityHashMap<>();
+    private final ArrayDeque<Impact> impacts=new ArrayDeque<>();
+    private final List<WorldLayer> worldLayers=new ArrayList<>();
     private GameMap map;
     private Tower selectedTower;
-    private TowerType selectedBuildType = TowerType.TRENCH_POST;
+    private TowerSlot menuSlot;
+    private boolean choosingTrench;
+    private double visualTime,waveStartedAt;
     private int gold;
     private int baseHealth;
     private int kills;
@@ -57,10 +76,23 @@ public final class CombatModule implements GameModule {
     private int wave;
     private int spawnedThisWave;
     private double spawnTimer;
-    private double spawnInterval = 1.35;
     private double intermissionTimer;
+    private boolean waveRewardPaid;
+    private CombatBalance.Settings balance;
     private double firstWaveCountdown;
     private String message = "";
+
+    private record Impact(double x,double y,TowerType type,double time) {}
+    private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy) {}
+    private static final class Aim {
+        private double angle=-2.55;
+        private double firedAt=Double.NEGATIVE_INFINITY;
+
+        private void turn(double target,double maxStep) {
+            double delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
+            angle+=Math.max(-maxStep,Math.min(maxStep,delta));
+        }
+    }
 
     private static final class Construction {
         private final Tower tower;
@@ -79,6 +111,7 @@ public final class CombatModule implements GameModule {
             throw new IllegalArgumentException("Game must not be null");
         }
         this.game = game;
+        trenchDefense=new TrenchDefense(game);
     }
 
     @Override
@@ -91,32 +124,27 @@ public final class CombatModule implements GameModule {
         enemies.clear();
         projectiles.clear();
         selectedTower = null;
-        selectedBuildType = TowerType.TRENCH_POST;
-        gold = STARTING_GOLD;
-        baseHealth = STARTING_BASE_HEALTH;
+        menuSlot=null;
+        choosingTrench=false;
+        visualTime=0;
+        waveStartedAt=Double.NEGATIVE_INFINITY;
+        balance=CombatBalance.settings(game.getDifficulty());
+        gold=balance.gold();
+        baseHealth=balance.baseHp();
         kills = 0;
         spawned = 0;
         wave = 1;
         spawnedThisWave = 0;
         spawnTimer = 0;
         intermissionTimer = 0;
-        firstWaveCountdown = FIRST_WAVE_WARNING_SECONDS;
-        switch (game.getDifficulty()) {
-            case EASY:
-                spawnInterval = 1.7;
-                break;
-            case HARD:
-                spawnInterval = 1.0;
-                break;
-            default:
-                spawnInterval = 1.35;
-                break;
-        }
-        message = "Chọn loại tháp bằng phím 1-4, rồi bấm vào bệ trống.";
+        firstWaveCountdown=balance.firstWaveDelay();
+        waveRewardPaid=false;
+        message = "Bấm vào bệ trống để mở danh sách tháp.";
     }
 
     @Override
     public void onSessionEnded() {
+        actionEffects.clear();
         for (Tower tower : towers.values()) {
             tower.getSlot().release();
         }
@@ -127,7 +155,15 @@ public final class CombatModule implements GameModule {
         constructions.clear();
         enemies.clear();
         projectiles.clear();
+        headings.clear();
+        hitAt.clear();
+        impacts.clear();
+        worldLayers.clear();
+        aims.clear();
+        flights.clear();
+        trenchDefense.reset();
         selectedTower = null;
+        menuSlot=null;
         map = null;
     }
 
@@ -149,41 +185,101 @@ public final class CombatModule implements GameModule {
             return;
         }
 
+        visualTime+=deltaSeconds;
+        while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
+            impacts.removeFirst();
+        }
+        hitAt.values().removeIf(time->visualTime-time>.16);
         updateConstructions(deltaSeconds);
         firstWaveCountdown = Math.max(0, firstWaveCountdown - deltaSeconds);
 
-        int waveEnemyLimit = getEnemyLimitForWave(wave);
+        CombatBalance.Wave lineup=CombatBalance.wave(wave);
+        int waveEnemyLimit=lineup.spawns().size();
         if (firstWaveCountdown == 0 && spawnedThisWave < waveEnemyLimit) {
             spawnTimer -= deltaSeconds;
             while (spawnTimer <= 0 && spawnedThisWave < waveEnemyLimit) {
-                spawnEnemy();
-                spawnTimer += spawnInterval;
+                CombatBalance.Spawn spawn=lineup.spawns().get(spawnedThisWave);
+                spawnEnemy(spawn.type(),lineup.modifiers(balance,wave));
+                spawnTimer+=spawn.delayAfter()*balance.spawnPace();
             }
         }
 
         for (Enemy enemy : enemies) {
+            if(enemy instanceof PatrolAircraft) continue;
+            double oldX=enemy.getX(),oldY=enemy.getY();
             enemy.update(deltaSeconds);
+            double dx=enemy.getX()-oldX,dy=enemy.getY()-oldY;
+            if(enemy.getType().isAirborne()&&Math.abs(dx)+Math.abs(dy)>.01) {
+                headings.put(enemy,Math.atan2(dy,dx));
+            }
         }
         Iterator<Enemy> enemyIterator = enemies.iterator();
         while (enemyIterator.hasNext()) {
             Enemy enemy = enemyIterator.next();
             if (enemy.hasReachedEnd()) {
                 baseHealth = Math.max(0, baseHealth - 1);
+                headings.remove(enemy);
+                hitAt.remove(enemy);
                 enemyIterator.remove();
             }
         }
 
         for (Tower tower : towers.values()) {
-            Projectile projectile = tower.update(deltaSeconds, enemies);
+            if(tower.getType().isBarracks()) continue;
+            Aim aim=aims.computeIfAbsent(tower,unused->new Aim());
+            Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+            Enemy tracking=tower.targetInRange(enemies,origin);
+            Point2D launch=origin;
+            double targetAngle=aim.angle;
+            if(tracking!=null) {
+                targetAngle=BattlefieldArt.aimAngle(tracking.getX()-origin.getX(),tracking.getY()-origin.getY());
+                aim.turn(targetAngle,8*deltaSeconds);
+                if(tower.getType().targetsAir()) {
+                    Point muzzle=BattlefieldArt.muzzle(tower.getType(),targetAngle);
+                    launch=new Point2D.Double(origin.getX()+muzzle.x,origin.getY()+muzzle.y);
+                }
+            }
+            Projectile projectile=tower.fire(deltaSeconds,tracking,launch);
             if (projectile != null) {
                 projectiles.add(projectile);
+                aim.angle=targetAngle;
+                aim.firedAt=visualTime;
+                if(!tower.getType().targetsAir()) {
+                    Point muzzle=tower.getType()==TowerType.MACHINE_GUN
+                        ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
+                    flights.put(projectile,new ProjectileFlight(projectile,origin,muzzle));
+                }
+                if(tower.getType().usesShell()) {
+                    play(tower.getType()==TowerType.MORTAR_82?Cue.FIRE_MORTAR:Cue.FIRE_ARTILLERY);
+                }
+                if(tower.getType().targetsAir()) play(Cue.FIRE_RADAR);
             }
+        }
+        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies,this::addSoldierShot);
+        Iterator<Tower> damaged=towers.values().iterator();
+        while(damaged.hasNext()) {
+            Tower tower=damaged.next();
+            if(tower.getHp()>0) continue;
+            damaged.remove();
+            aims.remove(tower);
+            tower.getSlot().release();
+            if(tower.getType().isBarracks()) trenchDefense.removeBarracks(tower.getSlot());
+            if(menuSlot==tower.getSlot()) closeMenu();
+            message=tower.getType().getDisplayName()+" đã bị phá hủy.";
         }
         Iterator<Projectile> projectileIterator = projectiles.iterator();
         while (projectileIterator.hasNext()) {
-            if (projectileIterator.next().update(deltaSeconds, enemies)) {
+            Projectile projectile=projectileIterator.next();
+            Enemy target=projectile.getTarget();
+            double x=projectile.getX(),y=projectile.getY();
+            if (projectile.update(deltaSeconds, enemies)) {
                 projectileIterator.remove();
+                flights.remove(projectile);
+            } else {
+                ProjectileFlight flight=flights.get(projectile);
+                if(flight!=null) flight.advance(Math.hypot(projectile.getX()-x,projectile.getY()-y));
             }
+            if(projectile.hasImpacted()) noteImpact(projectile,target);
         }
 
         enemyIterator = enemies.iterator();
@@ -192,6 +288,12 @@ public final class CombatModule implements GameModule {
             if (enemy.isDead()) {
                 gold += enemy.getReward();
                 kills++;
+                headings.remove(enemy);
+                hitAt.remove(enemy);
+                enemyIterator.remove();
+            } else if(enemy instanceof PatrolAircraft plane&&plane.hasDeparted()) {
+                headings.remove(enemy);
+                hitAt.remove(enemy);
                 enemyIterator.remove();
             }
         }
@@ -200,18 +302,21 @@ public final class CombatModule implements GameModule {
             game.finishGame(GameState.GAME_OVER);
             return;
         }
-        if (spawnedThisWave == waveEnemyLimit && enemies.isEmpty()) {
+        if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!trenchDefense.hasIncomingBombs()) {
+            if(!waveRewardPaid) {
+                gold+=lineup.clearGold();
+                waveRewardPaid=true;
+            }
             if (wave == TOTAL_WAVES) {
                 game.finishGame(GameState.VICTORY);
             } else {
                 intermissionTimer += deltaSeconds;
-                message = "Đợt " + wave + " đã bị đẩy lùi.";
-                if (intermissionTimer >= INTERMISSION_SECONDS) {
+                if (intermissionTimer >= balance.intermission()) {
                     wave++;
                     spawnedThisWave = 0;
                     spawnTimer = 0;
                     intermissionTimer = 0;
-                    message = "Đợt " + wave + " bắt đầu.";
+                    waveRewardPaid=false;
                 }
             }
         } else {
@@ -219,32 +324,53 @@ public final class CombatModule implements GameModule {
         }
     }
 
-    private void spawnEnemy() {
+    private void addSoldierShot(Projectile shot,Point muzzle) {
+        flights.put(shot,new ProjectileFlight(shot,new Point2D.Double(shot.getX(),shot.getY()),muzzle));
+        projectiles.add(shot);
+    }
+
+    private void noteImpact(Projectile projectile,Enemy target) {
+        hitAt.put(target,visualTime);
+        if(impacts.size()==80) impacts.removeFirst();
+        TowerType type=projectile.getType();
+        impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
+            type,visualTime));
+        play(switch(type) {
+            case TRENCH_POST -> Cue.IMPACT_POST;
+            case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
+            case MORTAR_82 -> Cue.IMPACT_MORTAR;
+            case ARTILLERY_105 -> Cue.IMPACT_ARTILLERY;
+            case RADAR -> Cue.IMPACT_RADAR;
+        });
+    }
+
+    private void play(Cue cue) {
+        game.getAudioSettings().getPlayback().play(cue);
+    }
+
+    private void spawnEnemy(EnemyType type,Enemy.Modifiers modifiers) {
         if (map.getPaths().isEmpty()) {
             throw new IllegalStateException("The selected map has no enemy paths");
         }
         Path path = map.getPaths().get(spawned % map.getPaths().size());
-        EnemyType[] types = EnemyType.values();
-        EnemyType type = types[spawned % types.length];
-        enemies.add(new Enemy(type, path));
+        enemies.add(type.isAirborne()?new PatrolAircraft(260+65*(spawned%4),spawned%2==0,modifiers,balance.airPasses())
+            :new Enemy(type,path,modifiers));
+        if(spawnedThisWave==0) {
+            waveStartedAt=visualTime;
+            play(Cue.WAVE);
+        }
         spawned++;
         spawnedThisWave++;
     }
 
     private static int getEnemyLimitForWave(int wave) {
-        if (wave <= 3) {
-            return EARLY_WAVE_ENEMIES;
-        }
-        if (wave <= 7) {
-            return MIDDLE_WAVE_ENEMIES;
-        }
-        return FINAL_WAVE_ENEMIES;
+        return CombatBalance.wave(wave).spawns().size();
     }
 
     private String getTowerLimitMessage(TowerType type) {
         if (game.getDifficulty() == Difficulty.HARD) {
-            if (getCurrentTowerCount() >= MAX_HARD_TOWERS) {
-                return "Chế độ Khó chỉ cho phép tối đa " + MAX_HARD_TOWERS
+            if (getCurrentTowerCount() >= CombatBalance.HARD_TOWER_LIMIT) {
+                return "Chế độ Khó chỉ cho phép tối đa " + CombatBalance.HARD_TOWER_LIMIT
                     + " tháp tổng cộng.";
             }
         }
@@ -252,7 +378,7 @@ public final class CombatModule implements GameModule {
             return null;
         }
 
-        int limit = getTowerTypeLimit(type);
+        int limit=CombatBalance.towerLimit(game.getDifficulty(),type);
         if (getTowerCount(type) >= limit) {
             String difficultyName = game.getDifficulty() == Difficulty.HARD ? "Khó" : "Thường";
             return "Chế độ " + difficultyName + " giới hạn " + type.getDisplayName() + " ở "
@@ -261,36 +387,13 @@ public final class CombatModule implements GameModule {
         return null;
     }
 
-    private int getTowerTypeLimit(TowerType type) {
-        if (game.getDifficulty() == Difficulty.HARD) {
-            switch (type) {
-                case TRENCH_POST:
-                    return HARD_TRENCH_POST_LIMIT;
-                case MACHINE_GUN:
-                    return HARD_MACHINE_GUN_LIMIT;
-                case MORTAR_82:
-                    return HARD_MORTAR_LIMIT;
-                case ARTILLERY_105:
-                    return HARD_ARTILLERY_LIMIT;
-                default:
-                    throw new IllegalStateException("Unsupported tower type: " + type);
-            }
-        }
-        switch (type) {
-            case TRENCH_POST:
-                return NORMAL_TRENCH_POST_LIMIT;
-            case MACHINE_GUN:
-            case MORTAR_82:
-                return 3;
-            case ARTILLERY_105:
-                return 2;
-            default:
-                throw new IllegalStateException("Unsupported tower type: " + type);
-        }
-    }
-
     private int getCurrentTowerCount() {
         return towers.size() + constructions.size();
+    }
+
+    private String getTypeQuota(TowerType type) {
+        if(game.getDifficulty()==Difficulty.EASY) return "";
+        return getTowerCount(type)+"/"+CombatBalance.towerLimit(game.getDifficulty(),type);
     }
 
     private int getTowerCount(TowerType type) {
@@ -318,9 +421,11 @@ public final class CombatModule implements GameModule {
             if (construction.remainingSeconds == 0) {
                 Tower tower = construction.tower;
                 towers.put(entry.getKey(), tower);
+                if(menuSlot==tower.getSlot()) selectedTower=tower;
                 if (tower.getSlot().canBuildBarracks()) {
                     tower.getSlot().release();
                 }
+                if(tower.getType().isBarracks()) trenchDefense.addBarracks(tower.getSlot());
                 iterator.remove();
                 message = "Đã xây xong " + tower.getType().getDisplayName() + ".";
             }
@@ -330,347 +435,417 @@ public final class CombatModule implements GameModule {
     @Override
     public void onSlotSelected(TowerSlot slot) {
         selectedTower = null;
+        menuSlot=null;
+        choosingTrench=false;
         if (slot == null || map == null || !map.getTowerSlots().contains(slot)) {
             return;
         }
         Tower existing = towers.get(slot.getId());
-        if (existing != null) {
-            selectedTower = existing;
-            message = "Đã chọn " + existing.getType().getDisplayName() + " cấp "
-                + existing.getLevel() + "; nâng cấp " + existing.getUpgradeCost() + " vàng.";
-            return;
-        }
         Construction construction = constructions.get(slot.getId());
-        if (construction != null) {
-            message = "Đang xây " + construction.tower.getType().getDisplayName() + ".";
-            return;
-        }
-        if (slot.isOccupied()) {
+        if (existing==null && construction==null && slot.isOccupied()) {
             message = "Bệ này đã có công trình.";
+            game.clearSlotSelection();
             return;
         }
-        if (constructions.size() >= MAX_CONCURRENT_BUILDS) {
-            message = "Chỉ có thể xây tối đa 3 tháp cùng lúc.";
-            return;
+        menuSlot=slot;
+        selectedTower=existing;
+        hud.anchor(game.getMapRenderer().getPaintedCenter(slot),slot.canBuildBarracks());
+        play(Cue.CLICK);
+    }
+
+    private String buildProblem(TowerSlot slot,TowerType type) {
+        if(type.isBarracks()&&!slot.canBuildBarracks()) {
+            return "Trại lính cần vị trí nối với chiến hào.";
         }
-        String towerLimitMessage = getTowerLimitMessage(selectedBuildType);
+        if(slot.isOccupied()||towers.containsKey(slot.getId())||constructions.containsKey(slot.getId())
+            ||trenchDefense.hasBarracks(slot)||game.getSquads().squadAt(slot)!=null||game.getSquads().hasPendingOrder(slot)) {
+            return "Bệ này đã có công trình.";
+        }
+        if(constructions.size()>=CombatBalance.CONSTRUCTION_LIMIT) {
+            return "Chỉ có thể xây tối đa "+CombatBalance.CONSTRUCTION_LIMIT+" tháp cùng lúc.";
+        }
+        String towerLimitMessage = getTowerLimitMessage(type);
         if (towerLimitMessage != null) {
-            message = towerLimitMessage;
-            return;
+            return towerLimitMessage;
         }
-        if (gold < selectedBuildType.getCost()) {
-            message = "Không đủ vàng mua " + selectedBuildType.getDisplayName() + ".";
+        if (gold < type.getCost()) return "Cần thêm " + (type.getCost()-gold) + " vàng.";
+        return null;
+    }
+
+    private void build(TowerType type) {
+        TowerSlot slot=menuSlot;
+        if(slot==null) return;
+        String problem=buildProblem(slot,type);
+        if(problem!=null) {
+            message=problem;
             return;
         }
         if (!slot.occupy()) {
             message = "Bệ này đã có công trình.";
             return;
         }
-        Tower tower = new Tower(slot, selectedBuildType);
+        Tower tower = new Tower(slot,type);
         constructions.put(slot.getId(), new Construction(tower));
-        gold -= selectedBuildType.getCost();
-        message = "Bắt đầu xây " + selectedBuildType.getDisplayName() + " ("
-            + selectedBuildType.getBuildSeconds() + " giây).";
+        gold -= type.getCost();
+        message = "Đang xây " + type.getDisplayName() + ".";
+        closeMenu();
     }
 
     @Override
     public boolean onPointerPressed(Point2D.Double point, int button) {
-        if (map == null || button != MouseEvent.BUTTON3) {
-            return false;
+        if(map==null) return false;
+        if(choosingTrench) {
+            if(button==MouseEvent.BUTTON1) {
+                var destination=trenchDefense.destinationAt(menuSlot,point);
+                if(destination!=null&&trenchDefense.order(menuSlot,destination)) {
+                    message="Đã điều quân tới chiến hào.";
+                    choosingTrench=false;
+                    play(Cue.CLICK);
+                }
+            } else if(button==MouseEvent.BUTTON3) {
+                choosingTrench=false;
+            }
+            return true;
         }
-        TowerSlot slot = map.findSlot(point);
-        if (slot == null) {
-            return false;
+        if(selectedTower!=null&&selectedTower.getType().isBarracks()&&hud.rosterContains(point)) {
+            return true;
         }
+        Construction construction=menuSlot==null?null:constructions.get(menuSlot.getId());
+        if(menuSlot!=null&&hud.contains(point,selectedTower==null&&construction==null)) {
+            if(button==MouseEvent.BUTTON1) {
+                BattleHud.Action action=hud.actionAt(point,selectedTower,construction!=null);
+                hud.press(action);
+                switch(action) {
+                    case CLOSE -> closeMenu();
+                    case UPGRADE -> upgrade();
+                    case REPAIR -> repair();
+                    case RELOCATE -> {
+                        if(!trenchDefense.choices(menuSlot).isEmpty()) {
+                            choosingTrench=true;
+                            play(Cue.CLICK);
+                        }
+                    }
+                    case RECALL -> {
+                        if(trenchDefense.canRecall(menuSlot)) {
+                            trenchDefense.recall(menuSlot);
+                            play(Cue.CLICK);
+                        }
+                    }
+                    case SELL,CANCEL_BUILD -> removeTower(menuSlot);
+                    case NONE -> {
+                        TowerType type=hud.towerAt(point);
+                        if(selectedTower==null&&construction==null&&type!=null) build(type);
+                    }
+                }
+            }
+            return true;
+        }
+        if(button!=MouseEvent.BUTTON3) return false;
+        TowerSlot slot=map.findSlot(point);
+        return slot!=null&&removeTower(slot);
+    }
+
+    private boolean removeTower(TowerSlot slot) {
         Construction construction = constructions.remove(slot.getId());
         if (construction != null) {
             slot.release();
             gold += construction.tower.getType().getCost();
+            if(menuSlot==slot) closeMenu();
             message = "Đã hủy xây tháp, hoàn lại toàn bộ vàng.";
+            play(Cue.CLICK);
             return true;
         }
         Tower tower = towers.remove(slot.getId());
         if (tower == null) {
             return false;
         }
-        gold += tower.getType().getCost() / 2;
+        int refund=tower.getSellValue();
+        gold+=refund;
+        actionEffects.add(BattleHud.Action.SELL,game.getMapRenderer().getPaintedCenter(slot),visualTime);
+        aims.remove(tower);
+        if(tower.getType().isBarracks()) trenchDefense.removeBarracks(slot);
         if (!slot.canBuildBarracks()) {
             slot.release();
         }
-        if (selectedTower == tower) {
-            selectedTower = null;
-        }
-        message = "Đã bán tháp, nhận lại một nửa giá xây.";
+        if(menuSlot==slot) closeMenu();
+        message="Đã bán tháp, nhận "+refund+" vàng.";
+        play(Cue.CLICK);
         return true;
+    }
+
+    private void closeMenu() {
+        menuSlot=null;
+        selectedTower=null;
+        choosingTrench=false;
+        game.clearSlotSelection();
     }
 
     @Override
     public boolean onKeyPressed(int keyCode) {
-        if (game.isDebug() && (keyCode == KeyEvent.VK_3 || keyCode == KeyEvent.VK_4)) {
+        if(keyCode==KeyEvent.VK_ESCAPE&&choosingTrench) {
+            choosingTrench=false;
+            return true;
+        }
+        if (game.isDebug() && keyCode>=KeyEvent.VK_3 && keyCode<=KeyEvent.VK_5) {
             return false;
         }
         TowerType requestedType = TowerType.forKey(keyCode);
-        if (requestedType != null) {
-            selectedBuildType = requestedType;
-            message = "Đã chọn " + requestedType.getDisplayName() + " ("
-                + requestedType.getCost() + " vàng).";
+        if (requestedType != null && menuSlot!=null && selectedTower==null
+            && !constructions.containsKey(menuSlot.getId())) {
+            build(requestedType);
             return true;
         }
         if (selectedTower == null) {
             return false;
         }
         if (keyCode == KeyEvent.VK_U) {
-            if (selectedTower.getLevel() >= 3) {
-                message = "Tháp đã đạt cấp tối đa.";
-                return true;
-            }
-            int cost = selectedTower.getUpgradeCost();
-            if (gold < cost) {
-                message = "Không đủ vàng nâng cấp.";
-            } else if (!selectedTower.upgrade()) {
-                message = "Tháp đã đạt cấp tối đa.";
-            } else {
-                gold -= cost;
-                message = "Đã nâng tháp lên cấp " + selectedTower.getLevel() + ".";
-            }
+            upgrade();
             return true;
         }
-        if (keyCode == KeyEvent.VK_X) {
-            TowerSlot slot = selectedTower.getSlot();
-            int refund = selectedTower.getType().getCost() / 2;
-            towers.remove(slot.getId());
-            if (!slot.canBuildBarracks()) {
-                slot.release();
-            }
-            selectedTower = null;
-            gold += refund;
-            message = "Đã bán tháp, nhận lại một nửa giá xây.";
-            return true;
-        }
-        return false;
+        return keyCode==KeyEvent.VK_X && removeTower(selectedTower.getSlot());
     }
 
-    @Override
-    public void renderWorld(Graphics2D graphics) {
-        for (Tower tower : towers.values()) {
-            Point2D.Double position = tower.getSlot().getPosition();
-            Color towerColor = tower.getType().getColor();
-            if (tower == selectedTower) {
-                graphics.setColor(new Color(towerColor.getRed(), towerColor.getGreen(),
-                    towerColor.getBlue(), 58));
-                graphics.fill(new Ellipse2D.Double(position.x - tower.getRange(),
-                    position.y - tower.getRange(), tower.getRange() * 2, tower.getRange() * 2));
-            }
-            graphics.setColor(new Color(31, 39, 31));
-            graphics.fillOval((int) position.x - 15, (int) position.y - 11, 30, 22);
-            graphics.setColor(towerColor);
-            switch (tower.getType()) {
-                case TRENCH_POST:
-                    graphics.fillOval((int) position.x - 10, (int) position.y - 15, 20, 20);
-                    graphics.setColor(new Color(47, 57, 43));
-                    graphics.setStroke(new BasicStroke(4));
-                    graphics.drawLine((int) position.x, (int) position.y - 5,
-                        (int) position.x + 10, (int) position.y - 9);
-                    break;
-                case MACHINE_GUN:
-                    graphics.fillRoundRect((int) position.x - 13, (int) position.y - 10, 25, 13, 5, 5);
-                    graphics.setColor(new Color(47, 57, 43));
-                    graphics.setStroke(new BasicStroke(3));
-                    graphics.drawLine((int) position.x + 3, (int) position.y - 8,
-                        (int) position.x + 14, (int) position.y - 10);
-                    break;
-                case MORTAR_82:
-                    graphics.fillOval((int) position.x - 10, (int) position.y - 11, 20, 13);
-                    graphics.setColor(new Color(47, 57, 43));
-                    graphics.setStroke(new BasicStroke(5));
-                    graphics.drawLine((int) position.x, (int) position.y - 7,
-                        (int) position.x + 5, (int) position.y - 18);
-                    break;
-                case ARTILLERY_105:
-                    graphics.fillOval((int) position.x - 10, (int) position.y - 12, 8, 8);
-                    graphics.fillOval((int) position.x + 3, (int) position.y - 12, 8, 8);
-                    graphics.setColor(new Color(47, 57, 43));
-                    graphics.setStroke(new BasicStroke(5));
-                    graphics.drawLine((int) position.x - 4, (int) position.y - 8,
-                        (int) position.x + 15, (int) position.y - 15);
-                    break;
-                default:
-                    throw new IllegalStateException("Unsupported tower type: " + tower.getType());
-            }
-            graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-            graphics.setColor(Color.WHITE);
-            graphics.drawString(tower.getType().getShortName() + tower.getLevel(),
-                (int) position.x - 10, (int) position.y + 22);
-        }
-
-        for (Enemy enemy : enemies) {
-            int x = (int) Math.round(enemy.getX());
-            int y = (int) Math.round(enemy.getY());
-            graphics.setColor(new Color(20, 25, 20, 190));
-            graphics.fillOval(x - 10, y - 10, 20, 20);
-            graphics.setColor(ENEMY_COLOR);
-            graphics.fillOval(x - 7, y - 8, 14, 14);
-            int barWidth = 28;
-            graphics.setColor(Color.DARK_GRAY);
-            graphics.fillRect(x - barWidth / 2, y - 16, barWidth, 4);
-            graphics.setColor(new Color(100, 205, 105));
-            graphics.fillRect(x - barWidth / 2, y - 16,
-                Math.max(0, barWidth * enemy.getHp() / enemy.getMaxHp()), 4);
-        }
-
-        for (Projectile projectile : projectiles) {
-            graphics.setColor(projectile.getType().getColor());
-            graphics.fillOval((int) projectile.getX() - 4, (int) projectile.getY() - 4, 8, 8);
-        }
-
-        for (Construction construction : constructions.values()) {
-            Point2D.Double position = construction.tower.getSlot().getPosition();
-            int x = (int) Math.round(position.x);
-            int y = (int) Math.round(position.y);
-            int barWidth = 54;
-            int barHeight = 7;
-            int barX = x - barWidth / 2;
-            int barY = y - 31;
-            double progress = 1 - construction.remainingSeconds / construction.totalSeconds;
-
-            int tenths = (int) Math.ceil(construction.remainingSeconds * 10);
-            String timer = "Còn lại: " + tenths / 10 + "," + tenths % 10 + " giây";
-            graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-            int labelWidth = graphics.getFontMetrics().stringWidth(timer);
-            int labelX = x - labelWidth / 2;
-            graphics.setColor(new Color(18, 22, 18, 225));
-            graphics.fillRoundRect(labelX - 5, barY - 20, labelWidth + 10, 34, 7, 7);
-            graphics.setColor(TEXT);
-            graphics.drawString(timer, labelX, barY - 7);
-            graphics.setColor(new Color(59, 49, 34));
-            graphics.fillRoundRect(barX, barY, barWidth, barHeight, 5, 5);
-            graphics.setColor(new Color(230, 190, 101));
-            graphics.fillRoundRect(barX, barY, (int) Math.round(barWidth * progress),
-                barHeight, 5, 5);
-
-        }
-    }
-
-    @Override
-    public void renderOverlay(Graphics2D graphics) {
-        drawBuildHud(graphics);
-        drawBaseHealthHud(graphics);
-        drawCombatStatsHud(graphics);
-
-        if (firstWaveCountdown > 0) {
-            graphics.setColor(new Color(18, 24, 21, 232));
-            graphics.fillRoundRect(350, 280, 580, 132, 18, 18);
-            graphics.setColor(new Color(224, 185, 112));
-            graphics.setStroke(new BasicStroke(2));
-            graphics.drawRoundRect(350, 280, 580, 132, 18, 18);
-            graphics.setColor(TEXT);
-            graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 25));
-            String warning = "Kẻ địch chuẩn bị tấn công";
-            graphics.drawString(warning,
-                (GameMap.WIDTH - graphics.getFontMetrics().stringWidth(warning)) / 2, 332);
-            graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 19));
-            String countdown = "Wave 1 bắt đầu sau "
-                + (int) Math.ceil(firstWaveCountdown) + " giây";
-            graphics.drawString(countdown,
-                (GameMap.WIDTH - graphics.getFontMetrics().stringWidth(countdown)) / 2, 372);
-        }
-        if (baseHealth == 0) {
-            graphics.setColor(new Color(30, 20, 18, 210));
-            graphics.fillRoundRect(460, 315, 360, 84, 16, 16);
-            graphics.setColor(new Color(255, 205, 153));
-            graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 30));
-            graphics.drawString("Thất bại", 585, 367);
-        }
-    }
-
-    private void drawBuildHud(Graphics2D graphics) {
-        graphics.setColor(PANEL);
-        graphics.fillRoundRect(18, 18, 450, 116, 14, 14);
-        graphics.setColor(TEXT);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
-        graphics.drawString("Xây tháp · Đang chọn: " + selectedBuildType.getDisplayName(), 34, 41);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        graphics.drawString("[1] Hỏa điểm 60  [2] Trung liên 85  [3] Cối 82 mm 130  [4] Pháo 105 mm 200",
-            34, 60);
-        graphics.drawString("Chuột trái để xây · U: nâng cấp · X: bán tháp",
-            34, 79);
-        graphics.drawString(message, 34, 98);
-        graphics.drawString(getTowerLimitSummary(), 34, 117);
-    }
-
-    private String getTowerLimitSummary() {
-        if (game.getDifficulty() == Difficulty.EASY) {
-            return "Không giới hạn số tháp";
-        }
-        String summary = " Hỏa điểm "
-            + getTowerCount(TowerType.TRENCH_POST) + "/"
-            + getTowerTypeLimit(TowerType.TRENCH_POST) + " · Trung liên "
-            + getTowerCount(TowerType.MACHINE_GUN) + "/"
-            + getTowerTypeLimit(TowerType.MACHINE_GUN) + " · Cối 82 mm "
-            + getTowerCount(TowerType.MORTAR_82) + "/"
-            + getTowerTypeLimit(TowerType.MORTAR_82) + " · Pháo 105 mm "
-            + getTowerCount(TowerType.ARTILLERY_105) + "/"
-            + getTowerTypeLimit(TowerType.ARTILLERY_105);
-        if (game.getDifficulty() == Difficulty.HARD) {
-            summary += " · Tổng " + getCurrentTowerCount() + "/" + MAX_HARD_TOWERS;
-        }
-        return summary;
-    }
-
-    private void drawBaseHealthHud(Graphics2D graphics) {
-        if (map == null || map.getPaths().isEmpty()) {
+    private void upgrade() {
+        if(selectedTower.isMaxLevel()) {
+            message="Tháp đã đạt cấp tối đa.";
             return;
         }
-        Point2D.Double goal = map.getPaths().get(0).getEnd();
-        int panelWidth = 220;
-        int panelHeight = 56;
-        int panelX = Math.max(8, Math.min(GameMap.WIDTH - panelWidth - 8,
-            (int) Math.round(goal.x) - panelWidth / 2 + 27));
-        int panelY = Math.max(8, (int) Math.round(goal.y) - panelHeight - 80);
-        int healthX = panelX + 12;
-        int healthY = panelY + 29;
-        int healthWidth = panelWidth - 24;
-        int healthHeight = 13;
-        double healthRatio = baseHealth / (double) STARTING_BASE_HEALTH;
-
-        graphics.setColor(PANEL);
-        graphics.fillRoundRect(panelX, panelY, panelWidth, panelHeight, 12, 12);
-        graphics.setColor(TEXT);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-        graphics.drawString("Căn cứ", panelX + 12, panelY + 19);
-        graphics.drawString(baseHealth + "/" + STARTING_BASE_HEALTH,
-            panelX + panelWidth - 48, panelY + 19);
-        graphics.setColor(new Color(55, 39, 32));
-        graphics.fillRoundRect(healthX, healthY, healthWidth, healthHeight, 7, 7);
-        if (baseHealth > 0) {
-            graphics.setColor(healthRatio > 0.5 ? new Color(103, 176, 88)
-                : healthRatio > 0.25 ? new Color(224, 169, 67) : new Color(202, 74, 58));
-            graphics.fillRoundRect(healthX, healthY,
-                (int) Math.round(healthWidth * healthRatio), healthHeight, 7, 7);
+        int cost=selectedTower.getUpgradeCost();
+        if(gold<cost) {
+            message="Không đủ vàng nâng cấp.";
+        } else if(selectedTower.upgrade()) {
+            gold-=cost;
+            if(selectedTower.getType().isBarracks()) trenchDefense.upgradeBarracks(selectedTower);
+            actionEffects.add(BattleHud.Action.UPGRADE,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
+            message="Đã nâng tháp lên cấp "+selectedTower.getLevel()+".";
+            play(Cue.UPGRADE);
         }
-        graphics.setColor(new Color(224, 210, 170));
-        graphics.drawRoundRect(healthX, healthY, healthWidth, healthHeight, 7, 7);
     }
 
-    private void drawCombatStatsHud(Graphics2D graphics) {
-        int panelWidth = 250;
-        int panelHeight = 140;
-        int panelX = GameMap.WIDTH - panelWidth - 18;
-        int panelY = GameMap.HEIGHT - panelHeight - 18;
+    private void repair() {
+        int cost=selectedTower.getRepairCost();
+        if(cost==0) return;
+        if(gold<cost) {
+            message="Cần "+cost+" vàng để sửa tháp.";
+            return;
+        }
+        gold-=cost;
+        selectedTower.repair();
+        actionEffects.add(BattleHud.Action.REPAIR,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
+        message="Đã sửa "+selectedTower.getType().getDisplayName()+".";
+        play(Cue.UPGRADE);
+    }
 
-        graphics.setColor(PANEL);
-        graphics.fillRoundRect(panelX, panelY, panelWidth, panelHeight, 14, 14);
-        graphics.setColor(TEXT);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 18));
-        graphics.drawString("Vàng: " + gold, panelX + 14, panelY + 27);
-        graphics.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 13));
-        String difficultyName = game.getDifficulty() == Difficulty.HARD ? "Khó"
-            : game.getDifficulty() == Difficulty.EASY ? "Dễ" : "Thường";
-        graphics.drawString("Đợt " + wave + "/" + TOTAL_WAVES
-            + " · Độ khó: " + difficultyName, panelX + 14, panelY + 53);
-        graphics.drawString("Quái xuất hiện: " + spawnedThisWave + "/"
-            + getEnemyLimitForWave(wave), panelX + 14, panelY + 77);
-        graphics.drawString("Trên đường: " + enemies.size(), panelX + 14, panelY + 101);
-        graphics.drawString("Đã hạ: " + kills, panelX + 14, panelY + 125);
+    @Override
+    public void renderGround(Graphics2D g) {
+        var renderer=game.getMapRenderer();
+        for(Tower tower:towers.values()) renderer.drawBuiltTowerGround(g,tower.getSlot());
+    }
+
+    @Override
+    public void renderWorld(Graphics2D g) {
+        worldLayers.clear();
+        for(Tower tower:towers.values()) addTowerLayer(tower,null);
+        for(Construction build:constructions.values()) addTowerLayer(build.tower,build);
+        // Ground shadows go behind the sorted actors regardless of their screen positions.
+        for(WorldLayer layer:worldLayers) drawTowerShadow(g,layer);
+        drawRange(g);
+        for(Enemy enemy:enemies) if(!enemy.getType().isAirborne()) {
+            worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy));
+        }
+        worldLayers.sort(DEPTH_ORDER);
+        for(WorldLayer layer:worldLayers) {
+            int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
+            if(layer.enemy()!=null) {
+                drawEnemy(g,layer.enemy(),x,y);
+            } else if(layer.build()!=null) {
+                drawConstruction(g,layer.build(),x,y);
+            } else {
+                Tower tower=layer.tower();
+                Aim aim=aims.get(tower);
+                if(aim==null) BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y);
+                else BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y,aim.angle,
+                    Math.max(0,1-(visualTime-aim.firedAt)/.20));
+                if(tower.getHp()<tower.getMaxHp()) {
+                    g.setColor(RAIL);
+                    g.fillRoundRect(x-17,y+13,34,6,5,5);
+                    g.setColor(AMBER);
+                    g.fillRect(x-16,y+15,32*tower.getHp()/tower.getMaxHp(),2);
+                }
+            }
+        }
+        trenchDefense.draw(g,visualTime);
+        for(Enemy enemy:enemies) if(enemy.getType().isAirborne()) {
+            drawEnemy(g,enemy,(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()));
+        }
+        for(Projectile projectile:projectiles) drawProjectile(g,projectile);
+        for(Impact impact:impacts) drawImpact(g,impact);
+        actionEffects.draw(g,visualTime);
+    }
+
+    private void drawTowerShadow(Graphics2D g,WorldLayer layer) {
+        Tower tower=layer.tower();
+        if(!BattlefieldArt.hasContactShadow(tower.getType())) return;
+        int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
+        var original=g.getComposite();
+        if(layer.build()!=null) g.setComposite(AlphaComposite.SrcOver.derive(constructionOpacity(layer.build())));
+        Aim aim=aims.get(tower);
+        if(aim==null) BattlefieldArt.towerShadow(g,tower.getType(),x,y);
+        else BattlefieldArt.towerShadow(g,tower.getType(),x,y,aim.angle);
+        g.setComposite(original);
+    }
+
+    private void drawEnemy(Graphics2D g,Enemy enemy,int x,int y) {
+        double heading=enemy.getRouteHeading();
+        if(Double.isNaN(heading)) heading=headings.getOrDefault(enemy,0.0);
+        double aim=trenchDefense.weaponHeading(enemy,heading);
+        BattlefieldArt.enemy(g,enemy.getType(),x,y,enemy.getDistanceTraveled(),heading,aim,
+            enemy.getHp(),enemy.getMaxHp(),hitAt.containsKey(enemy));
+        if(enemy.getType()==EnemyType.TANK||enemy.getType()==EnemyType.JEEP) {
+            double flash=trenchDefense.weaponFlash(enemy,visualTime);
+            if(flash>0) BattlefieldArt.vehicleFlash(g,enemy.getType(),x,y,heading,aim,flash);
+        }
+    }
+
+    private void addTowerLayer(Tower tower,Construction build) {
+        Point2D point=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+        worldLayers.add(new WorldLayer(point.getX(),point.getY(),tower,build,null));
+    }
+
+    private void drawRange(Graphics2D g) {
+        if(game.getState()!=GameState.PLAYING) return;
+        if(menuSlot==null) {
+            Point2D pointer=game.getPointer();
+            if(pointer==null) return;
+            for(Enemy enemy:enemies) {
+                if(enemy.getType()==EnemyType.TANK&&Math.abs(pointer.getX()-enemy.getX())<=37
+                    &&pointer.getY()>=enemy.getY()-60&&pointer.getY()<=enemy.getY()+12) {
+                    drawRange(g,enemy.getX(),enemy.getY(),trenchDefense.tankRange(),TrenchDefense.TANK_MIN_RANGE);
+                    break;
+                }
+            }
+            return;
+        }
+        TowerType preview=hud.towerAt(game.getPointer());
+        boolean previewing=selectedTower==null && !constructions.containsKey(menuSlot.getId()) && preview!=null;
+        if(selectedTower==null&&!previewing) return;
+        if((previewing&&preview.isBarracks())||(selectedTower!=null&&selectedTower.getType().isBarracks())) return;
+        TowerType type=previewing?preview:selectedTower.getType();
+        double range=previewing?type.getRange():selectedTower.getRange();
+        Point2D center=game.getMapRenderer().getPaintedCenter(menuSlot);
+        drawRange(g,center.getX(),center.getY(),range,type.getMinimumRange());
+    }
+
+    private void drawRange(Graphics2D g,double x,double y,double range,double minimum) {
+        double height=range*BattlefieldArt.groundAspect();
+        rangeOverlay.setFrame(x-range,y-height,range*2,height*2);
+        g.setColor(RANGE_FILL);
+        if(minimum>0) {
+            double depth=minimum*BattlefieldArt.groundAspect();
+            blindRange.setFrame(x-minimum,y-depth,minimum*2,depth*2);
+            rangeRing.reset();
+            rangeRing.append(rangeOverlay,false);
+            rangeRing.append(blindRange,false);
+            g.fill(rangeRing);
+            g.setColor(BLIND_FILL);
+            g.fill(blindRange);
+            g.setStroke(RANGE_STROKE);
+            g.setColor(BLIND_EDGE);
+            g.draw(blindRange);
+        } else {
+            g.fill(rangeOverlay);
+        }
+        g.setStroke(RANGE_STROKE);
+        g.setColor(RANGE_EDGE);
+        g.draw(rangeOverlay);
+    }
+
+    private void drawConstruction(Graphics2D g,Construction build,int x,int y) {
+        double progress=1-build.remainingSeconds/build.totalSeconds;
+        g.setComposite(AlphaComposite.SrcOver.derive(constructionOpacity(build)));
+        BattlefieldArt.tower(g,build.tower.getType(),0,x,y);
+        g.setComposite(AlphaComposite.SrcOver);
+        g.setColor(RAIL);
+        g.fillRoundRect(x-28,y+7,56,9,6,6);
+        g.setColor(AMBER);
+        g.fillRoundRect(x-26,y+9,(int)Math.round(52*progress),5,5,5);
+        g.setStroke(SCAFFOLD_STROKE);
+        g.drawLine(x-24,y+3,x-24,y-15);
+        g.drawLine(x+24,y+3,x+24,y-15);
+        g.drawLine(x-24,y-10,x-13,y-14);
+        g.drawLine(x+12,y-14,x+24,y-10);
+    }
+
+    private static float constructionOpacity(Construction build) {
+        return (float)(.28+.62*(1-build.remainingSeconds/build.totalSeconds));
+    }
+
+    private void drawProjectile(Graphics2D g,Projectile projectile) {
+        ProjectileFlight flight=flights.get(projectile);
+        if(flight!=null) {
+            flight.draw(g,projectile);
+            return;
+        }
+        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
+            projectile.getX(),projectile.getY(),projectile.getHeading());
+    }
+
+    private void drawImpact(Graphics2D g,Impact impact) {
+        double t=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),t);
+    }
+
+    @Override
+    public void renderOverlay(Graphics2D g) {
+        hud.status(g,gold,baseHealth,balance.baseHp(),wave,TOTAL_WAVES,game.getDifficulty(),
+            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills);
+        if(game.getState()!=GameState.PLAYING) return;
+        drawWaveNotice(g);
+        if(!game.isDebug()) hud.message(g,message);
+        if(menuSlot==null) return;
+        Point2D pointer=game.getPointer();
+        if(choosingTrench) {
+            trenchDefense.drawDestinations(g,menuSlot,pointer);
+            hud.trenchOrder(g);
+            return;
+        }
+        Construction construction=constructions.get(menuSlot.getId());
+        if(selectedTower!=null) {
+            if(selectedTower.getType().isBarracks()) {
+                hud.barracksMenu(g,selectedTower,pointer,gold,
+                    !trenchDefense.choices(menuSlot).isEmpty(),trenchDefense.canRecall(menuSlot),
+                    trenchDefense.alive(menuSlot),trenchDefense.roster(selectedTower));
+            } else {
+                hud.towerMenu(g,selectedTower,pointer,gold);
+            }
+        } else if(construction!=null) {
+            hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,pointer);
+        } else {
+            String capacity=game.getDifficulty()==Difficulty.HARD
+                ?"Tổng số tháp  "+getCurrentTowerCount()+"/"+CombatBalance.HARD_TOWER_LIMIT:"";
+            hud.buildMenu(g,pointer,type->buildProblem(menuSlot,type),this::getTypeQuota,capacity);
+        }
+    }
+
+    private void drawWaveNotice(Graphics2D g) {
+        if(firstWaveCountdown>0) {
+            hud.waveNotice(g,"Chuẩn bị đợt 1",
+                "Địch xuất hiện sau "+(int)Math.ceil(firstWaveCountdown)+" giây",
+                firstWaveCountdown/balance.firstWaveDelay(),false);
+        } else if(intermissionTimer>0) {
+            double remaining=balance.intermission()-intermissionTimer;
+            hud.waveNotice(g,"Đợt "+wave+" đã bị đẩy lùi",
+                !CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
+                    ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
+                    :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
+                remaining/balance.intermission(),false);
+        } else {
+            double age=visualTime-waveStartedAt;
+            if(age<WAVE_NOTICE_SECONDS) {
+                hud.waveNotice(g,wave==TOTAL_WAVES?"Đợt tấn công cuối":"Đợt "+wave+" bắt đầu",
+                    getEnemyLimitForWave(wave)+" đơn vị đang tiến vào trận",
+                    1-age/WAVE_NOTICE_SECONDS,true);
+            }
+        }
     }
 }

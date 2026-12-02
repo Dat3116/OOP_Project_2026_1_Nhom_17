@@ -125,6 +125,7 @@ public final class Game {
     public MapManager getMapManager() { return mapManager; }
     public MapRenderer getMapRenderer() { return mapRenderer; }
     public TowerSlot getSelectedSlot() { return selectedSlot; }
+    void clearSlotSelection() { selectedSlot=null; }
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
     public Difficulty getDifficulty() { return difficulty; }
@@ -178,6 +179,7 @@ public final class Game {
         if(state==GameState.PLAYING) {
             state=GameState.PAUSED;
             hoveredSlot=null;
+            audioSettings.getPlayback().showScene(state,true);
         }
     }
     public void resume() {
@@ -232,9 +234,14 @@ public final class Game {
 
     public void renderForeground(Graphics2D g) {
         if(currentMap!=null) {
+            for(GameModule module:modules) {
+                Graphics2D layer=(Graphics2D)g.create();
+                module.renderGround(layer);
+                layer.dispose();
+            }
             if(currentMap.getId().equals("dien-bien"))
                 ambient.draw(g,mapRenderer.hasRestoredBackground());
-            mapRenderer.drawOverlay(g,currentMap,hoveredSlot,selectedSlot,debug);
+            mapRenderer.drawOverlay(g,currentMap,debug);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();
                 module.renderWorld(layer);
@@ -279,6 +286,9 @@ public final class Game {
         }
         if(ui.onKeyPressed(this,keyCode)) return;
         if(keyCode==KeyEvent.VK_ESCAPE) {
+            if(state==GameState.PLAYING) {
+                for(int i=modules.size()-1;i>=0;i--) if(modules.get(i).onKeyPressed(keyCode)) return;
+            }
             if(state==GameState.PLAYING) pause();
             else if(state==GameState.PAUSED) resume();
             else if(state==GameState.LEVEL_SELECT) showMainMenu();

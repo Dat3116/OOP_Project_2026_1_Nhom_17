@@ -54,7 +54,8 @@ final class PaintedSkin {
     static BufferedImage face(String label,int w,int h,boolean card,boolean hover) {
         if(!card) {
             BufferedImage face=buttonAtScale(w,h,hover,2);
-            if(label.equals("Hủy")) new RescaleOp(new float[]{1.25f,.62f,.8f,1},new float[]{0,0,0,0},null).filter(face,face);
+            if(label.equals("Thoát game")) new RescaleOp(new float[]{1.28f,.74f,.75f,1},new float[]{4,0,0,0},null).filter(face,face);
+            if(label.equals("Bắt đầu")) new RescaleOp(new float[]{1.17f,1.07f,.85f,1},new float[]{3,1,0,0},null).filter(face,face);
             return face;
         }
         BufferedImage result=new BufferedImage(w*2,h*2,BufferedImage.TYPE_INT_ARGB);
@@ -69,8 +70,9 @@ final class PaintedSkin {
         g.fillRect(9,h-88,w-18,79);
         g.drawImage(CARD,0,0,w,h,null);
         for(int i=0;i<=index;i++) star(g,w/2+(i-index/2.0)*24,64);
-        String[] notes=index==0?new String[]{"Phù hợp để làm","quen với trò chơi"}:
-            index==1?new String[]{"Trải nghiệm cân bằng","và đầy đủ"}:new String[]{"Dành cho người chơi","muốn thử thách cao"};
+        String[] notes=index==0?new String[]{"Địch xuất hiện thưa","Xây tháp tự do"}:
+            index==1?new String[]{"Nhịp địch tiêu chuẩn","Giới hạn theo loại tháp"}:
+                new String[]{"Địch xuất hiện dồn dập","Giới hạn tổng số tháp"};
         UiPaint.display(g,notes[0],w/2,h-41,13);UiPaint.display(g,notes[1],w/2,h-23,13);
         g.dispose();
         if(hover) new RescaleOp(new float[]{1.10f,1.10f,1.06f,1},new float[]{1,1,0,0},null).filter(result,result);

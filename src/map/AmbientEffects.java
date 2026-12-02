@@ -21,11 +21,12 @@ public final class AmbientEffects {
     private static final double DUST_LIFE=3.8;
     private static final double[][] DISTANT_SITES={{543,86},{753,85},{1161,83}};
     private static final float[] CLOUD_STOPS={0,.48f,.76f,1};
+    private static final double[][] VALLEY_HAZE={{165,130,105},{480,105,118},{703,142,130},{1010,86,92}};
 
     private final AffineTransform spriteTransform=new AffineTransform();
     private final Random weather=new Random();
     private final BufferedImage[] smoke,dust;
-    private final BufferedImage aircraft;
+    private final BufferedImage aircraft,haze;
     private double time,flightAt,dustAt,flightHeight;
     private boolean westbound,secondPlane;
     private int dustSite;
@@ -34,6 +35,7 @@ public final class AmbientEffects {
         smoke=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(46,44,42),new Color(94,91,85)):null;
         dust=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(113,101,82),new Color(171,151,114)):null;
         aircraft=ENABLE_AMBIENT_EFFECTS?makeAircraft():null;
+        haze=ENABLE_AMBIENT_EFFECTS?makeHaze():null;
         reset();
     }
 
@@ -67,10 +69,20 @@ public final class AmbientEffects {
         if(!ENABLE_AMBIENT_EFFECTS) return;
         Graphics2D layer=(Graphics2D)graphics.create();
         layer.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        drawValleyHaze(layer);
         drawAircraft(layer);
         drawDistantDust(layer);
         if(restoredBackground) drawSmoke(layer);
         layer.dispose();
+    }
+
+    private void drawValleyHaze(Graphics2D g) {
+        for(int i=0;i<VALLEY_HAZE.length;i++) {
+            double phase=time*.12+i*1.9;
+            double[] site=VALLEY_HAZE[i];
+            drawSprite(g,haze,site[0]+Math.sin(phase)*18,site[1]+Math.sin(phase*.5)*3,
+                site[2],15+Math.cos(phase)*4,.23+.065*Math.sin(phase));
+        }
     }
 
     private void drawSmoke(Graphics2D g) {
@@ -166,6 +178,18 @@ public final class AmbientEffects {
 
     private static Color withAlpha(Color color,int alpha) {
         return new Color(color.getRed(),color.getGreen(),color.getBlue(),alpha);
+    }
+
+    private static BufferedImage makeHaze() {
+        BufferedImage image=new BufferedImage(144,32,BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g=image.createGraphics();
+        g.scale(4,1);
+        g.setPaint(new RadialGradientPaint(18,16,15,CLOUD_STOPS,
+            new Color[]{new Color(224,218,190,172),new Color(217,218,201,110),
+                new Color(205,213,205,45),new Color(205,213,205,0)}));
+        g.fillRect(0,0,36,32);
+        g.dispose();
+        return image;
     }
 
     private static BufferedImage makeAircraft() {

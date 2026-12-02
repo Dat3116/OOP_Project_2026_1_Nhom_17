@@ -16,6 +16,7 @@ public final class Squad {
     private static final double WALK_SPEED=100,LIP_SPEED=48,SPAWN_DELAY=0.90,SLOW_DISTANCE=18;
     private final String id;
     private final Trench trench;
+    private final boolean ownsSection;
     private TrenchEntryPoint entry;
     private TrenchEntryPoint target;
     private List<DefenseSlot> targetSlots;
@@ -33,10 +34,15 @@ public final class Squad {
     private double approachDuration,descentDuration;
 
     Squad(String id,Trench trench,TrenchEntryPoint entry,List<DefenseSlot> slots) {
+        this(id,trench,entry,slots,true);
+    }
+
+    Squad(String id,Trench trench,TrenchEntryPoint entry,List<DefenseSlot> slots,boolean ownsSection) {
         this.id=id;
         this.trench=trench;
         this.entry=entry;
         this.slots=List.copyOf(slots);
+        this.ownsSection=ownsSection;
         cacheDurations();
     }
 
@@ -44,7 +50,9 @@ public final class Squad {
     public String getSourceId() { return entry.sourceId(); }
     public Trench getTrench() { return trench; }
     public TrenchEntryPoint getEntry() { return entry; }
+    public TrenchEntryPoint getTransferDestination() { return target; }
     public List<DefenseSlot> getSlots() { return slots; }
+    boolean ownsSection() { return ownsSection; }
 
     public boolean isMoving() { return target!=null; }
     public boolean canRelocate() { return stationed&&!isMoving()&&!recallRequested; }
@@ -96,7 +104,7 @@ public final class Squad {
     }
 
     void releaseDepartureAfter(double seconds,double delay) {
-        if(departure==null) return;
+        if(!ownsSection||departure==null) return;
         departureTime+=seconds;
         if(departureTime+1e-9>=delay) {
             trench.release(departure.id(),id);
@@ -107,6 +115,10 @@ public final class Squad {
     void relocate(TrenchEntryPoint destination) {
         List<DefenseSlot> next=new ArrayList<>(destination.defenseSlots(slots.size()));
         if(slots.get(0).distance()>slots.get(slots.size()-1).distance()) Collections.reverse(next);
+        relocate(destination,next);
+    }
+
+    void relocate(TrenchEntryPoint destination,List<DefenseSlot> next) {
         List<Point2D.Double> bridge=trench.connectionBetween(entry,destination).getWaypoints();
 
         transferPaths.clear();
@@ -144,8 +156,10 @@ public final class Squad {
         if(isMoving()) {
             transferTime+=seconds;
             if(transferPaths.stream().allMatch(path->path.getLength()<=transferTime*WALK_SPEED)) {
-                trench.occupy(target.id(),id);
-                trench.release(entry.id(),id);
+                if(ownsSection) {
+                    trench.occupy(target.id(),id);
+                    trench.release(entry.id(),id);
+                }
                 entry=target;
                 slots=targetSlots;
                 cacheDurations();
@@ -158,7 +172,7 @@ public final class Squad {
         } else if(!stationed&&pose(slots.size()-1).phase()==Phase.GUARD) {
             stationed=true;
             settledAt=elapsed;
-            trench.occupy(entry.id(),id);
+            if(ownsSection) trench.occupy(entry.id(),id);
         }
     }
 
@@ -175,6 +189,10 @@ public final class Squad {
         }
         if(stationed) return guard(index,slot);
         return deploymentPose(index,slot,elapsed-index*SPAWN_DELAY);
+    }
+
+    public UnitPose reinforcementPose(int index,double secondsSinceLeaving) {
+        return deploymentPose(index,slots.get(index),secondsSinceLeaving);
     }
 
     private UnitPose deploymentPose(int index,DefenseSlot slot,double time) {

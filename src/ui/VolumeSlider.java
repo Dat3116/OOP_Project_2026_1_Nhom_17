@@ -12,6 +12,8 @@ final class VolumeSlider {
     private final java.awt.image.BufferedImage track,fill,knob,litKnob,iconPlate;
     private static final int KNOB_RADIUS=15;
     private static final int KNOB_HOVER_RADIUS=19;
+    private static final Color INK=new Color(54,42,20);
+    private static final Color FOCUS=new Color(115,87,44);
     private boolean hovered;
 
     VolumeSlider(String label,int x,int y,int width,AudioSettings audio,boolean music) {
@@ -48,12 +50,16 @@ final class VolumeSlider {
         if(music) audio.setMusicVolume(value);else audio.setEffectsVolume(value);
     }
 
-    void draw(Graphics2D g) {
-        UiPaint.text(g,label,x-128,y+5,UiPaint.LABEL,new Color(54,42,20));
+    void draw(Graphics2D g,boolean focused) {
+        if(focused) {
+            g.setColor(FOCUS);
+            g.drawRoundRect(x-13,y-18,width+26,36,15,15);
+        }
+        UiPaint.text(g,label,x-128,y+5,UiPaint.LABEL,INK);
         g.drawImage(iconPlate,x-178,y-22,null);
         if(music) UiIcon.MUSIC.draw(g,x-156,y+1,24,UiPaint.TEXT);
         else UiIcon.SOUND.draw(g,x-159.5,y,24,UiPaint.TEXT);
-        UiPaint.text(g,value()+"%",x+width+20,y+5,UiPaint.LABEL,new Color(65,45,21));
+        UiPaint.text(g,value()+"%",x+width+20,y+5,UiPaint.LABEL,INK);
         g.drawImage(track,x-10,y-10,null);
         int knobX=knobX();
         if(value()>0) {

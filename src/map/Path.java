@@ -10,6 +10,7 @@ import java.util.List;
 public final class Path {
     private final List<Point2D.Double> points=new ArrayList<>();
     private final double[] distances;
+    private final double[] headings;
     private final double length;
     private final Path2D.Double shape=new Path2D.Double();
 
@@ -23,7 +24,12 @@ public final class Path {
         }
         if(points.size()<2) throw new IllegalArgumentException("Path must have positive length");
         distances=new double[points.size()];
-        for(int i=1;i<points.size();i++) distances[i]=distances[i-1]+points.get(i-1).distance(points.get(i));
+        headings=new double[points.size()];
+        for(int i=1;i<points.size();i++) {
+            Point2D.Double start=points.get(i-1),end=points.get(i);
+            distances[i]=distances[i-1]+start.distance(end);
+            headings[i]=Math.atan2(end.y-start.y,end.x-start.x);
+        }
         length=distances[distances.length-1];
         shape.moveTo(points.get(0).x,points.get(0).y);
         for(int i=1;i<points.size();i++) shape.lineTo(points.get(i).x,points.get(i).y);
@@ -87,6 +93,13 @@ public final class Path {
     }
 
     public void draw(java.awt.Graphics2D graphics) { graphics.draw(shape); }
+
+    /** Heading from the current position toward the next waypoint. */
+    public double getForwardHeading(double distance) {
+        int segment=segmentAt(distance);
+        if(segment<headings.length-1&&distances[segment]==distance) segment++;
+        return headings[segment];
+    }
 
     public double distanceTo(Point2D point) {
         double best=Double.MAX_VALUE;
