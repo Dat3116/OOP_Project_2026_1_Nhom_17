@@ -125,7 +125,7 @@ public final class CombatBalanceCheck {
         Game game=new Game(new MapManager());
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
-        game.startGame(Difficulty.NORMAL);
+        start(game,combat);
         try {
             Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
             spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
@@ -147,7 +147,7 @@ public final class CombatBalanceCheck {
         Game game=new Game(new MapManager());
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
-        game.startGame(Difficulty.NORMAL);
+        start(game,combat);
         try {
             field("firstWaveCountdown").setDouble(combat,600);
             TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
@@ -179,6 +179,16 @@ public final class CombatBalanceCheck {
         }
     }
 
+    /** Starts a Normal match with the beginner tips off, since an open tip holds the wave clock. */
+    private static void start(Game game,CombatModule combat) {
+        game.startGame(Difficulty.NORMAL);
+        try {
+            ((Tutorial)field("tutorial").get(combat)).disable();
+        } catch(ReflectiveOperationException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
     private static Field field(String name) throws ReflectiveOperationException {
         Field field=CombatModule.class.getDeclaredField(name);
         field.setAccessible(true);
@@ -189,7 +199,7 @@ public final class CombatBalanceCheck {
         Game game=new Game(new MapManager());
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
-        game.startGame(Difficulty.NORMAL);
+        start(game,combat);
         TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
             .filter(candidate->candidate.getId().equals("T06")).findFirst().orElseThrow();
         Point2D center=game.getMapRenderer().getPaintedCenter(slot);

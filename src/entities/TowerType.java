@@ -12,7 +12,7 @@ public enum TowerType {
         new Level(45,311,1.82,72,112,60),new Level(58,328,1.72,80,133,84),new Level(73,345,1.62,88,155,0)),
     ARTILLERY_105("Pháo 105 mm", "P", KeyEvent.VK_4, 160, 420, 98, 9,new Color(205,112,78),
         new Level(119,386,2.90,0,148,76),new Level(154,404,2.75,0,174,101),new Level(194,421,2.56,0,203,0)),
-    RADAR("Radar phòng không", "R", KeyEvent.VK_5, 105, 380, 0, 5,new Color(172,183,132),
+    RADAR("Cao xạ 37 mm", "CX", KeyEvent.VK_5, 105, 380, 0, 5,new Color(172,183,132),
         new Level(56,425,1.08,0,105,53),new Level(76,449,1.00,0,127,73),new Level(101,473,.92,0,150,0));
 
     public record Level(int damage,double range,double interval,double splash,int hp,int upgradeCost) {}

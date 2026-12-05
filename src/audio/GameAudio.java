@@ -21,6 +21,7 @@ public final class GameAudio {
     private final AudioSettings settings;
     private final ArrayBlockingQueue<Cue> pending = new ArrayBlockingQueue<>(12);
     private volatile Scene scene = Scene.MENU;
+    private volatile int battlePhase;
     private volatile boolean running;
     private Thread worker;
 
@@ -34,7 +35,7 @@ public final class GameAudio {
         if (worker != null && worker.isAlive()) return;
         pending.clear();
         running = true;
-        worker = new Thread(this::playAudio, "Thủ Thành audio");
+        worker = new Thread(this::playAudio, "Quảng Trị audio");
         worker.setDaemon(true);
         worker.start();
     }
@@ -52,6 +53,10 @@ public final class GameAudio {
             default -> Scene.MENU;
         };
         if(scene==Scene.SILENT) pending.clear();
+    }
+
+    public void setBattleWave(int wave) {
+        battlePhase = wave <= 2 ? 0 : (wave <= 5 ? 1 : 2);
     }
 
     public void play(Cue cue) {
@@ -74,7 +79,7 @@ public final class GameAudio {
                 while ((cue = pending.poll()) != null) mixer.add(cue);
                 double music = settings.isMuted() ? 0 : gain(settings.getMusicVolume());
                 double effects = settings.isMuted() ? 0 : gain(settings.getEffectsVolume());
-                mixer.fill(block, current, music, effects);
+                mixer.fill(block, current, battlePhase, music, effects);
                 output.write(block, 0, block.length);
             }
         } catch (LineUnavailableException | IllegalArgumentException | SecurityException ignored) {
@@ -93,8 +98,10 @@ public final class GameAudio {
     private static final class Mixer {
         private final SoundBank sounds;
         private final ArrayList<Voice> voices = new ArrayList<>(MAX_VOICES);
-        private int menuFrame, battleFrame, windFrame;
-        private double menuGain, battleGain, windGain, effectsGain;
+        private int menuFrame, windFrame;
+        private final int[] battleFrame = new int[3];
+        private double menuGain, windGain, effectsGain;
+        private final double[] battleGain = new double[3];
 
         private Mixer(SoundBank sounds) {
             this.sounds = sounds;
@@ -109,27 +116,32 @@ public final class GameAudio {
             voices.add(new Voice(cue, sounds.effect(cue)));
         }
 
-        private void fill(byte[] block, Scene scene, double music, double effects) {
+        private void fill(byte[] block, Scene scene, int phase, double music, double effects) {
             if(scene==Scene.SILENT) {
                 voices.clear();
-                menuGain=battleGain=windGain=effectsGain=0;
+                menuGain=windGain=effectsGain=0;
+                java.util.Arrays.fill(battleGain,0);
                 java.util.Arrays.fill(block,(byte)0);
                 return;
             }
             double targetMenu = scene == Scene.MENU ? music : 0;
-            double targetBattle = scene == Scene.BATTLE ? music : 0;
             double targetWind = scene == Scene.BATTLE ? effects : 0;
             for (int i = 0; i < block.length; i += 2) {
                 menuGain += (targetMenu - menuGain) * 0.0006;
-                battleGain += (targetBattle - battleGain) * 0.0006;
                 windGain += (targetWind - windGain) * 0.0006;
                 effectsGain += (effects - effectsGain) * 0.006;
 
-                double sample = sounds.menu[menuFrame] * menuGain
-                    + sounds.battle[battleFrame] * battleGain + sounds.wind[windFrame] * windGain;
+                double sample = sounds.menu[menuFrame] * menuGain + sounds.wind[windFrame] * windGain;
                 if (menuGain > 0.0001 || targetMenu > 0) menuFrame = (menuFrame + 1) % sounds.menu.length;
-                if (battleGain > 0.0001 || targetBattle > 0) battleFrame = (battleFrame + 1) % sounds.battle.length;
                 if (windGain > 0.0001 || targetWind > 0) windFrame = (windFrame + 1) % sounds.wind.length;
+                for (int p = 0; p < sounds.battle.length; p++) {
+                    double target = scene == Scene.BATTLE && p == phase ? music : 0;
+                    battleGain[p] += (target - battleGain[p]) * 0.0006;
+                    if (battleGain[p] > 0.0001 || target > 0) {
+                        sample += sounds.battle[p][battleFrame[p]] * battleGain[p];
+                        battleFrame[p] = (battleFrame[p] + 1) % sounds.battle[p].length;
+                    }
+                }
 
                 for (int j = voices.size() - 1; j >= 0; j--) {
                     Voice voice = voices.get(j);

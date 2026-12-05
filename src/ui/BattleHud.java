@@ -78,13 +78,13 @@ public final class BattleHud {
         right.setLocation(x+(PANEL_WIDTH-right.width)/2,y+PANEL_HEIGHT-67);
         slotX=px;
         slotY=py;
-        int center=px<960?px+156:px-156;
-        wheelX=Math.max(177,Math.min(GameMap.WIDTH-177,center));
-        wheelY=Math.max(274,Math.min(GameMap.HEIGHT-148,py-13));
-        caption.setLocation(wheelX-164,wheelY+97);
+        int center=px<960?px+172:px-172;
+        wheelX=Math.max(206,Math.min(GameMap.WIDTH-206,center));
+        wheelY=Math.max(210,Math.min(GameMap.HEIGHT-192,py-13));
+        caption.setLocation(wheelX-164,wheelY+136);
         wheelClose.setFrame(wheelX-17.5,wheelY-17.5,35,35);
-        int[] cx={-64,64,-74,74,0};
-        int[] cy={-53,-53,23,23,65};
+        int[] cx={-82,82,-96,96,0};
+        int[] cy={-74,-74,24,24,92};
         for(int i=0;i<cards.length;i++) {
             cards[i].setFrame(wheelX+cx[i]-33,wheelY+cy[i]-33,66,66);
         }
@@ -101,7 +101,7 @@ public final class BattleHud {
         for(int i=0;i<cards.length;i++) {
             Ellipse2D card=cards[i];
             double dx=pointer.getX()-card.getCenterX(),dy=pointer.getY()-card.getCenterY();
-            if(card.contains(pointer)||Math.abs(dx)<=24&&dy>=20&&dy<=38) return TYPES[i];
+            if(card.contains(pointer)||Math.abs(dx)<=46&&dy>=-52&&dy<=38) return TYPES[i];
         }
         return null;
     }
@@ -125,8 +125,8 @@ public final class BattleHud {
     }
 
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
-                       int spawned,int goal,int active,int kills) {
-        frame(g,18,17,750,62,DARK);
+                       int spawned,int goal,int active,int kills,boolean night) {
+        frame(g,18,17,888,62,DARK);
         g.setColor(WHEAT);
         g.fillOval(31,39,18,18);
         g.setColor(new Color(134,93,46));
@@ -149,6 +149,19 @@ public final class BattleHud {
 
         statistic(g,"Trên đường",active,525);
         statistic(g,"Đã hạ",kills,655);
+        separator(g,746);
+
+        if(night) {
+            g.setColor(new Color(164,198,255));
+            g.fillOval(766,38,16,16);
+            g.setColor(DARK);
+            g.fillOval(772,36,14,14);
+            text(g,"Ban đêm",790,51,HEAD,new Color(178,208,255));
+        } else {
+            g.setColor(WHEAT);
+            g.fillOval(766,38,16,16);
+            text(g,"Ban ngày",790,51,HEAD,WHEAT);
+        }
     }
 
     public void waveNotice(Graphics2D g,String heading,String detail,double progress,boolean urgent) {
@@ -181,9 +194,9 @@ public final class BattleHud {
         g.drawLine(fromX,slotY,wheelX,wheelY);
         g.setStroke(new BasicStroke(1f));
         g.setColor(new Color(36,31,22,215));
-        g.fillOval(wheelX-106,wheelY-76,212,152);
+        g.fillOval(wheelX-122,wheelY-92,244,184);
         g.setColor(DARK_BRASS);
-        g.drawOval(wheelX-106,wheelY-76,212,152);
+        g.drawOval(wheelX-122,wheelY-92,244,184);
         for(int i=0;i<cards.length;i++) {
             TowerType type=TYPES[i];
             var b=cards[i];
@@ -196,6 +209,15 @@ public final class BattleHud {
                 g.setColor(new Color(25,27,22,104));
                 g.fillOval(x-28,y-28,56,56);
             }
+            String label=type.getDisplayName();
+            g.setFont(SMALL);
+            int labelW=Math.max(66,g.getFontMetrics().stringWidth(label)+14);
+            int labelY=y-51;
+            g.setColor(hot?new Color(62,52,32,245):DARK);
+            g.fillRoundRect(x-labelW/2,labelY,labelW,17,10,10);
+            g.setColor(hot?WHEAT:LINE);
+            g.drawRoundRect(x-labelW/2,labelY,labelW,17,10,10);
+            UiPaint.centered(g,label,x,labelY+13,SMALL,reason==null?(hot?WHEAT:LIGHT):DIM);
             g.setColor(LEATHER);
             g.fillRoundRect(x-24,y+20,48,18,13,13);
             g.setColor(hot?WHEAT:DARK_BRASS);
@@ -210,7 +232,7 @@ public final class BattleHud {
                 heading=type.getDisplayName()+(limit.isEmpty()?"":"  ·  "+limit);
                 if(reason!=null) detail=reason;
                 else if(type.isBarracks()) detail="4 lính xuống hào  ·  Xây "+type.getBuildSeconds()+" giây";
-                else if(type.targetsAir()) detail="Tên lửa đánh máy bay  ·  Tầm "+(int)type.getRange();
+                else if(type.targetsAir()) detail="Phòng không bắn máy bay  ·  Tầm "+(int)type.getRange();
                 else detail="Sát thương "+type.getDamage()+"  ·  Tầm "+(int)type.getRange()+"  ·  Xây "+type.getBuildSeconds()+" giây";
             }
         }
