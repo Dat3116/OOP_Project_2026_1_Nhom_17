@@ -58,6 +58,8 @@ public final class CombatModule implements GameModule {
     private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
     private final TrenchDefense trenchDefense;
+    private final Tutorial tutorial=new Tutorial();
+    private final ui.TutorialPanel tutorialPanel=new ui.TutorialPanel();
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
     private final Map<Projectile,ProjectileFlight> flights=new IdentityHashMap<>();
     private final Map<Enemy,Double> headings=new IdentityHashMap<>();
@@ -69,6 +71,7 @@ public final class CombatModule implements GameModule {
     private TowerSlot menuSlot;
     private boolean choosingTrench;
     private double visualTime,waveStartedAt;
+    private double nightFactor;
     private int gold;
     private int baseHealth;
     private int kills;
@@ -86,11 +89,22 @@ public final class CombatModule implements GameModule {
     private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy) {}
     private static final class Aim {
         private double angle=-2.55;
+        private double beamAngle=-2.55;
+        private double sweepPhase;
         private double firedAt=Double.NEGATIVE_INFINITY;
+
+        private Aim(int seed) {
+            sweepPhase=(seed*1.37)%(Math.PI*2);
+        }
 
         private void turn(double target,double maxStep) {
             double delta=Math.atan2(Math.sin(target-angle),Math.cos(target-angle));
             angle+=Math.max(-maxStep,Math.min(maxStep,delta));
+        }
+
+        private void smoothBeam(double target,double deltaSeconds,double rate) {
+            double delta=Math.atan2(Math.sin(target-beamAngle),Math.cos(target-beamAngle));
+            beamAngle+=delta*(1-Math.exp(-rate*deltaSeconds));
         }
     }
 
@@ -101,7 +115,7 @@ public final class CombatModule implements GameModule {
 
         private Construction(Tower tower) {
             this.tower = tower;
-            totalSeconds = tower.getType().getBuildSeconds();
+            totalSeconds = tower.getType().getBuildSeconds() / 1.10;
             remainingSeconds = totalSeconds;
         }
     }
@@ -127,6 +141,7 @@ public final class CombatModule implements GameModule {
         menuSlot=null;
         choosingTrench=false;
         visualTime=0;
+        nightFactor=0;
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
         gold=balance.gold();
@@ -134,12 +149,15 @@ public final class CombatModule implements GameModule {
         kills = 0;
         spawned = 0;
         wave = 1;
+        game.getAudioSettings().getPlayback().setBattleWave(wave);
         spawnedThisWave = 0;
         spawnTimer = 0;
         intermissionTimer = 0;
         firstWaveCountdown=balance.firstWaveDelay();
         waveRewardPaid=false;
-        message = "Bấm vào bệ trống để mở danh sách tháp.";
+        message = "Bấm vào bệ trống để mở danh sách tháp. Nhấn H để xem hướng dẫn nhanh.";
+        tutorial.startMatch();
+        tutorial.trigger(Tutorial.Tip.WELCOME);
     }
 
     @Override
@@ -181,17 +199,22 @@ public final class CombatModule implements GameModule {
             throw new IllegalArgumentException("Invalid time");
         }
         if (baseHealth <= 0) {
-            game.finishGame(GameState.GAME_OVER);
+            finishMatch(GameState.GAME_OVER);
             return;
         }
+        // The centered tutorial card or quick reference covers the battlefield, so combat waits while it is open.
+        if(tutorial.isReferenceOpen()||tutorial.active()!=null) return;
 
         visualTime+=deltaSeconds;
+        double targetNight=(wave%2==0)?1.0:0.0;
+        if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
+        else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
         while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
             impacts.removeFirst();
         }
         hitAt.values().removeIf(time->visualTime-time>.16);
         updateConstructions(deltaSeconds);
-        firstWaveCountdown = Math.max(0, firstWaveCountdown - deltaSeconds);
+        if(!tutorial.holdsClock()) firstWaveCountdown = Math.max(0, firstWaveCountdown - deltaSeconds);
 
         CombatBalance.Wave lineup=CombatBalance.wave(wave);
         int waveEnemyLimit=lineup.spawns().size();
@@ -218,6 +241,7 @@ public final class CombatModule implements GameModule {
             Enemy enemy = enemyIterator.next();
             if (enemy.hasReachedEnd()) {
                 baseHealth = Math.max(0, baseHealth - 1);
+                tutorial.trigger(Tutorial.Tip.LEAK);
                 headings.remove(enemy);
                 hitAt.remove(enemy);
                 enemyIterator.remove();
@@ -226,7 +250,7 @@ public final class CombatModule implements GameModule {
 
         for (Tower tower : towers.values()) {
             if(tower.getType().isBarracks()) continue;
-            Aim aim=aims.computeIfAbsent(tower,unused->new Aim());
+            Aim aim=aims.computeIfAbsent(tower,t->new Aim(t.getSlot().getId().hashCode()));
             Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
             Enemy tracking=tower.targetInRange(enemies,origin);
             Point2D launch=origin;
@@ -254,11 +278,16 @@ public final class CombatModule implements GameModule {
                 }
                 if(tower.getType().targetsAir()) play(Cue.FIRE_RADAR);
             }
+            double desiredBeam=tracking!=null
+                ?aim.angle
+                :aim.angle+Math.sin(visualTime*.85+aim.sweepPhase)*.52;
+            aim.smoothBeam(desiredBeam,deltaSeconds,tracking!=null?6.5:3.2);
         }
         trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies,this::addSoldierShot);
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
+            if(tower.getHp()<tower.getMaxHp()) tutorial.trigger(Tutorial.Tip.DAMAGED);
             if(tower.getHp()>0) continue;
             damaged.remove();
             aims.remove(tower);
@@ -299,20 +328,23 @@ public final class CombatModule implements GameModule {
         }
 
         if (baseHealth <= 0) {
-            game.finishGame(GameState.GAME_OVER);
+            finishMatch(GameState.GAME_OVER);
             return;
         }
         if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!trenchDefense.hasIncomingBombs()) {
             if(!waveRewardPaid) {
                 gold+=lineup.clearGold();
                 waveRewardPaid=true;
+                if(wave==1) tutorial.trigger(Tutorial.Tip.WAVE_2);
+                if(wave==2) tutorial.trigger(Tutorial.Tip.WAVE_3);
             }
             if (wave == TOTAL_WAVES) {
-                game.finishGame(GameState.VICTORY);
+                finishMatch(GameState.VICTORY);
             } else {
-                intermissionTimer += deltaSeconds;
+                if(!tutorial.holdsClock()) intermissionTimer += deltaSeconds;
                 if (intermissionTimer >= balance.intermission()) {
                     wave++;
+                    game.getAudioSettings().getPlayback().setBattleWave(wave);
                     spawnedThisWave = 0;
                     spawnTimer = 0;
                     intermissionTimer = 0;
@@ -322,6 +354,11 @@ public final class CombatModule implements GameModule {
         } else {
             intermissionTimer = 0;
         }
+    }
+
+    private void finishMatch(GameState result) {
+        game.getRecords().record(game.getDifficulty(),result==GameState.VICTORY,wave,TOTAL_WAVES,kills,baseHealth,gold);
+        game.finishGame(result);
     }
 
     private void addSoldierShot(Projectile shot,Point muzzle) {
@@ -425,7 +462,10 @@ public final class CombatModule implements GameModule {
                 if (tower.getSlot().canBuildBarracks()) {
                     tower.getSlot().release();
                 }
-                if(tower.getType().isBarracks()) trenchDefense.addBarracks(tower.getSlot());
+                if(tower.getType().isBarracks()) {
+                    trenchDefense.addBarracks(tower.getSlot());
+                    tutorial.trigger(Tutorial.Tip.BARRACKS);
+                }
                 iterator.remove();
                 message = "Đã xây xong " + tower.getType().getDisplayName() + ".";
             }
@@ -487,6 +527,7 @@ public final class CombatModule implements GameModule {
         Tower tower = new Tower(slot,type);
         constructions.put(slot.getId(), new Construction(tower));
         gold -= type.getCost();
+        tutorial.complete(Tutorial.Tip.WELCOME);
         message = "Đang xây " + type.getDisplayName() + ".";
         closeMenu();
     }
@@ -494,11 +535,28 @@ public final class CombatModule implements GameModule {
     @Override
     public boolean onPointerPressed(Point2D.Double point, int button) {
         if(map==null) return false;
+        if(tutorial.isReferenceOpen()) {
+            tutorial.closeReference();
+            return true;
+        }
+        if(tutorial.active()!=null) {
+            switch(tutorialPanel.tipAt(point)) {
+                case NEXT -> { tutorial.dismiss(); play(Cue.CLICK); return true; }
+                case SKIP -> {
+                    tutorial.disable();
+                    message="Đã tắt hướng dẫn. Nhấn H bất cứ lúc nào để xem bảng tra cứu.";
+                    play(Cue.CLICK);
+                    return true;
+                }
+                case PANEL,NONE -> { return true; }
+            }
+        }
         if(choosingTrench) {
             if(button==MouseEvent.BUTTON1) {
                 var destination=trenchDefense.destinationAt(menuSlot,point);
                 if(destination!=null&&trenchDefense.order(menuSlot,destination)) {
                     message="Đã điều quân tới chiến hào.";
+                    tutorial.complete(Tutorial.Tip.BARRACKS);
                     choosingTrench=false;
                     play(Cue.CLICK);
                 }
@@ -582,6 +640,21 @@ public final class CombatModule implements GameModule {
 
     @Override
     public boolean onKeyPressed(int keyCode) {
+        if(keyCode==KeyEvent.VK_H) {
+            tutorial.toggleReference();
+            return true;
+        }
+        if(tutorial.isReferenceOpen()) {
+            if(keyCode==KeyEvent.VK_ESCAPE) tutorial.closeReference();
+            return true;
+        }
+        if(tutorial.active()!=null) {
+            if(keyCode==KeyEvent.VK_ESCAPE) {
+                tutorial.dismiss();
+                return true;
+            }
+            return true;
+        }
         if(keyCode==KeyEvent.VK_ESCAPE&&choosingTrench) {
             choosingTrench=false;
             return true;
@@ -631,6 +704,7 @@ public final class CombatModule implements GameModule {
         }
         gold-=cost;
         selectedTower.repair();
+        tutorial.complete(Tutorial.Tip.DAMAGED);
         actionEffects.add(BattleHud.Action.REPAIR,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
         message="Đã sửa "+selectedTower.getType().getDisplayName()+".";
         play(Cue.UPGRADE);
@@ -681,6 +755,138 @@ public final class CombatModule implements GameModule {
         for(Projectile projectile:projectiles) drawProjectile(g,projectile);
         for(Impact impact:impacts) drawImpact(g,impact);
         actionEffects.draw(g,visualTime);
+        drawDayNight(g);
+    }
+
+    private void drawDayNight(Graphics2D g) {
+        if(nightFactor<=0.01) return;
+        Graphics2D layer=(Graphics2D)g.create();
+        // Warm dusk glow during transition, deep indigo night at full dark
+        double dusk=Math.sin(nightFactor*Math.PI);
+        if(dusk>0.05) {
+            layer.setColor(new Color(140,72,28,(int)Math.round(dusk*38)));
+            layer.fillRect(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        }
+        layer.setColor(new Color(8,16,38,(int)Math.round(nightFactor*148)));
+        layer.fillRect(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+
+        if(nightFactor>0.12) {
+            float power=(float)Math.min(1,(nightFactor-0.12)/0.55);
+            // Command bunker warm lantern + flag spotlight
+            drawLantern(layer,1055,126,64,power,new Color(255,204,116));
+            drawLantern(layer,1085,54,44,power*.75f,new Color(255,220,145));
+
+            // Friendly towers: directional searchlights + emplacement lamps
+            for(Tower tower:towers.values()) {
+                Point2D pos=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+                int tx=(int)Math.round(pos.getX()),ty=(int)Math.round(pos.getY());
+                TowerType type=tower.getType();
+                if(type.isBarracks()||type==TowerType.MORTAR_82) {
+                    drawLantern(layer,tx,ty-8,type.isBarracks()?56:50,power,new Color(255,200,108));
+                } else {
+                    Aim aim=aims.get(tower);
+                    double angle=aim==null?-2.55:aim.beamAngle;
+                    double length=type==TowerType.MACHINE_GUN?115:155;
+                    double spread=type==TowerType.RADAR?.30:.24;
+                    Color beamColor=type==TowerType.RADAR?new Color(215,240,255):new Color(255,236,176);
+                    drawBeam(layer,tx,ty-18,angle,length,spread,power*.82f,beamColor);
+                    drawLantern(layer,tx,ty-14,32,power*.78f,beamColor);
+                }
+            }
+
+            // Enemy vehicles: headlights & aircraft navigation/searchlights
+            for(Enemy enemy:enemies) {
+                if(enemy.isDead()) continue;
+                EnemyType type=enemy.getType();
+                double heading=enemy.getRouteHeading();
+                if(Double.isNaN(heading)) heading=headings.getOrDefault(enemy,0.0);
+                int ex=(int)Math.round(enemy.getX()),ey=(int)Math.round(enemy.getY());
+                if(type==EnemyType.TANK) {
+                    drawBeam(layer,ex,ey-14,heading,135,.26,power,new Color(255,244,196));
+                    double gunAim=trenchDefense.weaponHeading(enemy,heading);
+                    drawBeam(layer,ex,ey-24,gunAim,95,.16,power*.65f,new Color(255,214,132));
+                } else if(type==EnemyType.JEEP) {
+                    drawBeam(layer,ex,ey-12,heading,118,.24,power*.95f,new Color(255,246,204));
+                } else if(type==EnemyType.AIRCRAFT) {
+                    int airY=ey-BattlefieldArt.altitude(type);
+                    // Ground searchlight cone under aircraft
+                    drawLantern(layer,ex,ey,74,power*.55f,new Color(224,238,255));
+                    // Blinking red/green navigation lights on wingtips
+                    boolean blink=((int)(visualTime*4))%2==0;
+                    drawLantern(layer,ex-18,airY-6,blink?16:10,power,new Color(255,64,64));
+                    drawLantern(layer,ex+18,airY+6,blink?16:10,power,new Color(86,255,112));
+                }
+            }
+        }
+        layer.dispose();
+        if(nightFactor>0.15) drawNightHealthBars(g);
+    }
+
+    private void drawNightHealthBars(Graphics2D g) {
+        Graphics2D bar=(Graphics2D)g.create();
+        bar.setComposite(AlphaComposite.SrcOver);
+        // Bold, high-contrast tower health bars above night/light overlays
+        for(Tower tower:towers.values()) {
+            if(tower.getHp()>=tower.getMaxHp()) continue;
+            Point2D pos=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+            int x=(int)Math.round(pos.getX()),y=(int)Math.round(pos.getY());
+            int w=38,h=7;
+            bar.setColor(new Color(14,16,12,248));
+            bar.fillRoundRect(x-w/2-1,y+12,w+2,h+2,5,5);
+            bar.setColor(tower.getHp()*3<tower.getMaxHp()?new Color(255,108,68):new Color(255,214,88));
+            bar.fillRoundRect(x-w/2,y+13,Math.max(2,w*tower.getHp()/tower.getMaxHp()),h,4,4);
+        }
+        // Bold, high-contrast enemy health bars above night/light overlays
+        for(Enemy enemy:enemies) {
+            if(enemy.isDead()||enemy.getHp()>=enemy.getMaxHp()) continue;
+            EnemyType type=enemy.getType();
+            int x=(int)Math.round(enemy.getX());
+            int y=(int)Math.round(enemy.getY())-BattlefieldArt.altitude(type);
+            int width=type==EnemyType.TANK?42:28;
+            int yBar=y-switch(type) {
+                case TANK -> 69;
+                case JEEP -> 78;
+                case AIRCRAFT -> 33;
+                default -> 42;
+            };
+            bar.setColor(new Color(14,16,12,248));
+            bar.fillRoundRect(x-width/2-1,yBar-1,width+2,8,5,5);
+            bar.setColor(enemy.getHp()*3<enemy.getMaxHp()?new Color(255,96,64):new Color(156,240,92));
+            bar.fillRoundRect(x-width/2,yBar,Math.max(2,width*enemy.getHp()/enemy.getMaxHp()),6,4,4);
+        }
+        bar.dispose();
+    }
+
+    private static void drawBeam(Graphics2D g,double x,double y,double angle,double length,
+                                 double halfSpread,float power,Color color) {
+        double x1=x+Math.cos(angle-halfSpread)*length;
+        double y1=y+Math.sin(angle-halfSpread)*length*BattlefieldArt.groundAspect();
+        double x2=x+Math.cos(angle+halfSpread)*length;
+        double y2=y+Math.sin(angle+halfSpread)*length*BattlefieldArt.groundAspect();
+        Path2D.Double cone=new Path2D.Double();
+        cone.moveTo(x,y);
+        cone.lineTo(x1,y1);
+        cone.lineTo(x2,y2);
+        cone.closePath();
+        g.setPaint(new java.awt.RadialGradientPaint((float)x,(float)y,(float)length,
+            new float[]{0f,.45f,1f},
+            new Color[]{
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),(int)(135*power)),
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),(int)(64*power)),
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),0)
+            }));
+        g.fill(cone);
+    }
+
+    private static void drawLantern(Graphics2D g,double x,double y,double radius,float power,Color color) {
+        g.setPaint(new java.awt.RadialGradientPaint((float)x,(float)y,(float)radius,
+            new float[]{0f,.5f,1f},
+            new Color[]{
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),(int)(115*power)),
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),(int)(42*power)),
+                new Color(color.getRed(),color.getGreen(),color.getBlue(),0)
+            }));
+        g.fillOval((int)Math.round(x-radius),(int)Math.round(y-radius),(int)Math.round(radius*2),(int)Math.round(radius*2));
     }
 
     private void drawTowerShadow(Graphics2D g,WorldLayer layer) {
@@ -798,10 +1004,17 @@ public final class CombatModule implements GameModule {
     @Override
     public void renderOverlay(Graphics2D g) {
         hud.status(g,gold,baseHealth,balance.baseHp(),wave,TOTAL_WAVES,game.getDifficulty(),
-            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills);
+            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,nightFactor>0.5);
         if(game.getState()!=GameState.PLAYING) return;
         drawWaveNotice(g);
         if(!game.isDebug()) hud.message(g,message);
+        drawMenus(g);
+        Tutorial.Tip tip=tutorial.active();
+        if(tip!=null) tutorialPanel.tip(g,tip.title(),tip.lines(),tutorial.holdsClock(),game.getPointer());
+        if(tutorial.isReferenceOpen()) tutorialPanel.reference(g);
+    }
+
+    private void drawMenus(Graphics2D g) {
         if(menuSlot==null) return;
         Point2D pointer=game.getPointer();
         if(choosingTrench) {
@@ -828,14 +1041,17 @@ public final class CombatModule implements GameModule {
     }
 
     private void drawWaveNotice(Graphics2D g) {
+        boolean held=tutorial.holdsClock();
         if(firstWaveCountdown>0) {
             hud.waveNotice(g,"Chuẩn bị đợt 1",
-                "Địch xuất hiện sau "+(int)Math.ceil(firstWaveCountdown)+" giây",
+                held?"Đang chờ chỉ huy đọc hướng dẫn"
+                    :"Địch xuất hiện sau "+(int)Math.ceil(firstWaveCountdown)+" giây",
                 firstWaveCountdown/balance.firstWaveDelay(),false);
-        } else if(intermissionTimer>0) {
+        } else if(waveRewardPaid&&wave<TOTAL_WAVES) {
             double remaining=balance.intermission()-intermissionTimer;
             hud.waveNotice(g,"Đợt "+wave+" đã bị đẩy lùi",
-                !CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
+                held?"Đợt "+(wave+1)+" chờ chỉ huy đọc hướng dẫn"
+                :!CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
                     ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
                     :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
                 remaining/balance.intermission(),false);

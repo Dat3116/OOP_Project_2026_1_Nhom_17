@@ -26,6 +26,7 @@ public final class Game {
     private final MapRenderer mapRenderer=new MapRenderer();
     private final AmbientEffects ambient=new AmbientEffects();
     private final AudioSettings audioSettings=new AudioSettings();
+    private final RecordStore records=new RecordStore();
     private final EngineUI ui=new EngineUI(audioSettings);
     private GameState settingsReturnState=GameState.MAIN_MENU;
     public enum Confirmation { NONE,RETURN_MENU,EXIT }
@@ -77,7 +78,7 @@ public final class Game {
     public void showWindow() {
         requireEdt();
         if(window!=null) return;
-        window=new JFrame("Thủ Thành | TD-OOP "+ROUTE_BUILD);
+        window=new JFrame("Quảng Trị : 81 Ngày Đêm");
         panel=new GamePanel(this);
         window.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         window.setContentPane(panel);
@@ -106,6 +107,7 @@ public final class Game {
     }
 
     public AudioSettings getAudioSettings() { return audioSettings; }
+    public RecordStore getRecords() { return records; }
     public void showSettings() {
         requireEdt();
         if(state==GameState.SETTINGS) return;
@@ -148,6 +150,7 @@ public final class Game {
         map.resetSlots();
         squads=new SquadController(map);
         debug=false;
+        records.clearLastRun();
         state=GameState.PLAYING;
         for(GameModule module:modules) module.onMapStarted(map);
     }

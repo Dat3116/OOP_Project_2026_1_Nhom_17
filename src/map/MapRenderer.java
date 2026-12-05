@@ -154,7 +154,10 @@ public final class MapRenderer {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
             restoredBackground=false;
-            if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
+            if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) {
+                restoreSmokeRegion();
+                restoreFlagRegions();
+            }
             for(TowerSlot slot:map.getTowerSlots())
                 effects.put(slot,makeEffect(map,slot));
         } catch(IOException e) {
@@ -242,6 +245,26 @@ public final class MapRenderer {
             restoredBackground=true;
         } catch(IOException e) {
             System.err.println("Không tải được vùng xóa khói: "+e.getMessage());
+        }
+    }
+
+    private static final int[][] STATIC_FLAGS={
+        {1399,58,1440,85},{1273,199,1298,219},{1622,213,1644,232},{1445,282,1473,302},{1376,786,1406,806}
+    };
+
+    private void restoreFlagRegions() {
+        int w=image.getWidth(),h=image.getHeight();
+        for(int[] box:STATIC_FLAGS) {
+            int x1=Math.max(0,box[0]+2),y1=Math.max(2,box[1]-2);
+            int x2=Math.min(w-1,box[2]+2),y2=Math.min(h-3,box[3]+2);
+            int span=Math.max(1,y2-y1);
+            for(int x=x1;x<=x2;x++) {
+                int top=image.getRGB(x,Math.max(0,y1-3));
+                int bot=image.getRGB(x,Math.min(h-1,y2+3));
+                for(int y=y1;y<=y2;y++) {
+                    image.setRGB(x,y,blend(top,bot,(y-y1)/(double)span));
+                }
+            }
         }
     }
 

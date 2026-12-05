@@ -22,6 +22,28 @@ public final class AmbientEffects {
     private static final double[][] DISTANT_SITES={{543,86},{753,85},{1161,83}};
     private static final float[] CLOUD_STOPS={0,.48f,.76f,1};
     private static final double[][] VALLEY_HAZE={{165,130,105},{480,105,118},{703,142,130},{1010,86,92}};
+    // Exact Vietnamese flags on map.png in 1280x720 space: {poleX, poleY, width, height, phase}
+    private static final double[][] FLAGS={
+        {1071.5,44.5,32,21,0.0},
+        {975.0,152.3,20,14,1.3},
+        {1242.0,163.0,18,13,2.4},
+        {1106.5,215.8,22,14,3.7},
+        {1054.0,601.4,23,14,4.9}
+    };
+    // Swaying grass tufts across the battlefield: {x, y, scale, phase}
+    private static final double[][] GRASS={
+        {62,212,1.1,0.2},{154,242,1.0,1.1},{298,216,0.9,2.0},{438,225,1.0,2.8},
+        {520,336,0.95,0.7},{762,258,0.9,1.9},{845,355,1.0,3.1},{615,436,0.85,4.2},
+        {322,506,1.0,1.4},{146,568,1.1,2.6},{468,668,0.95,3.5},{745,655,1.0,0.9},
+        {925,658,0.95,2.2},{1170,662,1.05,3.8},{1215,505,1.0,1.6},{1145,275,0.9,4.5},
+        {86,650,1.15,0.5},{265,672,1.0,2.9},{655,205,0.85,4.0},{1015,248,0.9,1.2}
+    };
+    // Swaying tree canopy clusters (top-left and right woodland edges): {x, y, rx, ry, phase}
+    private static final double[][] CANOPY={
+        {58,42,42,26,0.0},{118,28,36,24,0.8},{152,66,34,22,1.5},{86,86,38,24,2.1},
+        {26,105,30,22,2.9},{1248,280,30,20,1.1},{1252,415,32,24,2.3},{1240,660,36,26,3.2},
+        {42,670,38,24,0.6},{118,688,32,20,1.9}
+    };
 
     private final AffineTransform spriteTransform=new AffineTransform();
     private final Random weather=new Random();
@@ -73,7 +95,131 @@ public final class AmbientEffects {
         drawAircraft(layer);
         drawDistantDust(layer);
         if(restoredBackground) drawSmoke(layer);
+        // Reset composite and enable anti-aliasing so foliage and flags never inherit smoke opacity!
+        layer.setComposite(AlphaComposite.SrcOver);
+        layer.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        drawSwayingFoliage(layer);
+        drawWavingFlags(layer);
         layer.dispose();
+    }
+
+    private void drawWavingFlags(Graphics2D g) {
+        for(double[] f:FLAGS) {
+            drawFlag(g,f[0],f[1],f[2],f[3],time,f[4]);
+        }
+    }
+
+    /** Renders a smooth, opaque, anti-aliased waving Vietnamese flag anchored at (px, py). */
+    public static void drawFlag(Graphics2D g,double px,double py,double w,double h,double time,double phase) {
+        Graphics2D fg=(Graphics2D)g.create();
+        fg.setComposite(AlphaComposite.SrcOver);
+        fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        int slices=24;
+        double sw=w/slices;
+        double amp=h*.15;
+        double[] topY=new double[slices+1];
+        double[] botY=new double[slices+1];
+        double[] dx=new double[slices+1];
+        for(int i=0;i<=slices;i++) {
+            double t=i/(double)slices;
+            double env=Math.pow(t,.85);
+            double wave=Math.sin(time*3.4-t*3.8+phase)*.74+Math.sin(time*5.3-t*6.2+phase*1.6)*.26;
+            double flutter=wave*amp*env;
+            // Slight foreshortening as cloth bends
+            dx[i]=px+t*w*(1-.03*Math.abs(wave)*env);
+            topY[i]=py+flutter;
+            botY[i]=py+h+flutter*(1+.08*t);
+        }
+        for(int i=0;i<slices;i++) {
+            double t=(i+.5)/slices;
+            double slope=(topY[i+1]-topY[i])/Math.max(.5,sw);
+            double shade=Math.max(-1,Math.min(1,-slope*1.9));
+            int r=(int)Math.round(198+shade*28);
+            int gr=(int)Math.round(32+Math.max(0,shade)*16);
+            int b=(int)Math.round(28+Math.max(0,shade)*12);
+            Path2D.Double seg=new Path2D.Double();
+            seg.moveTo(dx[i],topY[i]);
+            seg.lineTo(dx[i+1]+.45,topY[i+1]);
+            seg.lineTo(dx[i+1]+.45,botY[i+1]);
+            seg.lineTo(dx[i],botY[i]);
+            seg.closePath();
+            fg.setColor(new Color(Math.min(238,Math.max(145,r)),gr,b));
+            fg.fill(seg);
+        }
+        // Crisp dark hand-painted outline around the waving cloth
+        Path2D.Double outline=new Path2D.Double();
+        outline.moveTo(dx[0],topY[0]);
+        for(int i=1;i<=slices;i++) outline.lineTo(dx[i],topY[i]);
+        for(int i=slices;i>=0;i--) outline.lineTo(dx[i],botY[i]);
+        outline.closePath();
+        fg.setColor(new Color(42,22,16,215));
+        fg.setStroke(new java.awt.BasicStroke((float)Math.max(1.0,h*.065),
+            java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
+        fg.draw(outline);
+
+        // Golden 5-pointed star riding and tilting smoothly with the center cloth wave
+        int mid=slices/2;
+        double starX=(dx[mid-1]+dx[mid+1])*.5;
+        double starY=(topY[mid]+botY[mid])*.5;
+        double localSlope=Math.atan2(topY[mid+2]-topY[mid-2],dx[mid+2]-dx[mid-2]);
+        double outer=h*.29,inner=outer*.40;
+        Path2D.Double star=new Path2D.Double();
+        for(int k=0;k<10;k++) {
+            double a=-Math.PI/2+k*Math.PI/5+localSlope*.45;
+            double rad=k%2==0?outer:inner;
+            double sx=starX+Math.cos(a)*rad,sy=starY+Math.sin(a)*rad;
+            if(k==0) star.moveTo(sx,sy); else star.lineTo(sx,sy);
+        }
+        star.closePath();
+        fg.setColor(new Color(92,48,12,185));
+        fg.setStroke(new java.awt.BasicStroke((float)Math.max(.8,h*.045)));
+        fg.draw(star);
+        fg.setColor(new Color(255,222,68));
+        fg.fill(star);
+        fg.dispose();
+    }
+
+    private void drawSwayingFoliage(Graphics2D g) {
+        // Gentle swaying tree canopies
+        for(double[] c:CANOPY) {
+            double sway=Math.sin(time*1.85+c[4]+c[0]*.006)*3.8;
+            double lift=Math.cos(time*1.4+c[4])*1.2;
+            int cx=(int)Math.round(c[0]+sway),cy=(int)Math.round(c[1]+lift);
+            int rx=(int)c[2],ry=(int)c[3];
+            g.setColor(new Color(62,92,38,78));
+            g.fillOval(cx-rx,cy-ry,rx*2,ry*2);
+            g.setColor(new Color(102,134,54,62));
+            g.fillOval(cx-rx/2,cy-ry+2,rx,ry);
+        }
+        // Swaying grass tufts across the valley
+        g.setStroke(new java.awt.BasicStroke(1.6f,java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
+        for(double[] gr:GRASS) {
+            double x=gr[0],y=gr[1],sc=gr[2],ph=gr[3];
+            double gust=Math.sin(time*2.6+ph+x*.009)*4.2*sc;
+            for(int b=-1;b<=1;b++) {
+                double bx=x+b*4.0*sc;
+                double h=(8.5+(b==0?3.0:0))*sc;
+                double tipX=bx+b*2.5*sc+gust;
+                double tipY=y-h;
+                g.setColor(b==0?new Color(108,136,56,175):new Color(74,102,42,165));
+                Path2D.Double blade=new Path2D.Double();
+                blade.moveTo(bx,y);
+                blade.quadTo(bx+gust*.35,y-h*.55,tipX,tipY);
+                g.draw(blade);
+            }
+        }
+        // Occasional wind-blown leaves drifting across the battlefield
+        for(int i=0;i<7;i++) {
+            double cycle=(time*(28+i*5)+i*210)%1420;
+            double lx=cycle-70;
+            double ly=90+i*85+Math.sin(time*2.1+i*1.7)*22;
+            Graphics2D lf=(Graphics2D)g.create();
+            lf.translate(lx,ly);
+            lf.rotate(time*2.5+i);
+            lf.setColor(new Color(98,130,52,155));
+            lf.fillOval(-4,-2,8,4);
+            lf.dispose();
+        }
     }
 
     private void drawValleyHaze(Graphics2D g) {

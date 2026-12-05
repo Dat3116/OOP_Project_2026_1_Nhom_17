@@ -21,7 +21,8 @@ final class CombatBalance {
             double difficultyDamage=settings.enemyDamage();
             if(difficultyHealth>1) difficultyHealth=1+(difficultyHealth-1)*advance;
             if(difficultyDamage>1) difficultyDamage=1+(difficultyDamage-1)*advance;
-            return new Enemy.Modifiers(health*difficultyHealth,settings.enemySpeed(),damage*difficultyDamage);
+            double waveSpeed=wave<=3?.85:.95;
+            return new Enemy.Modifiers(health*difficultyHealth,settings.enemySpeed()*waveSpeed,damage*difficultyDamage);
         }
 
         boolean includesAircraft() {
