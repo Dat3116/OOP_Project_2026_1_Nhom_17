@@ -42,11 +42,27 @@ final class TrenchDefense {
     private final Map<TowerSlot,Team> teams=new HashMap<>();
     private final Map<Enemy,CounterAim> enemyFire=new IdentityHashMap<>();
     private final List<Defender> defenders=new ArrayList<>();
+    private final List<Defender> visibleDefenders=new ArrayList<>();
     private final List<CounterShot> shots=new ArrayList<>();
     private final List<AirRaid> airRaids=new ArrayList<>();
     private int nextTeam;
 
-    private record Defender(Soldier soldier,Squad.UnitPose pose,Team team) {}
+    record Defender(Soldier soldier,Squad.UnitPose pose,Team team) {
+        boolean visible() { return soldier.hp>0 && soldier.squad!=null; }
+
+        void draw(Graphics2D g,map.MapRenderer mapRenderer) {
+            boolean underBridge=pose.phase()==Squad.Phase.RELOCATING && mapRenderer.nearBridge(pose.point());
+            Graphics2D layer=g;
+            if(underBridge) {
+                layer=(Graphics2D)g.create();
+                mapRenderer.clipBelowBridge(layer);
+            }
+            BattlefieldArt.defender(layer,pose,soldier.walked,soldier.angle,soldier.guardHeading,
+                soldier.readySeconds,pose.phase()==Squad.Phase.GUARD && soldier.flash>0,
+                soldier.hp/(double)team.stats.hp());
+            if(underBridge) layer.dispose();
+        }
+    }
     private static final class AirRaid {
         private final PatrolAircraft.BombDrop drop;
         private final int damage;
@@ -108,6 +124,7 @@ final class TrenchDefense {
         teams.clear();
         enemyFire.clear();
         defenders.clear();
+        visibleDefenders.clear();
         shots.clear();
         airRaids.clear();
         nextTeam=0;
@@ -273,6 +290,7 @@ final class TrenchDefense {
         var controller=game.getSquads();
         var active=controller.getSquads();
         defenders.clear();
+        visibleDefenders.clear();
         for(Team team:teams.values()) {
             for(Soldier soldier:team.soldiers) {
                 if(soldier.squad!=null&&!active.contains(soldier.squad)) {
@@ -293,8 +311,12 @@ final class TrenchDefense {
                     soldier.squad.getTrench().occupy(section.id(),team.id);
                 }
                 soldier.updatePose(pose,seconds);
-                if(pose.phase()!=Squad.Phase.WAITING
-                    &&!soldier.squad.isCovered(pose)) defenders.add(new Defender(soldier,pose,team));
+                if(pose.phase()!=Squad.Phase.WAITING) {
+                    var defender=new Defender(soldier,pose,team);
+                    boolean covered=soldier.squad.isCovered(pose);
+                    if(!covered) defenders.add(defender);
+                    if(!covered||game.getMapRenderer().hasBridgeMask()) visibleDefenders.add(defender);
+                }
             }
             if(!team.removed) team.replenish(seconds);
             team.releaseUnusedSections();
@@ -436,7 +458,12 @@ final class TrenchDefense {
             Point muzzle=vehicle?BattlefieldArt.vehicleMuzzle(enemy.getType(),body,aim.heading):new Point(0,-12);
             double x=enemy.getX()+muzzle.x,y=enemy.getY()+muzzle.y;
             double hitY=target.point().getY()-(tank?0:12);
-            double travel=tank?Math.max(.14,Point2D.distance(x,y,target.point().getX(),hitY)/490):.11;
+            double travel=.11;
+            if(tank) {
+                Point origin=BattlefieldArt.referenceVehicleMuzzle(enemy.getType(),body,aim.heading);
+                travel=Math.max(.14,Point2D.distance(enemy.getX()+origin.x,enemy.getY()+origin.y,
+                    target.point().getX(),hitY)/490);
+            }
             shots.add(new CounterShot(x,y,hitY,time,travel,tank,target,damage));
             if(vehicle) play(tank?Cue.FIRE_TANK:Cue.FIRE_JEEP);
         }
@@ -511,19 +538,9 @@ final class TrenchDefense {
         return front;
     }
 
-    void draw(Graphics2D g,double time) {
-        for(Team team:teams.values()) {
-            for(Soldier soldier:team.soldiers) {
-                if(soldier.squad==null||soldier.hp<=0) continue;
-                Squad.UnitPose pose=soldier.squad.pose(0);
-                if(!soldier.squad.isCovered(pose)) {
-                    BattlefieldArt.defender(g,pose,soldier.walked,soldier.angle,
-                        soldier.guardHeading,soldier.readySeconds,
-                        pose.phase()==Squad.Phase.GUARD&&soldier.flash>0,soldier.hp/(double)team.stats.hp());
-                }
-            }
-        }
+    Iterable<Defender> fieldDefenders() { return visibleDefenders; }
 
+    void drawEffects(Graphics2D g,double time) {
         for(CounterShot shot:shots) {
             double age=time-shot.time;
             var effect=shot.tank?ReviewedArt.Effect.TANK:ReviewedArt.Effect.TRACER;

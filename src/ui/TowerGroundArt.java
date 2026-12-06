@@ -2,7 +2,6 @@ package ui;
 
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.RenderingHints;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
@@ -13,7 +12,8 @@ final class TowerGroundArt {
     static final double MAP_DEPTH=.522;
     private static final double MAP_HEIGHT=Math.sqrt(1-MAP_DEPTH*MAP_DEPTH);
     private static final int SUPERSAMPLE=2, MESH_STEP=4;
-    private static final int SHADOW_PAD=20, SHADOW_RGB=0x261d12;
+    // Allow the longest projected barrel and trail legs to cast past the axle in both directions.
+    private static final int SHADOW_PAD=34, SHADOW_RGB=0x261d12;
     // Crates and sandbag walls in the painting cast short shadows to the lower right.
     private static final double SHADOW_X=.34, SHADOW_DEPTH=.29;
     private static final double AXLE_FLOOR_Y=9, AXLE_HALF_DEPTH=16;
@@ -89,11 +89,7 @@ final class TowerGroundArt {
                 pixels[row*columns+col]=texture.at(x,sourceY);
             }
         }
-        var sprite=new BufferedImage(right-left,bottom-top,BufferedImage.TYPE_INT_ARGB_PRE);
-        Graphics2D g=sprite.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(high,0,0,sprite.getWidth(),sprite.getHeight(),null);
-        g.dispose();
+        var sprite=SpriteScale.resize(high,right-left,bottom-top);
 
         double mx=muzzle.x-anchor.x,my=projection.y(muzzle.x,muzzle.y);
         Point shot=new Point((int)Math.round(mx*scale),(int)Math.round(my*scale));
@@ -172,6 +168,9 @@ final class TowerGroundArt {
             // Blend the measured support plane toward the direction of the raised equipment.
             double tipX=(x-muzzle.x)/(camera.muzzleReach+26);
             double towardTip=smooth((anchor.y-y-22)/Math.max(66,anchor.y-muzzle.y-22))/(1+tipX*tipX);
+            // The dish rises above the fixed rear of the deck. Only the two rails extend forward.
+            if(camera.deckRadius>0 && tipDepth>0 && y<muzzle.y)
+                towardTip*=1-smooth((muzzle.y-y)/(camera.deckRadius*4));
             double depth=floor+(tipDepth-floor)*towardTip;
             if(camera.deckRadius>0) {
                 // The radar turret sits on a circular deck. Treat its top as a separate horizontal plane.
@@ -188,13 +187,24 @@ final class TowerGroundArt {
                                         double strength) {
         int height=2*SHADOW_PAD+12;
         int[] cast=new int[width*height];
+        double minFloor=Double.POSITIVE_INFINITY,maxFloor=Double.NEGATIVE_INFINITY;
+        for(var foot:projection.contacts) {
+            double contact=MAP_DEPTH*(foot.y-projection.anchor.y)/projection.camera.sourceDepth-projection.pivotY;
+            minFloor=Math.min(minFloor,contact);
+            maxFloor=Math.max(maxFloor,contact);
+        }
+        double overhang=projection.camera.muzzleReach*MAP_DEPTH*.4;
         for(int y=0;y<texture.height;y+=2) for(int x=0;x<texture.width;x+=2) {
             int alpha=texture.pixels[y*texture.width+x]>>>24;
             if(alpha<96) continue;
             double depth=projection.depth(x+.5,y+.5);
-            double z=Math.max(0,(MAP_DEPTH*depth-projection.pivotY-projection.y(x+.5,y+.5,depth))/MAP_HEIGHT);
+            double floorY=MAP_DEPTH*depth-projection.pivotY;
+            // A tall silhouette gives only an approximate depth. Bound its cast footprint to the
+            // painted displacement from its supports rather than stretching steel along the road.
+            floorY=Math.max(minFloor-overhang,Math.min(maxFloor+overhang,floorY));
+            double z=Math.max(0,(floorY-projection.y(x+.5,y+.5,depth))/MAP_HEIGHT);
             int sx=(int)Math.round((x+.5-projection.anchor.x+z*SHADOW_X)*scale-left);
-            int sy=(int)Math.round((MAP_DEPTH*(depth+z*SHADOW_DEPTH)-projection.pivotY)*scale-top);
+            int sy=(int)Math.round((floorY+MAP_DEPTH*z*SHADOW_DEPTH)*scale-top);
             if(sx>=0&&sx<width&&sy>=0&&sy<height) {
                 int index=sy*width+sx;
                 cast[index]=Math.max(cast[index],alpha*72/255);

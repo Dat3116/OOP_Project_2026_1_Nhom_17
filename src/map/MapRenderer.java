@@ -13,6 +13,8 @@ import javax.imageio.ImageIO;
 
 public final class MapRenderer {
     private BufferedImage image;
+    private Shape bridgeOpening;
+    private Rectangle bridgeBounds;
     private boolean restoredBackground;
     private static final double FADE_IN_SECONDS=0.15;
     private static final double FADE_OUT_SECONDS=0.19;
@@ -30,7 +32,7 @@ public final class MapRenderer {
     private final Map<TowerSlot,SlotEffect> effects=new HashMap<>();
 
     private record PaintedRim(double left,double top,double right,double bottom) {}
-    private record GroundPatch(BufferedImage image,AffineTransform placement) {}
+    private record GroundPatch(BufferedImage image,int left,int top) {}
 
     // Bounds of the painted rims in the original 1672×941 map, excluding each twig.
     private static final Map<String,PaintedRim> DIEN_BIEN_RIMS=Map.ofEntries(
@@ -154,6 +156,8 @@ public final class MapRenderer {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
             restoredBackground=false;
+            if(map.getId().equals("dien-bien")) prepareBridgeMask();
+            else bridgeOpening=null;
             if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
             for(TowerSlot slot:map.getTowerSlots())
                 effects.put(slot,makeEffect(map,slot));
@@ -162,11 +166,34 @@ public final class MapRenderer {
         }
     }
 
+    private void prepareBridgeMask() {
+        // Trace the planks, front beam and posts on the original 1672 x 941 painting.
+        Polygon deck=new Polygon(
+            new int[]{758,784,881,881,860,855,855,848,847,780,776,772,772,758},
+            new int[]{359,332,350,361,380,381,391,393,382,369,385,384,368,365},14);
+        Shape bridge=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT).createTransformedShape(deck);
+        bridgeBounds=bridge.getBounds();
+        Area opening=new Area(new Rectangle(0,0,GameMap.WIDTH,GameMap.HEIGHT));
+        opening.subtract(new Area(bridge));
+        bridgeOpening=opening;
+    }
+
+    public boolean hasBridgeMask() { return bridgeOpening!=null; }
+
+    /** Only underground actors receive this clip; a unit crossing the deck is still visible. */
+    public void clipBelowBridge(Graphics2D g) {
+        if(bridgeOpening!=null) g.clip(bridgeOpening);
+    }
+
+    public boolean nearBridge(Point2D feet) {
+        return bridgeOpening!=null && bridgeBounds.intersects(feet.getX()-24,feet.getY()-46,48,54);
+    }
+
     public void drawBuiltTowerGround(Graphics2D g,TowerSlot slot) {
         SlotEffect effect=effects.get(slot);
         if(effect!=null&&effect.ground!=null) {
             GroundPatch ground=effect.ground;
-            g.drawImage(ground.image,ground.placement,null);
+            g.drawImage(ground.image,ground.left,ground.top,null);
         }
     }
 
@@ -207,7 +234,16 @@ public final class MapRenderer {
         }
         AffineTransform placement=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
         placement.translate(left,top);
-        return new GroundPatch(patch,placement);
+        int x=(int)Math.floor(placement.getTranslateX()),y=(int)Math.floor(placement.getTranslateY());
+        int w=(int)Math.ceil(placement.getTranslateX()+patch.getWidth()*placement.getScaleX())-x;
+        int h=(int)Math.ceil(placement.getTranslateY()+patch.getHeight()*placement.getScaleY())-y;
+        var cached=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g=cached.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.translate(-x,-y);
+        g.drawImage(patch,placement,null);
+        g.dispose();
+        return new GroundPatch(cached,x,y);
     }
 
     private static int packedSoil(int rgb,double across,double depth,int x,int y) {

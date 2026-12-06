@@ -10,9 +10,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
 /** Sprite and effect atlases from the approved review pack. Angles are in screen space. */
@@ -20,9 +19,9 @@ public final class ReviewedArt {
     private static final String ROOT = "/resources/models/reviewed/";
     private static final int CELL = 256, ANCHOR_X = 128, ANCHOR_Y = 174;
     private static final Properties DATA = properties();
-    private static final Map<String, Sprite> SPRITES = new HashMap<>();
-    private static final Map<String, Sprite> TOWERS = new HashMap<>();
-    private static final Map<Effect, Frames> EFFECTS = new HashMap<>();
+    private static final ConcurrentHashMap<String, Sprite> SPRITES = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Effect, Frames> EFFECTS = new ConcurrentHashMap<>();
+    private static boolean prepared;
 
     public enum Effect {
         TRACER("jeep", 26, 57), TANK("tank", 41, 101), RADAR("radar", 61, 104),
@@ -40,25 +39,26 @@ public final class ReviewedArt {
         }
     }
 
-    private record Frames(BufferedImage round, int noseX, int noseY, BufferedImage impact,
-                          int count, int columns, int cell, int anchorX, int anchorY) {}
+    private record Frames(BufferedImage round, int noseX, int noseY, BufferedImage[] impacts,
+                          int anchorX, int anchorY) {}
 
     static final class Sprite {
         private final BufferedImage[] frames;
-        private final BufferedImage[] walkSources;
+        private final boolean walking;
         private final TowerGroundArt.Frame[] groundFrames;
         private final BufferedImage[][] motionFrames;
-        private final double scale;
+        private final double scale,referenceScale;
         private final int anchorX,anchorY;
         private final String id;
-        private final Point2D.Double[] muzzles, mounts;
+        private final Point2D.Double[] muzzles, mounts, floorOffsets;
 
         private Sprite(String id) {
             this.id=id;
             String descriptor = "sprite." + id;
             String[] entry = values(descriptor);
             BufferedImage atlas = image(entry[0]);
-            scale = Double.parseDouble(entry[1]);
+            referenceScale=Double.parseDouble(entry[1]);
+            scale=Double.parseDouble(DATA.getProperty(descriptor+".displayScale",entry[1]));
             frames = new BufferedImage[Integer.parseInt(entry[2])];
             int columns=entry.length>3?number(entry,3):4;
             int rows=(frames.length+columns-1)/columns;
@@ -71,28 +71,37 @@ public final class ReviewedArt {
             String projection=DATA.getProperty(descriptor+".projection");
             muzzles = marks(descriptor + ".muzzles");
             mounts = marks(descriptor + ".mounts");
+            var floor=marks(descriptor+".floor");
+            if(floor.length!=0 && floor.length!=frames.length)
+                throw new IllegalArgumentException("Incomplete footprint data for "+id);
+            floorOffsets=new Point2D.Double[floor.length];
+            for(int i=0;i<floor.length;i++) {
+                floorOffsets[i]=new Point2D.Double(anchorX-Math.round(floor[i].x*scale),
+                    anchorY-Math.round(floor[i].y*scale));
+            }
             if(projection!=null) {
                 groundFrames=groundFrames(atlas,descriptor,projection,columns,cellWidth,cellHeight);
                 motionFrames=null;
-                walkSources=null;
+                walking=false;
                 return;
             }
             groundFrames=null;
-            motionFrames=new BufferedImage[frames.length][SpriteMotion.phaseCount(id)];
-            walkSources=switch(id) {
-                case "infantry","scout","elite","defender" -> new BufferedImage[frames.length];
-                default -> null;
+            walking=switch(id) {
+                case "infantry","scout","elite","defender" -> true;
+                default -> false;
             };
+            boolean wheels=id.equals("jeep-approved-body")||id.equals("tank-hull");
+            motionFrames=walking||wheels?new BufferedImage[frames.length][SpriteMotion.phaseCount(id)]:null;
             int width=(int)Math.round(cellWidth*scale),height=(int)Math.round(cellHeight*scale);
             for (int i = 0; i < frames.length; i++) {
                 int sx=i%columns*cellWidth,sy=i/columns*cellHeight;
-                if(walkSources!=null) walkSources[i]=atlas.getSubimage(sx,sy,cellWidth,cellHeight);
-                BufferedImage cached = new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB_PRE);
-                Graphics2D g = cached.createGraphics();
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-                g.drawImage(atlas,0,0,width,height,sx,sy,sx+cellWidth,sy+cellHeight,null);
-                g.dispose();
-                frames[i] = cached;
+                BufferedImage cell=atlas.getSubimage(sx,sy,cellWidth,cellHeight);
+                frames[i]=SpriteScale.resize(cell,width,height);
+                if(motionFrames==null) continue;
+                for(int phase=0;phase<motionFrames[i].length;phase++) {
+                    motionFrames[i][phase]=wheels?SpriteMotion.wheels(frames[i],id,i,phase,scale)
+                        :SpriteMotion.walk(cell,id,i,phase,scale);
+                }
             }
         }
 
@@ -164,24 +173,28 @@ public final class ReviewedArt {
 
         void drawMoving(Graphics2D g,int x,int y,double heading,double distance,boolean vehicle) {
             int frame=direction(heading,frames.length);
-            if(distance<=0||(!vehicle&&walkSources==null)) {
+            if(distance<=0||motionFrames==null||(!vehicle&&!walking)) {
                 draw(g,x,y,heading);
                 return;
             }
             int phase=SpriteMotion.phase(distance,id);
             BufferedImage image=motionFrames[frame][phase];
-            if(image==null) {
-                image=vehicle?SpriteMotion.wheels(frames[frame],id,frame,phase,scale)
-                    :SpriteMotion.walk(walkSources[frame],id,frame,phase,scale);
-                motionFrames[frame][phase]=image;
-            }
             g.drawImage(image,x-anchorX,y-anchorY,null);
         }
 
-        Point mount(double heading) { return mark(mounts, heading); }
-        Point muzzle(double heading) { return mark(muzzles, heading); }
+        Point mount(double heading) { return mark(mounts,heading,scale); }
+        Point muzzle(double heading) { return mark(muzzles,heading,scale); }
+        Point referenceMount(double heading) { return mark(mounts,heading,referenceScale); }
+        Point referenceMuzzle(double heading) { return mark(muzzles,heading,referenceScale); }
 
-        private Point mark(Point2D.Double[] points, double heading) {
+        int floorOffsetX(double heading) {
+            return floorOffsets.length==0?0:(int)floorOffsets[direction(heading,frames.length)].x;
+        }
+        int floorOffsetY(double heading) {
+            return floorOffsets.length==0?0:(int)floorOffsets[direction(heading,frames.length)].y;
+        }
+
+        private Point mark(Point2D.Double[] points,double heading,double scale) {
             if (points.length == 0) return null;
             Point2D p = points[direction(heading,points.length)];
             return new Point((int) Math.round(p.getX() * scale), (int) Math.round(p.getY() * scale));
@@ -189,6 +202,22 @@ public final class ReviewedArt {
     }
 
     private ReviewedArt() {}
+
+    /** Load and filter the active atlases before the first combat frame. Reused across restarts. */
+    public static synchronized void prepareBattlefield() {
+        if(prepared) return;
+        for(TowerType type:TowerType.values()) tower(type.name());
+        for(var type:entities.EnemyType.values()) {
+            if(DATA.containsKey("enemyTypes."+type.name())) enemy(type.name());
+        }
+        rig("jeep");
+        rig("tank");
+        sprite("defender");
+        sprite("defender-guard");
+        for(Effect e:Effect.values()) EFFECTS.computeIfAbsent(e,ReviewedArt::effect);
+        ReferenceTowerPopup.prepare();
+        prepared=true;
+    }
 
     public static Effect effectFor(TowerType type) {
         return switch (type) {
@@ -199,19 +228,7 @@ public final class ReviewedArt {
         };
     }
 
-    static Sprite tower(String name) { return TOWERS.computeIfAbsent(name,ReviewedArt::loadTower); }
-
-    private static Sprite loadTower(String name) {
-        String preview=DATA.getProperty("towerPreviews."+name);
-        if(preview!=null) {
-            try {
-                return sprite(preview);
-            } catch(UncheckedIOException error) {
-                System.err.println("Dùng ảnh tháp gốc cho "+name+": "+error.getCause().getMessage());
-            }
-        }
-        return sprite(DATA.getProperty("towerTypes."+name));
-    }
+    static Sprite tower(String name) { return sprite(DATA.getProperty("towerTypes."+name)); }
     static Sprite enemy(String name) { return sprite(DATA.getProperty("enemyTypes." + name)); }
     static Sprite sprite(String id) { return SPRITES.computeIfAbsent(id, Sprite::new); }
 
@@ -228,15 +245,12 @@ public final class ReviewedArt {
 
     public static void projectile(Graphics2D graphics,Effect effect,double x,double y,double heading,double trailLength) {
         Frames f = EFFECTS.computeIfAbsent(effect, ReviewedArt::effect);
-        double scale = effect.roundSize / (double) f.round.getWidth();
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.translate(x, y);
         g.rotate(heading);
-        g.scale(scale, scale);
-        if(trailLength<scale*f.noseX) {
-            double trail=trailLength/scale;
-            g.clip(new Rectangle2D.Double(-trail,-f.noseY,trail+f.round.getWidth()-f.noseX,f.round.getHeight()));
+        if(trailLength<f.noseX) {
+            g.clip(new Rectangle2D.Double(-trailLength,-f.noseY,trailLength+f.round.getWidth()-f.noseX,f.round.getHeight()));
         }
         g.drawImage(f.round, -f.noseX, -f.noseY, null);
         g.dispose();
@@ -245,18 +259,23 @@ public final class ReviewedArt {
     public static void impact(Graphics2D g, Effect effect, double x, double y, double progress) {
         if (progress < 0 || progress >= 1) return;
         Frames f = EFFECTS.computeIfAbsent(effect, ReviewedArt::effect);
-        int i = (int) (progress * f.count);
-        int sx = i % f.columns * f.cell, sy = i / f.columns * f.cell;
-        double scale = effect.impactSize / (double) f.cell;
-        int left = (int) Math.round(x - f.anchorX * scale), top = (int) Math.round(y - f.anchorY * scale);
-        g.drawImage(f.impact, left, top, left + effect.impactSize, top + effect.impactSize,
-            sx, sy, sx + f.cell, sy + f.cell, null);
+        int i=(int)(progress*f.impacts.length);
+        g.drawImage(f.impacts[i],(int)Math.round(x)-f.anchorX,(int)Math.round(y)-f.anchorY,null);
     }
 
     private static Frames effect(Effect e) {
         String[] round = values("round." + e.round), hit = values("impact." + e.impact);
-        return new Frames(image(round[0]), number(round, 1), number(round, 2), image(hit[0]),
-            number(hit, 1), number(hit, 2), number(hit, 3), number(hit, 4), number(hit, 5));
+        BufferedImage bullet=image(round[0]),sheet=image(hit[0]);
+        double scale=e.roundSize/(double)bullet.getWidth();
+        int cell=number(hit,3),columns=number(hit,2);
+        BufferedImage[] impacts=new BufferedImage[number(hit,1)];
+        for(int i=0;i<impacts.length;i++) {
+            BufferedImage frame=sheet.getSubimage(i%columns*cell,i/columns*cell,cell,cell);
+            impacts[i]=SpriteScale.resize(frame,e.impactSize,e.impactSize);
+        }
+        return new Frames(SpriteScale.resize(bullet,e.roundSize,(int)Math.round(bullet.getHeight()*scale)),
+            (int)Math.round(number(round,1)*scale),(int)Math.round(number(round,2)*scale),impacts,
+            (int)Math.round(number(hit,4)*e.impactSize/(double)cell),(int)Math.round(number(hit,5)*e.impactSize/(double)cell));
     }
 
     private static int direction(double heading,int directions) {
@@ -284,7 +303,8 @@ public final class ReviewedArt {
              InputStream overrides = ReviewedArt.class.getResourceAsStream(ROOT+"approved-overrides.properties")) {
             Properties result = new Properties();
             result.load(stream);
-            if(overrides!=null) result.load(overrides);
+            if(overrides==null) throw new IOException("Missing approved sprite metadata");
+            result.load(overrides);
             return result;
         } catch (IOException error) {
             throw new IllegalStateException("Could not read reviewed sprite metadata", error);

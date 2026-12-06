@@ -53,6 +53,7 @@ public final class EngineUI {
         mute=new MenuButton("Tắt tiếng",UiIcon.MUTE,518,408,244,48,()->audio.setMuted(true));
         unmute=new MenuButton("Bật tiếng",UiIcon.SOUND,518,408,244,48,()->audio.setMuted(false));
         titles.put(GameState.LEVEL_SELECT,UiPaint.displayShape("CHỌN ĐỘ KHÓ",640,143,32));
+        titles.put(GameState.LOADING,UiPaint.displayShape("Đang tải chiến trường…",640,335,25));
         titles.put(GameState.SETTINGS,UiPaint.displayShape("CÀI ĐẶT",640,157,32));
         titles.put(GameState.PAUSED,UiPaint.displayShape("TẠM DỪNG",640,158,32));
         titles.put(GameState.VICTORY,UiPaint.displayShape("CHIẾN THẮNG",640,239,28));
@@ -74,10 +75,12 @@ public final class EngineUI {
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,MAIN_BUTTON_X,408,MAIN_BUTTON_WIDTH,74,game::showSettings),
                 new MenuButton("Thoát",UiIcon.POWER,MAIN_BUTTON_X,506,MAIN_BUTTON_WIDTH,74,game::exit));
             case LEVEL_SELECT -> List.of(
-                new MenuButton("Dễ",null,270,215,230,270,()->game.startGame(Difficulty.EASY),true),
-                new MenuButton("Thường",null,525,215,230,270,()->game.startGame(Difficulty.NORMAL),true),
-                new MenuButton("Khó",null,780,215,230,270,()->game.startGame(Difficulty.HARD),true),
+                new MenuButton("Dễ",null,270,215,230,270,()->game.requestStartGame(Difficulty.EASY),true),
+                new MenuButton("Thường",null,525,215,230,270,()->game.requestStartGame(Difficulty.NORMAL),true),
+                new MenuButton("Khó",null,780,215,230,270,()->game.requestStartGame(Difficulty.HARD),true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,525,270,56,game::showMainMenu));
+            case LOADING -> List.of(
+                new MenuButton("Quay lại",UiIcon.BACK,505,417,270,56,game::showLevelSelect));
             case SETTINGS -> throw new IllegalStateException("Settings buttons are dynamic");
             case PLAYING -> List.of(
                 new MenuButton("",UiIcon.MENU,1202,20,56,48,game::pause));
@@ -87,7 +90,7 @@ public final class EngineUI {
                 new MenuButton("Về sảnh",UiIcon.HOME,460,435,360,70,game::requestMainMenu));
             case VICTORY,GAME_OVER -> List.of(
                 new MenuButton("Chơi lại",UiIcon.PLAY,420,420,205,64,
-                    ()->game.startGame(game.getDifficulty())),
+                    ()->game.requestStartGame(game.getDifficulty())),
                 new MenuButton("Về sảnh",UiIcon.HOME,655,420,205,64,game::showMainMenu));
         });
     }
@@ -230,6 +233,10 @@ public final class EngineUI {
         } else {
             if(state!=GameState.PLAYING) g.setComposite(AlphaComposite.SrcOver.derive(fade(screenAge)));
             switch(state) {
+                case LOADING -> {
+                    veil(g,VEIL);
+                    g.drawImage(confirmPanel,350,220,null);
+                }
                 case LEVEL_SELECT -> {
                     veil(g,VEIL);
                     g.drawImage(difficultyPanel,220,130,null);

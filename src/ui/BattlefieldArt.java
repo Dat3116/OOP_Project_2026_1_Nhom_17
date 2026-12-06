@@ -43,10 +43,6 @@ public final class BattlefieldArt {
 
     public static double groundAspect() { return EmplacementArt.SLOPE; }
 
-    public static boolean hasContactShadow(TowerType type) {
-        return ReviewedArt.tower(type.name()).hasGroundFrames();
-    }
-
     public static void towerShadow(Graphics2D g,TowerType type,int x,int y) {
         towerShadow(g,type,x,y,EmplacementArt.REST);
     }
@@ -66,11 +62,17 @@ public final class BattlefieldArt {
 
     public static void enemy(Graphics2D g,EnemyType type,int x,int y,double distance,
                              double heading,double aim,int hp,int maxHp,boolean damaged) {
+        enemyShadow(g,type,x,y,heading);
+        enemyBody(g,type,x,y,distance,heading,aim,hp,maxHp,damaged);
+    }
+
+    public static void enemyShadow(Graphics2D g,EnemyType type,int x,int y,double heading) {
+        GroundShadows.enemy(g,type,x,y,heading);
+    }
+
+    public static void enemyBody(Graphics2D g,EnemyType type,int x,int y,double distance,
+                                double heading,double aim,int hp,int maxHp,boolean damaged) {
         int altitude=altitude(type);
-        if(altitude>0) {
-            g.setColor(new Color(28,26,17,43));
-            g.fillOval(x-24,y-5,48,10);
-        }
         PaintedModels.enemy(g,type,x,y-altitude,distance,heading,aim);
         y-=altitude;
         if(damaged) {
@@ -97,6 +99,11 @@ public final class BattlefieldArt {
 
     public static Point vehicleMuzzle(EnemyType type,double heading,double aim) {
         return PaintedModels.vehicleMuzzle(type,heading,aim);
+    }
+
+    /** Original game-unit offset for the combat clock, independent of display scale and registration. */
+    public static Point referenceVehicleMuzzle(EnemyType type,double heading,double aim) {
+        return PaintedModels.referenceVehicleMuzzle(type,heading,aim);
     }
 
     public static void vehicleFlash(Graphics2D g,EnemyType type,int x,int y,double heading,double aim,double flash) {

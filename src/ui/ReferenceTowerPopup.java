@@ -30,6 +30,9 @@ final class ReferenceTowerPopup {
 
     private ReferenceTowerPopup() {}
 
+    // Calling this on the loader thread initializes the popup images before the first click.
+    static void prepare() {}
+
     static Rectangle bounds(Rectangle panel,int x,int y,int w,int h) {
         return new Rectangle(panel.x+scale(x),panel.y+scale(y),scale(w),scale(h));
     }

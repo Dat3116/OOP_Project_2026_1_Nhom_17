@@ -40,13 +40,16 @@ public final class Path {
         for(double value:xy) if(!Double.isFinite(value)) throw new IllegalArgumentException("Invalid coordinate");
         Path2D.Double curve=new Path2D.Double();
         curve.moveTo(xy[0],xy[1]);
-        for(int i=2;i<xy.length-2;i+=2) {
-            double endX=(xy[i]+xy[i+2])/2;
-            double endY=(xy[i+1]+xy[i+3])/2;
-            curve.quadTo(xy[i],xy[i+1],endX,endY);
+        double startHeading=headingAt(xy,0);
+        for(int i=0;i<xy.length-2;i+=2) {
+            double x=xy[i],y=xy[i+1],endX=xy[i+2],endY=xy[i+3];
+            double endHeading=headingAt(xy,i+2);
+            double handle=Math.hypot(endX-x,endY-y)/3;
+            curve.curveTo(x+handle*Math.cos(startHeading),y+handle*Math.sin(startHeading),
+                endX-handle*Math.cos(endHeading),endY-handle*Math.sin(endHeading),endX,endY);
+            startHeading=endHeading;
         }
-        curve.lineTo(xy[xy.length-2],xy[xy.length-1]);
-        FlatteningPathIterator iterator=new FlatteningPathIterator(curve.getPathIterator(null),0.5);
+        FlatteningPathIterator iterator=new FlatteningPathIterator(curve.getPathIterator(null),0.2);
         List<Point2D.Double> samples=new ArrayList<>();
         double[] values=new double[6];
         while(!iterator.isDone()) {
@@ -56,6 +59,15 @@ public final class Path {
             iterator.next();
         }
         return new Path(samples);
+    }
+
+    private static double headingAt(double[] xy,int i) {
+        int before=Math.max(0,i-2),after=Math.min(xy.length-2,i+2);
+        if(i==before) return Math.atan2(xy[after+1]-xy[i+1],xy[after]-xy[i]);
+        double incoming=Math.atan2(xy[i+1]-xy[before+1],xy[i]-xy[before]);
+        if(i==after) return incoming;
+        double outgoing=Math.atan2(xy[after+1]-xy[i+1],xy[after]-xy[i]);
+        return incoming+Math.IEEEremainder(outgoing-incoming,2*Math.PI)/2;
     }
 
     public double getLength() { return length; }

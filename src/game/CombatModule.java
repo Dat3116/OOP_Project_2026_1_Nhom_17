@@ -83,7 +83,8 @@ public final class CombatModule implements GameModule {
     private String message = "";
 
     private record Impact(double x,double y,TowerType type,double time) {}
-    private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy) {}
+    private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy,
+                              TrenchDefense.Defender defender) {}
     private static final class Aim {
         private double angle=-2.55;
         private double firedAt=Double.NEGATIVE_INFINITY;
@@ -649,15 +650,27 @@ public final class CombatModule implements GameModule {
         for(Construction build:constructions.values()) addTowerLayer(build.tower,build);
         // Ground shadows go behind the sorted actors regardless of their screen positions.
         for(WorldLayer layer:worldLayers) drawTowerShadow(g,layer);
-        drawRange(g);
-        for(Enemy enemy:enemies) if(!enemy.getType().isAirborne()) {
-            worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy));
+        for(Enemy enemy:enemies) {
+            BattlefieldArt.enemyShadow(g,enemy.getType(),(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()),
+                bodyHeading(enemy));
+            if(!enemy.getType().isAirborne())
+                worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy,null));
         }
+        for(var defender:trenchDefense.fieldDefenders()) {
+            if(!defender.visible()) continue;
+            var pose=defender.pose();
+            var p=pose.point();
+            if(pose.descent()==0) BattlefieldArt.enemyShadow(g,EnemyType.NORMAL,(int)Math.round(p.x),(int)Math.round(p.y),0);
+            worldLayers.add(new WorldLayer(p.x,p.y,null,null,null,defender));
+        }
+        drawRange(g);
         worldLayers.sort(DEPTH_ORDER);
         for(WorldLayer layer:worldLayers) {
             int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
             if(layer.enemy()!=null) {
                 drawEnemy(g,layer.enemy(),x,y);
+            } else if(layer.defender()!=null) {
+                layer.defender().draw(g,game.getMapRenderer());
             } else if(layer.build()!=null) {
                 drawConstruction(g,layer.build(),x,y);
             } else {
@@ -674,7 +687,7 @@ public final class CombatModule implements GameModule {
                 }
             }
         }
-        trenchDefense.draw(g,visualTime);
+        trenchDefense.drawEffects(g,visualTime);
         for(Enemy enemy:enemies) if(enemy.getType().isAirborne()) {
             drawEnemy(g,enemy,(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()));
         }
@@ -685,7 +698,6 @@ public final class CombatModule implements GameModule {
 
     private void drawTowerShadow(Graphics2D g,WorldLayer layer) {
         Tower tower=layer.tower();
-        if(!BattlefieldArt.hasContactShadow(tower.getType())) return;
         int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
         var original=g.getComposite();
         if(layer.build()!=null) g.setComposite(AlphaComposite.SrcOver.derive(constructionOpacity(layer.build())));
@@ -695,11 +707,15 @@ public final class CombatModule implements GameModule {
         g.setComposite(original);
     }
 
-    private void drawEnemy(Graphics2D g,Enemy enemy,int x,int y) {
+    private double bodyHeading(Enemy enemy) {
         double heading=enemy.getRouteHeading();
-        if(Double.isNaN(heading)) heading=headings.getOrDefault(enemy,0.0);
+        return Double.isNaN(heading)?headings.getOrDefault(enemy,0.0):heading;
+    }
+
+    private void drawEnemy(Graphics2D g,Enemy enemy,int x,int y) {
+        double heading=bodyHeading(enemy);
         double aim=trenchDefense.weaponHeading(enemy,heading);
-        BattlefieldArt.enemy(g,enemy.getType(),x,y,enemy.getDistanceTraveled(),heading,aim,
+        BattlefieldArt.enemyBody(g,enemy.getType(),x,y,enemy.getDistanceTraveled(),heading,aim,
             enemy.getHp(),enemy.getMaxHp(),hitAt.containsKey(enemy));
         if(enemy.getType()==EnemyType.TANK||enemy.getType()==EnemyType.JEEP) {
             double flash=trenchDefense.weaponFlash(enemy,visualTime);
@@ -709,7 +725,7 @@ public final class CombatModule implements GameModule {
 
     private void addTowerLayer(Tower tower,Construction build) {
         Point2D point=game.getMapRenderer().getPaintedCenter(tower.getSlot());
-        worldLayers.add(new WorldLayer(point.getX(),point.getY(),tower,build,null));
+        worldLayers.add(new WorldLayer(point.getX(),point.getY(),tower,build,null,null));
     }
 
     private void drawRange(Graphics2D g) {

@@ -162,10 +162,12 @@ final class SpriteMotion {
 
     static BufferedImage walk(BufferedImage base,String id,int facing,int phase,double scale) {
         int size=(int)Math.round(base.getWidth()*scale);
-        BufferedImage result=new BufferedImage(size,size,BufferedImage.TYPE_INT_ARGB_PRE);
+        // Draw limbs at twice display resolution so narrow diagonals survive the gait cycle.
+        BufferedImage result=new BufferedImage(2*size,2*size,BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D g=result.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.scale(scale,scale);
+        double renderScale=result.getWidth()/(double)base.getWidth();
+        g.scale(renderScale,renderScale);
         double heading=facing*Math.PI/8,cycle=phase*2*Math.PI/PHASES;
         double hipY=113-Math.abs(Math.sin(cycle))*3.5;
         boolean profile=facing==0||facing==8;
@@ -180,7 +182,7 @@ final class SpriteMotion {
         g.translate(.8*Math.sin(2*cycle),hipY-113);
         g.drawImage(base,0,0,base.getWidth(),114,0,0,base.getWidth(),114,null);
         g.dispose();
-        return result;
+        return SpriteScale.resize(result,size,size);
     }
 
     private static void drawLeg(Graphics2D g,BufferedImage base,String id,int facing,boolean left,boolean profile,
