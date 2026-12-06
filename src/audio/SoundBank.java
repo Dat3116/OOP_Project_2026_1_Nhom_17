@@ -23,7 +23,6 @@ final class SoundBank {
         effects.put(GameAudio.Cue.WAVE, chime(0.19, 0.66, 0.23, 45, 50, 57));
         effects.put(GameAudio.Cue.VICTORY, chime(0.17, 0.9, 0.24, 62, 65, 69, 74));
         effects.put(GameAudio.Cue.DEFEAT, chime(0.25, 0.85, 0.24, 62, 57, 53, 50));
-        effects.put(GameAudio.Cue.IMPACT_POST, impact(.12,145,48,.34,.33,23));
         effects.put(GameAudio.Cue.IMPACT_MACHINE_GUN, impact(.078,410,180,.68,.25,14));
         effects.put(GameAudio.Cue.IMPACT_MORTAR, explosion(.43,62,.40,31));
         effects.put(GameAudio.Cue.IMPACT_ARTILLERY, explosion(.72,44,.51,19));

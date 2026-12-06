@@ -18,10 +18,6 @@ public final class Projectile {
     private double heading, previousTargetX, missileAge;
     private boolean impacted;
 
-    public Projectile(double x, double y, Enemy target, int damage, double speed) {
-        this(x, y, target, damage, speed, 0, TowerType.TRENCH_POST);
-    }
-
     public Projectile(double x, double y, Enemy target, int damage, double speed,
         double splashRadius, TowerType type) {
         if (!Double.isFinite(x) || !Double.isFinite(y) || target == null

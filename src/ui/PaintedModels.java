@@ -17,9 +17,9 @@ final class PaintedModels {
         Point kick=sprite.hasGroundFrames()?new Point():towerKick(type,heading,recoil);
         int drawX=x+kick.x,drawY=y+kick.y;
         double facing=towerHeading(sprite,heading);
-        if(!sprite.hasGroundFrames()) contact(g,x,y,type.isBarracks()?83:68,33);
+        if(!sprite.hasGroundFrames()) contact(g,x,y,68,33);
         sprite.draw(g,drawX,drawY,facing);
-        if(recoil>.62&&!type.isBarracks()) {
+        if(recoil>.62) {
             Point point=muzzle(type,heading);
             EmplacementArt.flash(g,drawX+point.x,drawY+point.y,type.usesShell()?9:5);
         }
@@ -45,7 +45,7 @@ final class PaintedModels {
     }
 
     private static Point towerKick(TowerType type,double heading,double recoil) {
-        int kick=recoil>.58&&!type.isBarracks()?2:0;
+        int kick=recoil>.58?2:0;
         return new Point(-(int)Math.round(kick*Math.cos(heading)),
             -(int)Math.round(kick*Math.sin(heading)*EmplacementArt.SLOPE));
     }

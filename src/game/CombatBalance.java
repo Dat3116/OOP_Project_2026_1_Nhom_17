@@ -62,7 +62,6 @@ final class CombatBalance {
     static int towerLimit(Difficulty difficulty,TowerType type) {
         if(difficulty==Difficulty.EASY) return Integer.MAX_VALUE;
         return switch(type) {
-            case TRENCH_POST -> 4;
             case MACHINE_GUN -> 3;
             case MORTAR_82,RADAR -> difficulty==Difficulty.HARD?2:3;
             case ARTILLERY_105 -> difficulty==Difficulty.HARD?1:2;

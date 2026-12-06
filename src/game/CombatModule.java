@@ -67,7 +67,6 @@ public final class CombatModule implements GameModule {
     private GameMap map;
     private Tower selectedTower;
     private TowerSlot menuSlot;
-    private boolean choosingTrench;
     private double visualTime,waveStartedAt;
     private int gold;
     private int baseHealth;
@@ -125,7 +124,6 @@ public final class CombatModule implements GameModule {
         projectiles.clear();
         selectedTower = null;
         menuSlot=null;
-        choosingTrench=false;
         visualTime=0;
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
@@ -225,7 +223,6 @@ public final class CombatModule implements GameModule {
         }
 
         for (Tower tower : towers.values()) {
-            if(tower.getType().isBarracks()) continue;
             Aim aim=aims.computeIfAbsent(tower,unused->new Aim());
             Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
             Enemy tracking=tower.targetInRange(enemies,origin);
@@ -255,7 +252,7 @@ public final class CombatModule implements GameModule {
                 if(tower.getType().targetsAir()) play(Cue.FIRE_RADAR);
             }
         }
-        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies,this::addSoldierShot);
+        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies);
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
@@ -263,7 +260,6 @@ public final class CombatModule implements GameModule {
             damaged.remove();
             aims.remove(tower);
             tower.getSlot().release();
-            if(tower.getType().isBarracks()) trenchDefense.removeBarracks(tower.getSlot());
             if(menuSlot==tower.getSlot()) closeMenu();
             message=tower.getType().getDisplayName()+" đã bị phá hủy.";
         }
@@ -324,11 +320,6 @@ public final class CombatModule implements GameModule {
         }
     }
 
-    private void addSoldierShot(Projectile shot,Point muzzle) {
-        flights.put(shot,new ProjectileFlight(shot,new Point2D.Double(shot.getX(),shot.getY()),muzzle));
-        projectiles.add(shot);
-    }
-
     private void noteImpact(Projectile projectile,Enemy target) {
         hitAt.put(target,visualTime);
         if(impacts.size()==80) impacts.removeFirst();
@@ -336,7 +327,6 @@ public final class CombatModule implements GameModule {
         impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
             type,visualTime));
         play(switch(type) {
-            case TRENCH_POST -> Cue.IMPACT_POST;
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
             case MORTAR_82 -> Cue.IMPACT_MORTAR;
             case ARTILLERY_105 -> Cue.IMPACT_ARTILLERY;
@@ -422,10 +412,6 @@ public final class CombatModule implements GameModule {
                 Tower tower = construction.tower;
                 towers.put(entry.getKey(), tower);
                 if(menuSlot==tower.getSlot()) selectedTower=tower;
-                if (tower.getSlot().canBuildBarracks()) {
-                    tower.getSlot().release();
-                }
-                if(tower.getType().isBarracks()) trenchDefense.addBarracks(tower.getSlot());
                 iterator.remove();
                 message = "Đã xây xong " + tower.getType().getDisplayName() + ".";
             }
@@ -436,7 +422,6 @@ public final class CombatModule implements GameModule {
     public void onSlotSelected(TowerSlot slot) {
         selectedTower = null;
         menuSlot=null;
-        choosingTrench=false;
         if (slot == null || map == null || !map.getTowerSlots().contains(slot)) {
             return;
         }
@@ -449,16 +434,13 @@ public final class CombatModule implements GameModule {
         }
         menuSlot=slot;
         selectedTower=existing;
-        hud.anchor(game.getMapRenderer().getPaintedCenter(slot),slot.canBuildBarracks());
+        hud.anchor(game.getMapRenderer().getPaintedCenter(slot));
         play(Cue.CLICK);
     }
 
     private String buildProblem(TowerSlot slot,TowerType type) {
-        if(type.isBarracks()&&!slot.canBuildBarracks()) {
-            return "Trại lính cần vị trí nối với chiến hào.";
-        }
         if(slot.isOccupied()||towers.containsKey(slot.getId())||constructions.containsKey(slot.getId())
-            ||trenchDefense.hasBarracks(slot)||game.getSquads().squadAt(slot)!=null||game.getSquads().hasPendingOrder(slot)) {
+            ||game.getSquads().squadAt(slot)!=null||game.getSquads().hasPendingOrder(slot)) {
             return "Bệ này đã có công trình.";
         }
         if(constructions.size()>=CombatBalance.CONSTRUCTION_LIMIT) {
@@ -494,22 +476,6 @@ public final class CombatModule implements GameModule {
     @Override
     public boolean onPointerPressed(Point2D.Double point, int button) {
         if(map==null) return false;
-        if(choosingTrench) {
-            if(button==MouseEvent.BUTTON1) {
-                var destination=trenchDefense.destinationAt(menuSlot,point);
-                if(destination!=null&&trenchDefense.order(menuSlot,destination)) {
-                    message="Đã điều quân tới chiến hào.";
-                    choosingTrench=false;
-                    play(Cue.CLICK);
-                }
-            } else if(button==MouseEvent.BUTTON3) {
-                choosingTrench=false;
-            }
-            return true;
-        }
-        if(selectedTower!=null&&selectedTower.getType().isBarracks()&&hud.rosterContains(point)) {
-            return true;
-        }
         Construction construction=menuSlot==null?null:constructions.get(menuSlot.getId());
         if(menuSlot!=null&&hud.contains(point,selectedTower==null&&construction==null)) {
             if(button==MouseEvent.BUTTON1) {
@@ -519,18 +485,6 @@ public final class CombatModule implements GameModule {
                     case CLOSE -> closeMenu();
                     case UPGRADE -> upgrade();
                     case REPAIR -> repair();
-                    case RELOCATE -> {
-                        if(!trenchDefense.choices(menuSlot).isEmpty()) {
-                            choosingTrench=true;
-                            play(Cue.CLICK);
-                        }
-                    }
-                    case RECALL -> {
-                        if(trenchDefense.canRecall(menuSlot)) {
-                            trenchDefense.recall(menuSlot);
-                            play(Cue.CLICK);
-                        }
-                    }
                     case SELL,CANCEL_BUILD -> removeTower(menuSlot);
                     case NONE -> {
                         TowerType type=hud.towerAt(point);
@@ -563,10 +517,7 @@ public final class CombatModule implements GameModule {
         gold+=refund;
         actionEffects.add(BattleHud.Action.SELL,game.getMapRenderer().getPaintedCenter(slot),visualTime);
         aims.remove(tower);
-        if(tower.getType().isBarracks()) trenchDefense.removeBarracks(slot);
-        if (!slot.canBuildBarracks()) {
-            slot.release();
-        }
+        slot.release();
         if(menuSlot==slot) closeMenu();
         message="Đã bán tháp, nhận "+refund+" vàng.";
         play(Cue.CLICK);
@@ -576,16 +527,11 @@ public final class CombatModule implements GameModule {
     private void closeMenu() {
         menuSlot=null;
         selectedTower=null;
-        choosingTrench=false;
         game.clearSlotSelection();
     }
 
     @Override
     public boolean onKeyPressed(int keyCode) {
-        if(keyCode==KeyEvent.VK_ESCAPE&&choosingTrench) {
-            choosingTrench=false;
-            return true;
-        }
         if (game.isDebug() && keyCode>=KeyEvent.VK_3 && keyCode<=KeyEvent.VK_5) {
             return false;
         }
@@ -615,7 +561,6 @@ public final class CombatModule implements GameModule {
             message="Không đủ vàng nâng cấp.";
         } else if(selectedTower.upgrade()) {
             gold-=cost;
-            if(selectedTower.getType().isBarracks()) trenchDefense.upgradeBarracks(selectedTower);
             actionEffects.add(BattleHud.Action.UPGRADE,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
             message="Đã nâng tháp lên cấp "+selectedTower.getLevel()+".";
             play(Cue.UPGRADE);
@@ -729,7 +674,6 @@ public final class CombatModule implements GameModule {
         TowerType preview=hud.towerAt(game.getPointer());
         boolean previewing=selectedTower==null && !constructions.containsKey(menuSlot.getId()) && preview!=null;
         if(selectedTower==null&&!previewing) return;
-        if((previewing&&preview.isBarracks())||(selectedTower!=null&&selectedTower.getType().isBarracks())) return;
         TowerType type=previewing?preview:selectedTower.getType();
         double range=previewing?type.getRange():selectedTower.getRange();
         Point2D center=game.getMapRenderer().getPaintedCenter(menuSlot);
@@ -804,20 +748,9 @@ public final class CombatModule implements GameModule {
         if(!game.isDebug()) hud.message(g,message);
         if(menuSlot==null) return;
         Point2D pointer=game.getPointer();
-        if(choosingTrench) {
-            trenchDefense.drawDestinations(g,menuSlot,pointer);
-            hud.trenchOrder(g);
-            return;
-        }
         Construction construction=constructions.get(menuSlot.getId());
         if(selectedTower!=null) {
-            if(selectedTower.getType().isBarracks()) {
-                hud.barracksMenu(g,selectedTower,pointer,gold,
-                    !trenchDefense.choices(menuSlot).isEmpty(),trenchDefense.canRecall(menuSlot),
-                    trenchDefense.alive(menuSlot),trenchDefense.roster(selectedTower));
-            } else {
-                hud.towerMenu(g,selectedTower,pointer,gold);
-            }
+            hud.towerMenu(g,selectedTower,pointer,gold);
         } else if(construction!=null) {
             hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,pointer);
         } else {
