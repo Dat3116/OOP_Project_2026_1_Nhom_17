@@ -85,6 +85,76 @@ public final class AmbientEffects {
         }
     }
 
+    /** Renders a smooth, opaque, anti-aliased waving Vietnamese flag anchored at (px, py). */
+    public static void drawFlag(Graphics2D g,double px,double py,double w,double h,double time,double phase) {
+        Graphics2D fg=(Graphics2D)g.create();
+        fg.setComposite(AlphaComposite.SrcOver);
+        fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        int slices=24;
+        double sw=w/slices;
+        double amp=h*.15;
+        double[] topY=new double[slices+1];
+        double[] botY=new double[slices+1];
+        double[] dx=new double[slices+1];
+        for(int i=0;i<=slices;i++) {
+            double t=i/(double)slices;
+            double env=Math.pow(t,.85);
+            double wave=Math.sin(time*3.4-t*3.8+phase)*.74+Math.sin(time*5.3-t*6.2+phase*1.6)*.26;
+            double flutter=wave*amp*env;
+            // Slight foreshortening as cloth bends
+            dx[i]=px+t*w*(1-.03*Math.abs(wave)*env);
+            topY[i]=py+flutter;
+            botY[i]=py+h+flutter*(1+.08*t);
+        }
+        for(int i=0;i<slices;i++) {
+            double t=(i+.5)/slices;
+            double slope=(topY[i+1]-topY[i])/Math.max(.5,sw);
+            double shade=Math.max(-1,Math.min(1,-slope*1.9));
+            int r=(int)Math.round(198+shade*28);
+            int gr=(int)Math.round(32+Math.max(0,shade)*16);
+            int b=(int)Math.round(28+Math.max(0,shade)*12);
+            Path2D.Double seg=new Path2D.Double();
+            seg.moveTo(dx[i],topY[i]);
+            seg.lineTo(dx[i+1]+.45,topY[i+1]);
+            seg.lineTo(dx[i+1]+.45,botY[i+1]);
+            seg.lineTo(dx[i],botY[i]);
+            seg.closePath();
+            fg.setColor(new Color(Math.min(238,Math.max(145,r)),gr,b));
+            fg.fill(seg);
+        }
+        // Crisp dark hand-painted outline around the waving cloth
+        Path2D.Double outline=new Path2D.Double();
+        outline.moveTo(dx[0],topY[0]);
+        for(int i=1;i<=slices;i++) outline.lineTo(dx[i],topY[i]);
+        for(int i=slices;i>=0;i--) outline.lineTo(dx[i],botY[i]);
+        outline.closePath();
+        fg.setColor(new Color(42,22,16,215));
+        fg.setStroke(new java.awt.BasicStroke((float)Math.max(1.0,h*.065),
+            java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
+        fg.draw(outline);
+
+        // Golden 5-pointed star riding and tilting smoothly with the center cloth wave
+        int mid=slices/2;
+        double starX=(dx[mid-1]+dx[mid+1])*.5;
+        double starY=(topY[mid]+botY[mid])*.5;
+        double localSlope=Math.atan2(topY[mid+2]-topY[mid-2],dx[mid+2]-dx[mid-2]);
+        double outer=h*.29,inner=outer*.40;
+        Path2D.Double star=new Path2D.Double();
+        for(int k=0;k<10;k++) {
+            double a=-Math.PI/2+k*Math.PI/5+localSlope*.45;
+            double rad=k%2==0?outer:inner;
+            double sx=starX+Math.cos(a)*rad,sy=starY+Math.sin(a)*rad;
+            if(k==0) star.moveTo(sx,sy); else star.lineTo(sx,sy);
+        }
+        star.closePath();
+        fg.setColor(new Color(92,48,12,185));
+        fg.setStroke(new java.awt.BasicStroke((float)Math.max(.8,h*.045)));
+        fg.draw(star);
+        fg.setColor(new Color(255,222,68));
+        fg.fill(star);
+        fg.dispose();
+    }
+
     private void drawSmoke(Graphics2D g) {
         double firstAge=time%SMOKE_PERIOD;
         long newest=(long)(time/SMOKE_PERIOD);

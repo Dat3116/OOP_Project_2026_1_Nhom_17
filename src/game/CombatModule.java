@@ -132,6 +132,7 @@ public final class CombatModule implements GameModule {
         kills = 0;
         spawned = 0;
         wave = 1;
+        game.getAudioSettings().getPlayback().setBattleWave(wave);
         spawnedThisWave = 0;
         spawnTimer = 0;
         intermissionTimer = 0;
@@ -309,6 +310,7 @@ public final class CombatModule implements GameModule {
                 intermissionTimer += deltaSeconds;
                 if (intermissionTimer >= balance.intermission()) {
                     wave++;
+                    game.getAudioSettings().getPlayback().setBattleWave(wave);
                     spawnedThisWave = 0;
                     spawnTimer = 0;
                     intermissionTimer = 0;

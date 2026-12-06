@@ -53,6 +53,21 @@ final class UiPaint {
         g.setColor(new Color(255,233,179));g.fill(outline);
     }
 
+    static void paintBanner(Graphics2D g,Shape outline,Color glow,Color border,Color top,Color mid,Color bottom) {
+        Rectangle bounds=outline.getBounds();
+        g.setColor(glow);
+        g.setStroke(new BasicStroke(8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(outline);
+        g.setColor(border);
+        g.setStroke(new BasicStroke(4.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(outline);
+        Paint previous=g.getPaint();
+        g.setPaint(new LinearGradientPaint(0,bounds.y,0,bounds.y+Math.max(1,bounds.height),
+            new float[]{0f,.5f,1f},new Color[]{top,mid,bottom}));
+        g.fill(outline);
+        g.setPaint(previous);
+    }
+
     static void centered(Graphics2D g,String text,int x,int y,Font font,Color color) {
         g.setFont(font);g.setColor(color);
         g.drawString(text,x-g.getFontMetrics().stringWidth(text)/2,y);
