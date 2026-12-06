@@ -124,7 +124,7 @@ public final class BattleHud {
         bar(g,161,50,124,10,hp/(double)maxHp,hp*3<=maxHp?RUST:MOSS);
         separator(g,303);
 
-        text(g,"Đợt "+wave+" / "+total,320,39,HEAD,LIGHT);
+        text(g,"Đợt "+wave+" / "+total,320,39,HEAD.deriveFont(15f),LIGHT);
         String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; };
         text(g,mode,435,39,COPY,DIM);
         bar(g,320,50,109,8,spawned/(double)goal,WHEAT);
