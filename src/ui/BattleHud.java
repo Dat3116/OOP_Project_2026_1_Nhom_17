@@ -112,7 +112,7 @@ public final class BattleHud {
     }
 
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
-                       int spawned,int goal,int active,int kills) {
+                       int spawned,int goal,int active,int kills,boolean night) {
         frame(g,18,17,750,62,DARK);
         g.setColor(WHEAT);
         g.fillOval(31,39,18,18);
@@ -136,6 +136,8 @@ public final class BattleHud {
 
         statistic(g,"Trên đường",active,525);
         statistic(g,"Đã hạ",kills,655);
+        frame(g,780,24,78,36,DARK);
+        UiPaint.centered(g,night?"Ban đêm":"Ban ngày",819,47,COPY,night?LIGHT:WHEAT);
     }
 
     public void waveNotice(Graphics2D g,String heading,String detail,double progress,boolean urgent) {

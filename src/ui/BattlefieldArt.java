@@ -11,6 +11,8 @@ public final class BattlefieldArt {
     private static final Color HEALTH_FRAME=new Color(35,30,25,235);
     private static final Color HEALTH_FILL=new Color(168,194,95);
     private static final Color HEALTH_LOW=new Color(217,125,72);
+    private static final Color NIGHT_HEALTH=new Color(190,230,114);
+    private static final Color NIGHT_LOW=new Color(255,145,93);
     private static final Color HIT=new Color(253,215,124,194);
     private static final Color LEVEL=new Color(240,206,127);
     private static final Color MUZZLE_CORE=new Color(255,239,179);
@@ -69,6 +71,12 @@ public final class BattlefieldArt {
 
     public static void enemyBody(Graphics2D g,EnemyType type,int x,int y,double distance,
                                 double heading,double aim,int hp,int maxHp,boolean damaged) {
+        enemyBody(g,type,x,y,distance,heading,aim,damaged);
+        enemyHealth(g,type,x,y,hp,maxHp,false);
+    }
+
+    public static void enemyBody(Graphics2D g,EnemyType type,int x,int y,double distance,
+                                double heading,double aim,boolean damaged) {
         int altitude=altitude(type);
         PaintedModels.enemy(g,type,x,y-altitude,distance,heading,aim);
         y-=altitude;
@@ -77,7 +85,11 @@ public final class BattlefieldArt {
             g.drawLine(x-10,y-19,x-14,y-22);
             g.drawLine(x+11,y-14,x+15,y-16);
         }
-        if(hp<maxHp) {
+    }
+
+    public static void enemyHealth(Graphics2D g,EnemyType type,int x,int y,int hp,int maxHp,boolean night) {
+        if(hp>0&&hp<maxHp) {
+            y-=altitude(type);
             int width=type==EnemyType.TANK?38:24;
             int yBar=y-switch(type) {
                 case TANK -> 69;
@@ -87,7 +99,7 @@ public final class BattlefieldArt {
             };
             g.setColor(HEALTH_FRAME);
             g.fillRoundRect(x-width/2,yBar,width,6,5,5);
-            g.setColor(hp*3<maxHp?HEALTH_LOW:HEALTH_FILL);
+            g.setColor(hp*3<maxHp?(night?NIGHT_LOW:HEALTH_LOW):(night?NIGHT_HEALTH:HEALTH_FILL));
             g.fillRoundRect(x-width/2+1,yBar+1,Math.max(1,(width-2)*hp/maxHp),4,4,4);
         }
     }

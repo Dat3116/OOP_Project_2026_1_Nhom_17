@@ -33,7 +33,7 @@ public final class RuntimeAcceptanceCheck {
         var holder=new Game[1];
         long started=System.nanoTime();
         SwingUtilities.invokeAndWait(()->{
-            var game=new Game(new MapManager());holder[0]=game;
+            var game=new Game(new MapManager(),new RecordStore(null));holder[0]=game;
             game.addModule(new CombatModule(game));
             long request=System.nanoTime();
             game.requestStartGame(Difficulty.NORMAL);
@@ -61,7 +61,8 @@ public final class RuntimeAcceptanceCheck {
 
     @SuppressWarnings("unchecked")
     private static void checkDifficulty(Difficulty difficulty) throws Exception {
-        var game=new Game(new MapManager());
+        var game=new Game(new MapManager(),new RecordStore(null));
+        game.getTutorial().disable();
         var combat=new CombatModule(game);game.addModule(combat);game.startGame(difficulty);
         field("gold").setInt(combat,100000);
         field("firstWaveCountdown").setDouble(combat,10000);

@@ -8,6 +8,7 @@ import map.TowerSlot;
 public interface GameModule {
     default void onMapStarted(GameMap map) {}
     default void onSessionEnded() {}
+    default void onMatchFinished(GameState result) {}
     default int getEnemyCount() { return 0; }
     default void update(double deltaSeconds) {}
     default void renderGround(Graphics2D g) {}

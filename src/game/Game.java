@@ -20,7 +20,9 @@ import map.MapManager;
 import map.MapRenderer;
 import map.TowerSlot;
 import ui.EngineUI;
+import ui.NightLighting;
 import ui.ReviewedArt;
+import ui.TutorialPanel;
 
 public final class Game {
     public static final String ROUTE_BUILD="V33";
@@ -28,6 +30,10 @@ public final class Game {
     private final MapRenderer mapRenderer=new MapRenderer();
     private final AmbientEffects ambient=new AmbientEffects();
     private final AudioSettings audioSettings=new AudioSettings();
+    private final RecordStore records;
+    private final Tutorial tutorial=new Tutorial();
+    private final TutorialPanel tutorialPanel=new TutorialPanel();
+    private boolean tutorialPointerCaptured;
     private final EngineUI ui=new EngineUI(audioSettings);
     private GameState settingsReturnState=GameState.MAIN_MENU;
     public enum Confirmation { NONE,RETURN_MENU,EXIT }
@@ -74,7 +80,12 @@ public final class Game {
     private boolean artReady;
 
     public Game(MapManager mapManager) {
+        this(mapManager,new RecordStore());
+    }
+
+    Game(MapManager mapManager,RecordStore records) {
         this.mapManager=mapManager;
+        this.records=records;
         modules.add(new DebugTools(this));
         for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
     }
@@ -112,6 +123,8 @@ public final class Game {
     }
 
     public AudioSettings getAudioSettings() { return audioSettings; }
+    public RecordStore getRecords() { return records; }
+    Tutorial getTutorial() { return tutorial; }
     public void showSettings() {
         requireEdt();
         if(state==GameState.SETTINGS) return;
@@ -150,8 +163,10 @@ public final class Game {
         currentMap=map;
         map.resetSlots();
         debug=false;
+        records.clearLastRun();
         state=GameState.PLAYING;
         for(GameModule module:modules) module.onMapStarted(map);
+        tutorial.startMatch();
     }
 
     public void requestStartGame(Difficulty difficulty) {
@@ -172,6 +187,7 @@ public final class Game {
         artLoader=new SwingWorker<>() {
             @Override protected Void doInBackground() {
                 ReviewedArt.prepareBattlefield();
+                NightLighting.prepare();
                 return null;
             }
 
@@ -207,6 +223,8 @@ public final class Game {
         if(state==GameState.PLAYING) {
             state=result;
             hoveredSlot=null;
+            tutorial.clearOverlay();
+            for(GameModule module:modules) module.onMatchFinished(result);
         }
     }
 
@@ -245,18 +263,25 @@ public final class Game {
     }
 
     public void updatePresentation(double seconds) {
-        if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&state==GameState.PLAYING&&currentMap!=null)
+        if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&state==GameState.PLAYING&&currentMap!=null&&!tutorial.isOpen())
             ambient.update(seconds);
         mapRenderer.updateEffects(seconds,hoveredSlot,selectedSlot);
         ui.update(seconds,this);
     }
 
-    public boolean isUiHovered() { return ui.isHovered(); }
+    public boolean isUiHovered() {
+        if(!tutorialVisible()) return ui.isHovered();
+        var action=tutorialPanel.tipAt(pointer);
+        return pointer!=null&&(tutorial.isReferenceOpen()||action==TutorialPanel.Click.NEXT||action==TutorialPanel.Click.SKIP);
+    }
 
     public void releasePointer(Point2D.Double point,int button) {
         requireEdt();
         movePointer(point);
-        if(button==MouseEvent.BUTTON1) ui.release(this,point);
+        if(button==MouseEvent.BUTTON1) {
+            if(!tutorialPointerCaptured&&!tutorialVisible()) ui.release(this,point);
+            tutorialPointerCaptured=false;
+        }
     }
 
     public void renderBackground(Graphics2D graphics) {
@@ -267,7 +292,7 @@ public final class Game {
     public void update(double deltaSeconds) {
         requireEdt();
         if(!Double.isFinite(deltaSeconds)||deltaSeconds<0) throw new IllegalArgumentException("Invalid time");
-        if(state!=GameState.PLAYING) return;
+        if(state!=GameState.PLAYING||tutorial.isOpen()) return;
         for(GameModule module:modules) {
             if(state!=GameState.PLAYING) break;
             module.update(deltaSeconds);
@@ -301,18 +326,37 @@ public final class Game {
             }
         }
         ui.draw(g,this);
+        if(tutorialVisible()) {
+            if(tutorial.isReferenceOpen()) tutorialPanel.reference(g);
+            else {
+                Tutorial.Tip tip=tutorial.active();
+                tutorialPanel.tip(g,tip.title(),tip.lines(),pointer);
+            }
+        }
     }
 
     public void movePointer(Point2D.Double point) {
         requireEdt();
         pointer=point==null?null:new Point2D.Double(point.x,point.y);
-        hoveredSlot=state==GameState.PLAYING?currentMap.findSlot(point):null;
-        ui.movePointer(point);
+        hoveredSlot=state==GameState.PLAYING&&!tutorial.isOpen()?currentMap.findSlot(point):null;
+        ui.movePointer(tutorialVisible()?null:point);
     }
 
     public void click(Point2D.Double point,int button) {
         requireEdt();
         movePointer(point);
+        if(tutorialVisible()) {
+            if(button==MouseEvent.BUTTON1) {
+                tutorialPointerCaptured=true;
+                if(tutorial.isReferenceOpen()) tutorial.closeReference();
+                else switch(tutorialPanel.tipAt(point)) {
+                    case NEXT -> tutorial.dismiss();
+                    case SKIP -> tutorial.disable();
+                    default -> {}
+                }
+            }
+            return;
+        }
         if(point==null) return;
         if(button==MouseEvent.BUTTON1&&ui.press(this,point)) return;
         if(state!=GameState.PLAYING||isConfirming()) return;
@@ -329,6 +373,19 @@ public final class Game {
         requireEdt();
         if(isConfirming()) {
             if(keyCode==KeyEvent.VK_ESCAPE) cancelConfirmation();
+            return;
+        }
+        if(state==GameState.PLAYING&&keyCode==KeyEvent.VK_H) {
+            tutorial.toggleReference();
+            movePointer(pointer);
+            return;
+        }
+        if(tutorialVisible()) {
+            if(keyCode==KeyEvent.VK_ESCAPE||keyCode==KeyEvent.VK_ENTER||keyCode==KeyEvent.VK_SPACE) {
+                if(tutorial.isReferenceOpen()) tutorial.closeReference();
+                else tutorial.dismiss();
+                movePointer(pointer);
+            }
             return;
         }
         if(ui.onKeyPressed(this,keyCode)) return;
@@ -348,7 +405,11 @@ public final class Game {
         for(int i=modules.size()-1;i>=0;i--) if(modules.get(i).onKeyPressed(keyCode)) return;
     }
 
+    private boolean tutorialVisible() { return state==GameState.PLAYING&&!isConfirming()&&tutorial.isOpen(); }
+
     private void endSession() {
+        tutorial.clearOverlay();
+        tutorialPointerCaptured=false;
         if(currentMap!=null) {
             for(GameModule module:modules) module.onSessionEnded();
             currentMap.resetSlots();

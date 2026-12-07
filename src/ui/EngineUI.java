@@ -18,6 +18,8 @@ public final class EngineUI {
     private static final Color VEIL=new Color(12,22,17,132);
     private static final Color MODAL_VEIL=new Color(10,17,13,183);
     private static final Font MODAL_BODY=UiPaint.BODY.deriveFont(Font.BOLD,17f);
+    private static final Font RECORD_TEXT=UiPaint.BODY.deriveFont(Font.BOLD,14f);
+    private static final Color RECORD_INK=new Color(100,62,27);
     private final EnumMap<GameState,List<MenuButton>> screens=new EnumMap<>(GameState.class);
     private final BufferedImage backdrop=PaintedSkin.background();
     private final BufferedImage logo=PaintedSkin.logo();
@@ -241,6 +243,7 @@ public final class EngineUI {
                     veil(g,VEIL);
                     g.drawImage(difficultyPanel,220,130,null);
                     g.drawImage(titlePlate,420,93,null);
+                    drawDifficultyRecords(g,game.getRecords());
                 }
                 case SETTINGS -> {
                     veil(g,VEIL);
@@ -259,10 +262,7 @@ public final class EngineUI {
                     g.drawImage(confirmPanel,350,220,null);
                     g.drawImage(confirmTitle,450,195,null);
                     boolean victory=state==GameState.VICTORY;
-                    (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,316,68,
-                        victory?new Color(129,83,28):new Color(120,56,41));
-                    UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
-                        640,379,MODAL_BODY,INK);
+                    drawMatchResult(g,victory,game.getRecords().getLastRun());
                 }
                 case PLAYING -> {
                     if(buttons(game).get(0).contains(game.getPointer())) {
@@ -276,6 +276,28 @@ public final class EngineUI {
         }
         for(MenuButton button:buttons(game)) button.draw(g);
         g.dispose();
+    }
+
+    private static void drawDifficultyRecords(Graphics2D g,RecordStore records) {
+        int x=385;
+        for(Difficulty difficulty:Difficulty.values()) {
+            RecordStore.Best best=records.getBest(difficulty);
+            String label=best.hasRecord()?RecordStore.formatScore(best.score())+" điểm · Đợt "+best.wave()
+                +(best.cleared()?" · Đã thắng":""):"Chưa có kỷ lục";
+            UiPaint.centered(g,label,x,508,RECORD_TEXT,RECORD_INK);
+            x+=255;
+        }
+    }
+
+    private static void drawMatchResult(Graphics2D g,boolean victory,RecordStore.RunResult result) {
+        (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,result==null?316:295,result==null?68:49,RECORD_INK);
+        UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
+            640,result==null?379:338,MODAL_BODY,INK);
+        if(result==null) return;
+        UiPaint.centered(g,"Điểm: "+RecordStore.formatScore(result.score())
+            +"   ·   Kỷ lục: "+RecordStore.formatScore(result.best().score()),640,365,MODAL_BODY,RECORD_INK);
+        UiPaint.centered(g,"Đợt đạt được: "+result.wave()+" / "+result.totalWaves()
+            +(result.newRecord()?"   ·   Kỷ lục mới":""),640,391,RECORD_TEXT,INK);
     }
 
     private static float fade(double age) {

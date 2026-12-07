@@ -26,9 +26,10 @@ Nếu dùng Maven, `mvn clean package` tạo `target/oop-project-2026-1-1.0.0.ja
 - Bấm tháp đã xây để nâng cấp, sửa hoặc bán. Phím `U` nâng cấp. Phím `X` hoặc chuột phải bán tháp hay hủy xây.
 - Radar đánh mục tiêu trên không. Máy bay xuất hiện từ đợt 3.
 - `Esc` hoặc nút góc phải mở/tắt tạm dừng. Menu có cài đặt âm thanh và xác nhận về sảnh/thoát.
+- `H` mở hướng dẫn nhanh. Bảng hướng dẫn tạm dừng diễn biến trận đấu trong khi đọc.
 - `F3` bật công cụ kiểm tra bố trí bản đồ và FPS.
 
-Mỗi trận có 8 đợt. Tiêu diệt địch đợt cuối để thắng; căn cứ hết HP thì thua. Có thể chơi lại hoặc về sảnh từ màn kết quả.
+Mỗi trận có 8 đợt. Đợt lẻ diễn ra ban ngày và đợt chẵn diễn ra ban đêm. Tiêu diệt địch đợt cuối để thắng. Căn cứ hết HP thì thua. Có thể chơi lại hoặc về sảnh từ màn kết quả. Kỷ lục điểm, đợt xa nhất và kết quả thắng được lưu theo độ khó trong `td-oop-records.properties` tại thư mục người dùng.
 
 Sửa tháp hồi đầy độ bền. Giá sửa bằng 32% tổng đầu tư nhân tỷ lệ HP thiếu, làm tròn lên. Bán hoàn 50% giá xây và 35% chi phí nâng cấp, làm tròn từng phần xuống.
 
@@ -37,3 +38,4 @@ Sửa tháp hồi đầy độ bền. Giá sửa bằng 32% tổng đầu tư nh
 - [Kiến trúc và tài nguyên](docs/ARCHITECTURE.md)
 - [Cân bằng chiến đấu](docs/COMBAT_BALANCE.md)
 - [Kết quả tối ưu và kiểm thử cuối](docs/FINAL_OPTIMIZATION.md)
+- [Nguồn gốc nhạc nền](docs/AUDIO_PROVENANCE.md)

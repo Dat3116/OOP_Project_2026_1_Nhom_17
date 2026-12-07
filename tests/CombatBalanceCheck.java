@@ -114,7 +114,8 @@ public final class CombatBalanceCheck {
     }
 
     private static void checkWaveIncome() {
-        Game game=new Game(new MapManager());
+        Game game=new Game(new MapManager(),new RecordStore(null));
+        game.getTutorial().disable();
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
         game.startGame(Difficulty.NORMAL);
@@ -135,7 +136,7 @@ public final class CombatBalanceCheck {
     }
 
     private static void checkEnemyCombat() {
-        var game=new Game(new MapManager());
+        var game=new Game(new MapManager(),new RecordStore(null));
         game.startGame(Difficulty.NORMAL);
         var combat=new EnemyCombat(game);
         var slot=game.getCurrentMap().getTowerSlots().stream()
@@ -226,7 +227,8 @@ public final class CombatBalanceCheck {
     }
 
     private static void checkTowerGround() {
-        Game game=new Game(new MapManager());
+        Game game=new Game(new MapManager(),new RecordStore(null));
+        game.getTutorial().disable();
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
         game.startGame(Difficulty.NORMAL);
