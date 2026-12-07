@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.*;
-import java.awt.image.BufferedImage;
 
 final class UiPaint {
     static final Color TEXT=new Color(247,230,190);
@@ -17,15 +16,11 @@ final class UiPaint {
     private static Font loadDisplay() {
         String path="/resources/fonts/ui-bold.ttf";
         try {
-            java.io.InputStream resource=UiPaint.class.getResourceAsStream(path);
-            try(java.io.InputStream stream=resource!=null?resource:new java.io.FileInputStream("src"+path)) {
+            try(java.io.InputStream stream=UiPaint.class.getResourceAsStream(path)) {
+                if(stream==null) throw new java.io.IOException("Missing "+path);
                 return Font.createFont(Font.TRUETYPE_FONT,stream);
             }
         } catch(Exception e) { throw new IllegalStateException("Cannot load UI font",e); }
-    }
-
-    static BufferedImage surface(int width,int height,boolean light) {
-        return height>220?PaintedSkin.panel(width,height):PaintedSkin.button(width,height,light);
     }
 
     static void quality(Graphics2D g) {

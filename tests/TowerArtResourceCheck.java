@@ -10,6 +10,13 @@ import java.util.List;
 /** Run with the packaged game to verify its directional tower sprites. */
 public final class TowerArtResourceCheck {
     public static void main(String[] args) {
+        for(String obsolete:List.of("/resources/models/reviewed/models/barracks.png",
+                "/resources/models/reviewed/models/defender.png",
+                "/resources/models/reviewed/models/defender-guard.png",
+                "/resources/ui/tower/barracks.png","/resources/ui/tower/barracks-roster.png",
+                "/resources/resources/map.png")) {
+            assert TowerArtResourceCheck.class.getResource(obsolete)==null:obsolete;
+        }
         var types = List.of(TowerType.MORTAR_82, TowerType.ARTILLERY_105, TowerType.RADAR, TowerType.MACHINE_GUN);
         var image = new BufferedImage(256,256,BufferedImage.TYPE_INT_ARGB);
         var g = image.createGraphics();

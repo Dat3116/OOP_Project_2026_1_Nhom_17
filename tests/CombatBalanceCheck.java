@@ -21,18 +21,18 @@ import ui.BattlefieldArt;
 
 /** Run with assertions enabled against the packaged game classes. */
 public final class CombatBalanceCheck {
-    private static final TowerSlot SLOT=new TowerSlot("test",100,100,32,false);
+    private static final TowerSlot SLOT=new TowerSlot("test",100,100,32);
 
     public static void main(String[] args) throws Exception {
         checkTowerRoles();
         checkSplash();
-        checkGuardAim();
+        checkMachineGunMuzzle();
         checkUpgradeEconomy();
         checkAircraft();
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkWaveIncome);
-        SwingUtilities.invokeAndWait(CombatBalanceCheck::checkBarracks);
+        SwingUtilities.invokeAndWait(CombatBalanceCheck::checkEnemyCombat);
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkTowerGround);
-        System.out.println("Combat roles, splash, economy, aircraft, squads and tower-slot artwork passed.");
+        System.out.println("Combat roles, splash, economy, aircraft, enemy counterfire and tower-slot artwork passed.");
     }
 
     private static void checkTowerRoles() {
@@ -43,8 +43,6 @@ public final class CombatBalanceCheck {
         var group=List.of(jeep,infantry,tank,plane);
         var machineGun=new Tower(SLOT,TowerType.MACHINE_GUN);
         assert machineGun.targetInRange(List.of(tank,plane))==null;
-        assert TowerType.TRENCH_POST.damageAgainst(EnemyType.JEEP,10)==0;
-        assert TowerType.TRENCH_POST.damageAgainst(EnemyType.TANK,10)==0;
         assert EnemyType.JEEP.getAttackRange()==140;
         var strayBullet=new Projectile(250,100,tank,99,720,0,TowerType.MACHINE_GUN);
         assert strayBullet.update(1)&&tank.getHp()==tank.getMaxHp();
@@ -82,16 +80,12 @@ public final class CombatBalanceCheck {
         assert List.of(center,nearby).stream().allMatch(enemy->enemy.getHp()<enemy.getMaxHp());
     }
 
-    private static void checkGuardAim() {
-        double heading=BattlefieldArt.selectGuardHeading(0,Double.NaN);
-        assert BattlefieldArt.selectGuardHeading(.37,heading)==heading;
-        assert BattlefieldArt.selectGuardHeading(.62,heading)!=heading;
+    private static void checkMachineGunMuzzle() {
         for(int i=0;i<16;i++) {
             double screen=i*Math.PI/8;
             double ground=BattlefieldArt.aimAngle(Math.cos(screen),Math.sin(screen));
             var tip=BattlefieldArt.firingMuzzle(TowerType.MACHINE_GUN,ground);
             assert tip.distance(BattlefieldArt.muzzle(TowerType.MACHINE_GUN,ground))<=3;
-            assert BattlefieldArt.rifleMuzzle(screen).y<0;
         }
     }
 
@@ -107,8 +101,6 @@ public final class CombatBalanceCheck {
         assert repair==18&&tower.getRepairCost()==0&&tower.getHp()==113;
         assert tower.upgrade()&&tower.isMaxLevel()&&!tower.upgrade();
         assert tower.getSellValue()==84;
-        assert CombatBalance.squad(3).hp()>CombatBalance.squad(1).hp();
-        assert CombatBalance.squad(3).reinforcementSeconds()<CombatBalance.squad(1).reinforcementSeconds();
     }
 
     private static void checkAircraft() {
@@ -142,41 +134,89 @@ public final class CombatBalanceCheck {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void checkBarracks() {
-        Game game=new Game(new MapManager());
-        CombatModule combat=new CombatModule(game);
-        game.addModule(combat);
+    private static void checkEnemyCombat() {
+        var game=new Game(new MapManager());
         game.startGame(Difficulty.NORMAL);
-        try {
-            field("firstWaveCountdown").setDouble(combat,600);
-            TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
-                .filter(candidate->candidate.getId().equals("A")).findFirst().orElseThrow();
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_1);
-            game.update(3.1);
-            var towers=(java.util.Map<String,Tower>)field("towers").get(combat);
-            Tower tower=towers.get(slot.getId());
-            var trench=(TrenchDefense)field("trenchDefense").get(combat);
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_U);
-            assert tower.getLevel()==2;
-            assert trench.roster(tower).stream().allMatch(soldier->soldier.hp()==48&&soldier.damage()==8);
-            assert trench.order(slot,trench.choices(slot).get(0));
-            for(int i=0;i<300;i++) game.update(1.0/60);
-            assert game.getSquads().getSquads().size()==4;
-            assert trench.recall(slot);
-            for(int i=0;i<300;i++) game.update(1.0/60);
-            assert game.getSquads().getSquads().isEmpty();
-            assert trench.alive(slot)==4&&!trench.canRecall(slot);
-            int gold=field("gold").getInt(combat);
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_X);
-            assert towers.isEmpty();
-            assert field("gold").getInt(combat)==gold+tower.getSellValue();
-        } catch(ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
+        var combat=new EnemyCombat(game);
+        var slot=game.getCurrentMap().getTowerSlots().stream()
+            .filter(candidate->candidate.getId().equals("T06")).findFirst().orElseThrow();
+        var position=game.getMapRenderer().getPaintedCenter(slot);
+        for(var type:List.of(EnemyType.TANK,EnemyType.JEEP)) {
+            var tower=new Tower(slot,TowerType.ARTILLERY_105);
+            var enemy=new Enemy(type,position.x+100,position.y);
+            assert combat.weaponHeading(enemy,0)==0;
+            boolean flashed=false;
+            for(int i=1;i<=24;i++) {
+                double time=i*.05;
+                combat.update(.05,time,List.of(tower),List.of(enemy));
+                flashed|=combat.weaponFlash(enemy,time)>0;
+            }
+            assert Math.abs(Math.abs(combat.weaponHeading(enemy,0))-Math.PI)<1e-6:type;
+            assert flashed:type;
+            assert tower.getHp()==tower.getMaxHp()-type.getAttackDamage():type;
+            combat.reset();
+
+            double outside=type==EnemyType.TANK?combat.tankRange()+1:type.getAttackRange()+1;
+            var fresh=new Tower(slot,TowerType.MACHINE_GUN);
+            var distant=new Enemy(type,position.x+outside,position.y);
+            combat.update(3,3,List.of(fresh),List.of(distant));
+            combat.update(.5,3.5,List.of(fresh),List.of(distant));
+            assert fresh.getHp()==fresh.getMaxHp():type;
+            if(type==EnemyType.TANK) {
+                var close=new Enemy(type,position.x+EnemyCombat.TANK_MIN_RANGE-1,position.y);
+                combat.update(3,6.5,List.of(fresh),List.of(close));
+                combat.update(.5,7,List.of(fresh),List.of(close));
+                assert fresh.getHp()==fresh.getMaxHp();
+            }
+            combat.reset();
         }
+
+        var tower=new Tower(slot,TowerType.RADAR);
+        var plane=new PatrolAircraft(320,false,Enemy.Modifiers.BASE,1);
+        double lastX=plane.getX(),lane=Double.NaN;
+        boolean incoming=false,damaged=false;
+        var image=new BufferedImage(1280,720,BufferedImage.TYPE_INT_ARGB);
+        var graphics=image.createGraphics();
+        try {
+            for(int i=1;i<=400;i++) {
+                double time=i*.05;
+                combat.update(.05,time,List.of(tower),List.of(plane));
+                if(i==1) lane=plane.getY();
+                assert plane.getY()==lane&&plane.getX()>=lastX;
+                lastX=plane.getX();
+                if(combat.hasIncomingBombs()) {
+                    incoming=true;
+                    assert tower.getHp()==tower.getMaxHp();
+                }
+                if(tower.getHp()<tower.getMaxHp()) {
+                    damaged=true;
+                    assert incoming&&!combat.hasIncomingBombs();
+                }
+                if(i%10==0) combat.drawEffects(graphics,time);
+                if(plane.hasDeparted()) break;
+            }
+            assert damaged&&plane.hasDeparted()&&!plane.hasReachedEnd();
+        } finally {
+            graphics.dispose();
+        }
+        combat.reset();
+        var flyover=new PatrolAircraft(320,true,Enemy.Modifiers.BASE,1);
+        combat.update(20,20,List.of(),List.of(flyover));
+        assert flyover.hasDeparted()&&!flyover.hasReachedEnd()&&!combat.hasIncomingBombs();
+
+        var target=new PatrolAircraft(position.y,true);
+        target.move((target.getX()-position.x-190)/target.getSpeed());
+        assert tower.targetInRange(List.of(target),position)==target;
+        double angle=BattlefieldArt.aimAngle(target.getX()-position.x,0);
+        var muzzle=BattlefieldArt.muzzle(TowerType.RADAR,angle);
+        var launch=new Point2D.Double(position.x+muzzle.x,position.y+muzzle.y);
+        var missile=tower.fire(0,target,launch);
+        assert missile!=null&&missile.getType()==TowerType.RADAR;
+        for(int i=0;i<140&&!missile.hasImpacted();i++) {
+            target.move(1.0/60);
+            if(missile.update(1.0/60)) break;
+        }
+        assert missile.hasImpacted()&&target.getHp()==target.getMaxHp()-tower.getDamage();
     }
 
     private static Field field(String name) throws ReflectiveOperationException {
@@ -203,7 +243,7 @@ public final class CombatBalanceCheck {
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60));
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_4)&&slot.isOccupied();
+            assert combat.onKeyPressed(KeyEvent.VK_3)&&slot.isOccupied();
             combat.renderGround(g);
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60))
                 : "Construction should retain the map's painted slot";
@@ -214,7 +254,7 @@ public final class CombatBalanceCheck {
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60));
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_4);
+            assert combat.onKeyPressed(KeyEvent.VK_3);
             game.update(TowerType.ARTILLERY_105.getBuildSeconds()+.01);
             combat.renderGround(g);
             assert !Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60))
@@ -227,7 +267,7 @@ public final class CombatBalanceCheck {
                 : "Selling should reveal the original slot";
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_2);
+            assert combat.onKeyPressed(KeyEvent.VK_1);
             game.update(TowerType.MACHINE_GUN.getBuildSeconds()+.01);
             @SuppressWarnings("unchecked")
             var towers=(java.util.Map<String,Tower>)field("towers").get(combat);

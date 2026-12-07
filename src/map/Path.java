@@ -74,11 +74,6 @@ public final class Path {
     public Point2D.Double getStart() { return copy(points.get(0)); }
     public Point2D.Double getEnd() { return copy(points.get(points.size()-1)); }
 
-    public Point2D.Double getPointAtProgress(double progress) {
-        if(!Double.isFinite(progress)) throw new IllegalArgumentException("Invalid progress");
-        return getPointAtDistance(Math.max(0,Math.min(1,progress))*length);
-    }
-
     public Point2D.Double getPointAtDistance(double distance) {
         if(!Double.isFinite(distance)) throw new IllegalArgumentException("Invalid distance");
         if(distance<=0) return getStart();
@@ -99,11 +94,6 @@ public final class Path {
         return low;
     }
 
-    public double getDirectionAtDistance(double distance) {
-        Point2D.Double before=getPointAtDistance(distance-5),after=getPointAtDistance(distance+5);
-        return Math.atan2(after.y-before.y,after.x-before.x);
-    }
-
     public void draw(java.awt.Graphics2D graphics) { graphics.draw(shape); }
 
     /** Heading from the current position toward the next waypoint. */
@@ -113,23 +103,10 @@ public final class Path {
         return headings[segment];
     }
 
-    public double distanceTo(Point2D point) {
-        double best=Double.MAX_VALUE;
-        for(int i=1;i<points.size();i++) {
-            Point2D.Double a=points.get(i-1),b=points.get(i);
-            best=Math.min(best,java.awt.geom.Line2D.ptSegDist(a.x,a.y,b.x,b.y,point.getX(),point.getY()));
-        }
-        return best;
-    }
-
     public List<Point2D.Double> getWaypoints() {
         List<Point2D.Double> result=new ArrayList<>();
         for(Point2D.Double point:points) result.add(copy(point));
         return java.util.Collections.unmodifiableList(result);
-    }
-
-    public Path2D.Double toShape() {
-        return (Path2D.Double)shape.clone();
     }
 
     private Point2D.Double copy(Point2D.Double point) { return new Point2D.Double(point.x,point.y); }

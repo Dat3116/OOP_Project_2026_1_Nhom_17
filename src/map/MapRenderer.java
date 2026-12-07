@@ -13,8 +13,6 @@ import javax.imageio.ImageIO;
 
 public final class MapRenderer {
     private BufferedImage image;
-    private Shape bridgeOpening;
-    private Rectangle bridgeBounds;
     private boolean restoredBackground;
     private static final double FADE_IN_SECONDS=0.15;
     private static final double FADE_OUT_SECONDS=0.19;
@@ -156,37 +154,12 @@ public final class MapRenderer {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
             restoredBackground=false;
-            if(map.getId().equals("dien-bien")) prepareBridgeMask();
-            else bridgeOpening=null;
             if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
             for(TowerSlot slot:map.getTowerSlots())
                 effects.put(slot,makeEffect(map,slot));
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
-    }
-
-    private void prepareBridgeMask() {
-        // Trace the planks, front beam and posts on the original 1672 x 941 painting.
-        Polygon deck=new Polygon(
-            new int[]{758,784,881,881,860,855,855,848,847,780,776,772,772,758},
-            new int[]{359,332,350,361,380,381,391,393,382,369,385,384,368,365},14);
-        Shape bridge=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT).createTransformedShape(deck);
-        bridgeBounds=bridge.getBounds();
-        Area opening=new Area(new Rectangle(0,0,GameMap.WIDTH,GameMap.HEIGHT));
-        opening.subtract(new Area(bridge));
-        bridgeOpening=opening;
-    }
-
-    public boolean hasBridgeMask() { return bridgeOpening!=null; }
-
-    /** Only underground actors receive this clip; a unit crossing the deck is still visible. */
-    public void clipBelowBridge(Graphics2D g) {
-        if(bridgeOpening!=null) g.clip(bridgeOpening);
-    }
-
-    public boolean nearBridge(Point2D feet) {
-        return bridgeOpening!=null && bridgeBounds.intersects(feet.getX()-24,feet.getY()-46,48,54);
     }
 
     public void drawBuiltTowerGround(Graphics2D g,TowerSlot slot) {
@@ -284,7 +257,7 @@ public final class MapRenderer {
     private InputStream open(String resource) throws IOException {
         InputStream stream=getClass().getResourceAsStream(resource);
         if(stream!=null) return stream;
-        return new FileInputStream("src"+resource);
+        throw new IOException("Missing resource "+resource);
     }
 
     public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
@@ -308,7 +281,7 @@ public final class MapRenderer {
         if(debug) {
             for(Path path:map.getPaths()) drawPath(g,path,new Color(255,213,103),true);
             for(TowerSlot slot:map.getTowerSlots()) {
-                mark(g,slot.getPosition(),slot.canBuildBarracks()?Color.ORANGE:Color.WHITE,4);
+                mark(g,slot.getPosition(),Color.WHITE,4);
             }
         }
         Graphics2D layer=null;

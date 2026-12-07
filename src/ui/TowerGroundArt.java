@@ -18,7 +18,13 @@ final class TowerGroundArt {
     private static final double SHADOW_X=.34, SHADOW_DEPTH=.29;
     private static final double AXLE_FLOOR_Y=9, AXLE_HALF_DEPTH=16;
 
-    record Camera(double sourceDepth,double muzzleReach,double contactRadius,double deckY,double deckRadius) {}
+    record Camera(double sourceDepth,double muzzleReach,double contactRadius,double deckY,double deckRadius,
+                  double strength) {
+        Camera {
+            if(!Double.isFinite(strength)||strength<0||strength>1)
+                throw new IllegalArgumentException("Perspective strength must be between 0 and 1");
+        }
+    }
 
     record Barrel(Point2D.Double collar,double halfWidth,double drop) {
         double offset(Point2D.Double muzzle,double x,double y) {
@@ -35,7 +41,7 @@ final class TowerGroundArt {
 
     record Axle(Point2D.Double left,Point2D.Double right) {}
 
-    private record Wheel(Point2D.Double foot,double groundY,double shift,double blendWidth) {
+    private record Wheel(Point2D.Double foot,double shift,double blendWidth) {
         double offset(double x,double y) {
             double across=1-smooth((Math.abs(x-foot.x)-15)/(blendWidth-15));
             double belowAxle=smooth((y-foot.y+64)/47);
@@ -91,12 +97,19 @@ final class TowerGroundArt {
         }
         var sprite=SpriteScale.resize(high,right-left,bottom-top);
 
-        double mx=muzzle.x-anchor.x,my=projection.y(muzzle.x,muzzle.y);
+        int muzzleColumn=Math.max(0,Math.min(columns-1,
+            (int)Math.round(((muzzle.x-anchor.x)*scale-left)*SUPERSAMPLE-.5)));
+        double row=Math.max(0,Math.min(meshRows-1.000001,muzzle.y/MESH_STEP));
+        int sample=(int)row;
+        double mx=muzzle.x-anchor.x,my=mesh[muzzleColumn][sample]
+            +(mesh[muzzleColumn][sample+1]-mesh[muzzleColumn][sample])*(row-sample);
         Point shot=new Point((int)Math.round(mx*scale),(int)Math.round(my*scale));
         int shadowLeft=left-SHADOW_PAD,shadowTop=-SHADOW_PAD;
         BufferedImage shadow=shadow(texture,projection,scale,shadowLeft,shadowTop,right-left+3*SHADOW_PAD,
             finish.shadowStrength);
-        return new Frame(sprite,left,top,shadow,shadowLeft,shadowTop,shot);
+        var cutout=SpriteScale.trim(sprite,left,top);
+        var footprint=SpriteScale.trim(shadow,shadowLeft,shadowTop);
+        return new Frame(cutout.image(),cutout.left(),cutout.top(),footprint.image(),footprint.left(),footprint.top(),shot);
     }
 
     private static final class Projection {
@@ -135,7 +148,7 @@ final class TowerGroundArt {
 
         private Wheel wheel(Point2D.Double foot,double groundY,double width) {
             double original=projectY(foot.x,foot.y,depth(foot.x,foot.y));
-            return new Wheel(foot,groundY,groundY-original,width);
+            return new Wheel(foot,groundY-original,width);
         }
 
         double y(double x,double y) {
@@ -145,7 +158,12 @@ final class TowerGroundArt {
         double y(double x,double y,double depth) {
             double groundY=projectY(x,y,depth);
             for(Wheel wheel:wheels) groundY+=wheel.offset(x,y);
-            return groundY;
+            return y-anchor.y+camera.strength*(groundY-(y-anchor.y));
+        }
+
+        double floorY(double depth) {
+            return (camera.sourceDepth+camera.strength*(MAP_DEPTH-camera.sourceDepth))*depth
+                -camera.strength*pivotY;
         }
 
         private double projectY(double x,double y,double depth) {
@@ -189,7 +207,7 @@ final class TowerGroundArt {
         int[] cast=new int[width*height];
         double minFloor=Double.POSITIVE_INFINITY,maxFloor=Double.NEGATIVE_INFINITY;
         for(var foot:projection.contacts) {
-            double contact=MAP_DEPTH*(foot.y-projection.anchor.y)/projection.camera.sourceDepth-projection.pivotY;
+            double contact=projection.floorY((foot.y-projection.anchor.y)/projection.camera.sourceDepth);
             minFloor=Math.min(minFloor,contact);
             maxFloor=Math.max(maxFloor,contact);
         }
@@ -198,7 +216,7 @@ final class TowerGroundArt {
             int alpha=texture.pixels[y*texture.width+x]>>>24;
             if(alpha<96) continue;
             double depth=projection.depth(x+.5,y+.5);
-            double floorY=MAP_DEPTH*depth-projection.pivotY;
+            double floorY=projection.floorY(depth);
             // A tall silhouette gives only an approximate depth. Bound its cast footprint to the
             // painted displacement from its supports rather than stretching steel along the road.
             floorY=Math.max(minFloor-overhang,Math.min(maxFloor+overhang,floorY));
@@ -231,7 +249,7 @@ final class TowerGroundArt {
         for(int i=0;i<wheelX.length;i++) {
             var wheel=projection.wheels[i];
             wheelX[i]=(wheel.foot.x-projection.anchor.x)*scale-left;
-            wheelY[i]=wheel.groundY*scale-top+.35;
+            wheelY[i]=projection.y(wheel.foot.x,wheel.foot.y)*scale-top+.35;
         }
         for(int y=0;y<height;y++) for(int x=0;x<width;x++) {
             int sum=0;

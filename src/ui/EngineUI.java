@@ -20,7 +20,7 @@ public final class EngineUI {
     private static final Font MODAL_BODY=UiPaint.BODY.deriveFont(Font.BOLD,17f);
     private final EnumMap<GameState,List<MenuButton>> screens=new EnumMap<>(GameState.class);
     private final BufferedImage backdrop=PaintedSkin.background();
-    private final BufferedImage logo=PaintedSkin.logo(LOGO_WIDTH,182);
+    private final BufferedImage logo=PaintedSkin.logo();
     private final BufferedImage titlePlate=PaintedSkin.wood(440,76);
     private final BufferedImage pauseTitle=PaintedSkin.wood(360,70);
     private final BufferedImage settingsTitle=PaintedSkin.button(350,70,false);

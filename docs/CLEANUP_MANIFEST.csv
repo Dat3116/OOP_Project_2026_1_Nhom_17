@@ -1,0 +1,471 @@
+path,bytes,reason
+backups/asset-sources-before-submission.zip,28612119,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/build-tools-and-previews-before-submission.zip,10771204,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/enemy-route-before-20261202-065102.zip,2407,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/enemy-route-centering-before-20261202-151633.zip,4160,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/infantry-track-before-20261201-212646.zip,22826,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-new-models-20261201-181326.zip,1730694,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-oblique.zip,4174804,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-perspective-20261201-184709.zip,2869699,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-terrain-20261201-194322.zip,4491559,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-trial-20261201-144612.zip,1730694,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/tower-art-before-wheel-roster-20261201-202828.zip,1562805,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/workspace-cleanup-before-20261202-124045.zip,7371464,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/Jeep-Ban-Duyet.zip,2122502,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/Jeep-Duyet-24-Huong.zip,3219781,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Duyet-Model.zip,18975540,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Jeep-16-huong.zip,1111839,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Model-KipVanHanh.zip,22245459,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Models-16-Huong-Texture-v2.zip,25463790,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Models-16-Huong-Texture-v3.zip,25322311,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Models-16-Huong-Texture-v4.zip,26254316,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Models-16-Huong-Texture.zip,25401872,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/ThuThanh-Models-16-Huong.zip,21576197,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+backups/previous-art-deliveries/towers_defense_delivery_reviewed.zip,6513698,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/CannonSpin.java,2697,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/CannonTurntable.java,4167,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/manifest.json,1724,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/preview.png,772807,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/recording-115802.png,2018511,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/recording-115838.png,1965990,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/rotation.gif,252432,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sample-video.ps1,2190,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_00.png,56997,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_01.png,50035,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_02.png,43276,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_03.png,37159,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_04.png,37430,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_05.png,42519,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_06.png,43927,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_07.png,46920,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_08.png,48888,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_09.png,52523,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_10.png,54715,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_11.png,57312,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_12.png,57099,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_13.png,60839,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_14.png,62207,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/sprites/frame_15.png,61679,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/art/artillery.png,208316,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/art/tower-materials.png,417487,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/models-3d/artillery.glb,1957944,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/ExportTowerModel.java,8992,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/rebuild.mjs,2150,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/RenderEffects.java,13761,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/RenderJeep.java,8117,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/RenderTowers.java,10444,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/sync-game.mjs,2069,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/TowerDesigns.java,23940,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/TowerFinish.java,13258,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/TD_Model_Sprites_16/tools/TowerMesh.java,17195,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/CannonTurntable.class,6796,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns$Design.class,2511,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns$Palette.class,2527,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns$Pose.class,1562,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns$Seat.class,1708,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns$Swatch.class,1750,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerDesigns.class,27291,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerFinish$PaintRamp.class,1429,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerFinish$Surface.class,1560,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerFinish.class,11363,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Face.class,1819,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Image.class,1408,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Mark.class,1281,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Material.class,2235,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Mesh.class,5549,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Patch.class,1525,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Pixel.class,221,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Projected.class,2022,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Triangle.class,1920,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$V.class,2204,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh$Vertex.class,1431,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement/classes/tdreview/TowerMesh.class,9939,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/00_OVERVIEW.md,3536,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/01_PROJECT_TREE.txt,19255,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/02_ARCHITECTURE.md,8985,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/03_CLASS_REFERENCE.md,17778,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/04_RUNTIME_ASSETS.md,12729,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/05_RENDERING_PIPELINE.md,11768,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/06_CLEANUP_AUDIT.md,5548,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/07_GIT_CHANGES.md,3216,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/08_KNOWN_ISSUES.md,3840,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/class-reference.py,13731,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/inventory.py,14943,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/jdeps.txt,220483,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/package_review.py,4414,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/RuntimeAudit.java,10163,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/tests/game/CombatBalanceCheck.class,14217,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/tests/ui/TowerArtResourceCheck.class,3842,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio$1.class,751,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio$Cue.class,1850,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio$Mixer.class,2613,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio$Scene.class,1124,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio$Voice.class,474,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/GameAudio.class,4177,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/audio/SoundBank.class,5381,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/Enemy$Modifiers.class,1527,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/Enemy.class,4577,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/EnemyType.class,2235,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/PatrolAircraft$BombDrop.class,1695,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/PatrolAircraft.class,3883,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/Projectile.class,4174,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/Tower.class,6093,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/TowerType$1.class,760,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/TowerType$Level.class,1714,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/entities/TowerType.class,5329,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/AudioSettings.class,1048,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance$1.class,1065,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance$Settings.class,2198,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance$Spawn.class,1381,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance$SquadStats.class,1481,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance$Wave.class,3151,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatBalance.class,4931,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule$1.class,1359,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule$Aim.class,628,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule$Construction.class,609,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule$Impact.class,1548,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule$WorldLayer.class,2149,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/CombatModule.class,31366,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Difficulty.class,959,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Game$1.class,698,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Game$2.class,521,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Game$3.class,2589,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Game$Confirmation.class,1080,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Game.class,11830,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/GameModule.class,908,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/GamePanel.class,6084,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/GameState.class,1255,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/ProjectileFlight.class,2677,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$AirRaid.class,562,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$CounterAim.class,731,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$CounterShot.class,1018,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$CounterTarget.class,1716,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$Defender.class,3162,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$Soldier.class,1589,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense$Team.class,3432,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/TrenchDefense.class,24817,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/game/Viewport.class,1144,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/input/InputHandler$1.class,791,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/input/InputHandler$2.class,671,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/input/InputHandler.class,2986,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/main/Main.class,1178,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/AmbientEffects.class,8356,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/BattlefieldEffects$SlotView.class,749,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/BattlefieldEffects.class,4479,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/DefenseSlot.class,1623,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/GameMap.class,4226,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/GroundRange.class,339,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/MapManager.class,494,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/MapRenderer$GroundPatch.class,1501,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/MapRenderer$PaintedRim.class,1506,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/MapRenderer$SlotEffect.class,2471,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/MapRenderer.class,16924,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/Path.class,5419,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/TowerSlot.class,1622,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/Trench$Claim.class,1390,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/Trench$State.class,1046,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/Trench.class,5691,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/TrenchEntryPoint.class,3475,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/AirRaidEffects.class,1884,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattlefieldArt$1.class,673,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattlefieldArt.class,6712,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattleHud$1.class,644,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattleHud$Action.class,1317,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattleHud$TroopRow.class,1498,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/BattleHud.class,18740,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/EmplacementArt.class,938,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/EngineUI$1.class,896,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/EngineUI.class,14850,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/GroundShadows$1.class,670,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/GroundShadows$Footprint.class,1482,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/GroundShadows.class,1339,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/MenuButton.class,4249,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/PaintedModels$1.class,733,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/PaintedModels.class,4926,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/PaintedSkin.class,7575,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReferenceTowerPopup$1.class,699,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReferenceTowerPopup.class,7263,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReviewedArt$1.class,675,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReviewedArt$Effect.class,1808,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReviewedArt$Frames.class,1883,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReviewedArt$Sprite.class,8935,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/ReviewedArt.class,8974,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/RuntimeAudit$Draw.class,236,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/RuntimeAudit.class,17384,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/SpriteMotion.class,11965,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/SpriteScale.class,1269,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerActionEffects$Burst.class,1645,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerActionEffects.class,3781,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Axle.class,1489,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Barrel.class,2013,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Camera.class,1651,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Finish.class,1333,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Frame.class,2264,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Projection.class,3380,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Texture.class,3236,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt$Wheel.class,1930,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/TowerGroundArt.class,6407,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/UiIcon.class,5623,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/UiPaint.class,4960,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/ui/VolumeSlider.class,4113,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/DebugTools.class,10712,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/Squad$Phase.class,1250,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/Squad$UnitPose.class,1858,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/Squad.class,9141,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/SquadController$Destination.class,1456,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/SquadController$Order.class,1913,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/unit/SquadController.class,9890,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/work/classes/map/maps/DienBienPhuMap.class,10408,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/.gitignore,10,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/pom.xml,1647,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/README.md,1600,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/README1.md,5491,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/archive-members.csv,116572,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/exact-duplicates.json,12064,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/offline-files.csv,24559,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/runtime-assets.csv,19074,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/runtime-assets.json,34194,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/snapshot.json,504,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/source-locations.csv,50340,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/inventory/tower-projection-frames.csv,5907,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/aircraft.png,102864,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/barracks.png,21333,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/battlefield-live-render.jpg,125465,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/defender-guard.png,46221,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/defender.png,60588,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/elite.png,75268,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/infantry.png,65187,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/jeep-approved-body.png,270942,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/jeep-approved-foreground.png,55978,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/jeep-approved-gun.png,42735,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/jeep-composite.png,303831,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/machine-gun.png,160289,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/perspective-artillery.png,311094,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/perspective-mortar.png,266615,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/perspective-radar.png,282808,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/scout.png,59714,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/tank-composite.png,246307,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/tank-hull.png,187404,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/previews/tank-turret.png,97034,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/tests/CombatBalanceCheck.java,12097,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/tests/TowerArtResourceCheck.java,2174,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/audio/GameAudio.java,6269,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/audio/SoundBank.java,6326,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/Enemy.java,4442,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/EnemyType.java,1294,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/PatrolAircraft.java,3405,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/Projectile.java,5615,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/Tower.java,5716,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/entities/TowerType.java,4713,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/AudioSettings.java,769,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/CombatBalance.java,4041,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/CombatModule.java,36803,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/Difficulty.java,62,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/Game.java,14031,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/GameModule.java,688,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/GamePanel.java,4903,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/GameState.java,165,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/ProjectileFlight.java,2271,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/TrenchDefense.java,27731,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/game/Viewport.java,1049,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/input/InputHandler.java,2654,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/main/Main.java,513,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/AmbientEffects.java,9017,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/BattlefieldEffects.java,3302,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/DefenseSlot.java,200,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/GameMap.java,2446,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/GroundRange.java,272,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/MapManager.java,225,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/MapRenderer.java,19085,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/Path.java,6140,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/TowerSlot.java,1225,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/Trench.java,3649,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/TrenchEntryPoint.java,1317,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/AirRaidEffects.java,1685,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/BattlefieldArt.java,7708,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/BattleHud.java,19211,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/EmplacementArt.java,678,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/EngineUI.java,13970,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/GroundShadows.java,2775,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/MenuButton.java,3001,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/PaintedModels.java,5534,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/PaintedSkin.java,7081,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/ReferenceTowerPopup.java,6033,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/ReviewedArt.java,16520,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/SpriteMotion.java,12949,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/SpriteScale.java,1169,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/TowerActionEffects.java,2263,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/TowerGroundArt.java,18084,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/UiIcon.java,5835,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/UiPaint.java,3345,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/ui/VolumeSlider.java,2773,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/unit/DebugTools.java,8748,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/unit/Squad.java,9299,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/unit/SquadController.java,7865,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/source/src/map/maps/DienBienPhuMap.java,6600,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/docs/COMBAT_BALANCE.md,12718,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/docs/GOI_Y_CAC_LOAI_THAP.md,4123,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/src/resources/fonts/LICENSE.txt,3937,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/src/resources/models/reviewed/approved-overrides.properties,6703,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/td-system-review/package/config/src/resources/models/reviewed/assets.properties,1713,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/105mm-cannon-16-directions.zip,810074,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/cannon-refinement.zip,7389869,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/oop-project-2026-1-1.0.0.jar,33702669,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/TD_System_Review.zip,2879690,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+target/ThuThanh-Nop.zip,33585088,"Historical backup, superseded delivery, experimental artwork/tool, or previous audit/build output; exact recovery copy verified outside project"
+README1.md,5491,Superseded integration instructions or tower proposal; current README and ARCHITECTURE document implemented behavior
+docs/GOI_Y_CAC_LOAI_THAP.md,4123,Superseded integration instructions or tower proposal; current README and ARCHITECTURE document implemented behavior
+target/classes/audio/GameAudio$Cue.class,1866,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/audio/GameAudio$Mixer.class,3042,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/audio/GameAudio$Scene.class,1140,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/audio/GameAudio$Voice.class,566,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/audio/GameAudio.class,5318,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/audio/SoundBank.class,6553,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/Enemy$Modifiers.class,1612,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/Enemy.class,5529,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/EnemyType.class,2410,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/PatrolAircraft$BombDrop.class,1907,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/PatrolAircraft.class,4780,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/Projectile.class,5238,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/Tower.class,7414,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/TowerType$Level.class,1815,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/entities/TowerType.class,6500,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/AudioSettings.class,1313,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatBalance$Settings.class,2331,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatBalance$Spawn.class,1450,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatBalance$SquadStats.class,1558,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatBalance$Wave.class,3493,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatBalance.class,6118,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatModule$Aim.class,779,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatModule$Construction.class,700,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatModule$Impact.class,1633,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatModule$WorldLayer.class,2250,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/CombatModule.class,36295,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Difficulty.class,975,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Game$1.class,825,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Game$2.class,620,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Game$3.class,2780,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Game$Confirmation.class,1096,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Game.class,13397,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/GameModule.class,1384,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/GamePanel.class,6624,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/GameState.class,1271,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/ProjectileFlight.class,3269,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$AirRaid.class,659,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$CounterAim.class,898,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$CounterShot.class,1197,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$CounterTarget.class,1793,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$Defender.class,3438,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$Soldier.class,1783,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense$Team.class,3829,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/TrenchDefense.class,30278,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/game/Viewport.class,1447,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/input/InputHandler$1.class,898,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/input/InputHandler$2.class,775,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/input/InputHandler.class,3389,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/main/Main.class,1322,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/AmbientEffects.class,9829,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/BattlefieldEffects$SlotView.class,885,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/BattlefieldEffects.class,5098,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/DefenseSlot.class,1753,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/GameMap.class,5003,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/GroundRange.class,461,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/MapManager.class,581,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/MapRenderer$GroundPatch.class,1578,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/MapRenderer$PaintedRim.class,1591,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/MapRenderer$SlotEffect.class,3143,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/MapRenderer.class,20590,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/Path.class,6782,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/TowerSlot.class,1920,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/Trench$Claim.class,1459,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/Trench$State.class,1062,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/Trench.class,6801,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/TrenchEntryPoint.class,4042,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/map.png,4064038,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/AirRaidEffects.class,2328,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/BattlefieldArt.class,8946,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/BattleHud$Action.class,1333,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/BattleHud$TroopRow.class,1583,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/BattleHud.class,22259,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/EmplacementArt.class,1185,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/EngineUI.class,16313,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/GroundShadows$Footprint.class,2009,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/GroundShadows.class,2049,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/MenuButton.class,4847,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/PaintedModels.class,6584,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/PaintedSkin.class,8941,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/ReferenceTowerPopup.class,8981,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/ReviewedArt$Effect.class,1796,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/ReviewedArt$Frames.class,1984,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/ReviewedArt$Sprite.class,10680,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/ReviewedArt.class,10942,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/SpriteMotion.class,14589,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/SpriteScale.class,1589,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerActionEffects$Burst.class,1730,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerActionEffects.class,4339,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Axle.class,1558,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Barrel.class,2270,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Camera.class,2221,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Finish.class,1402,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Frame.class,2540,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Projection.class,4411,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Texture.class,4559,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt$Wheel.class,2129,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/TowerGroundArt.class,8478,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/UiIcon.class,6624,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/UiPaint.class,5813,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/ui/VolumeSlider.class,4568,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/DebugTools.class,12017,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/Squad$Phase.class,1266,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/Squad$UnitPose.class,1951,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/Squad.class,10894,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/SquadController$Destination.class,1525,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/SquadController$Order.class,2006,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/unit/SquadController.class,11581,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ambient/smoke-restoration.png,78371,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/fonts/LICENSE.txt,3937,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/fonts/ui-bold.ttf,667844,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/artillery.png,112260,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/mortar.png,113351,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/radar_anti_air.png,108118,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/button-painted.png,2235111,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/card-frame.png,901142,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/difficulty-art.jpg,898783,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/header.png,1703306,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/logo.png,1704067,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/menu-background.jpg,720542,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/popup.png,2828672,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/slider-knob.png,1727801,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/tower/barracks-roster.png,434633,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/tower/barracks.png,631783,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/tower/machine-gun.png,628821,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/ui/tower/tower.png,590491,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/approved-overrides.properties,6897,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/assets.properties,1713,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/impact-artillery.png,358929,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/impact-jeep.png,23081,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/impact-mortar.png,525450,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/impact-radar.png,426601,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/impact-tank.png,201696,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/round-artillery.png,17854,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/round-jeep.png,12100,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/round-mortar.png,16667,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/round-radar.png,12486,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/effects/round-tank.png,16903,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/aircraft.png,557695,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/barracks.png,61009,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/defender-guard.png,504751,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/defender.png,430376,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/elite.png,489665,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/infantry.png,426664,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/jeep-approved-body.png,1922524,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/jeep-approved-foreground.png,172638,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/jeep-approved-gun.png,81968,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/machine-gun.png,722827,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/perspective-artillery.png,1519600,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/perspective-mortar.png,1618518,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/perspective-radar.png,2117125,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/scout.png,430010,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/tank-hull.png,886981,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/resources/models/reviewed/models/tank-turret.png,573069,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation
+target/classes/map/maps/DienBienPhuMap.class,11678,Previous generated class/resource copy; superseded by clean build; generated outputs removed after validation

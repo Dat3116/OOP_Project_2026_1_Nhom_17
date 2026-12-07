@@ -17,9 +17,9 @@ public final class GamePanel extends JPanel {
     private final transient GameAudio audio;
     private long previousTime,fpsStarted;
     private int paintedFrames,measuredFps;
-    private BufferedImage background;
+    private transient BufferedImage background;
     private GameState backgroundState;
-    private Viewport viewport;
+    private transient Viewport viewport;
     private int cachedWidth=-1,cachedHeight=-1;
     private boolean cursorOverControl;
 

@@ -12,11 +12,11 @@ final class PaintedModels {
 
     static void tower(Graphics2D g,TowerType type,int x,int y,double heading,double recoil) {
         var sprite=ReviewedArt.tower(type.name());
-        Point kick=sprite.hasGroundFrames()?new Point():towerKick(type,heading,recoil);
+        Point kick=sprite.hasGroundFrames()?new Point():towerKick(heading,recoil);
         int drawX=x+kick.x,drawY=y+kick.y;
         double facing=towerHeading(sprite,heading);
         sprite.draw(g,drawX,drawY,facing);
-        if(recoil>.62&&!type.isBarracks()) {
+        if(recoil>.62) {
             Point point=muzzle(type,heading);
             EmplacementArt.flash(g,drawX+point.x,drawY+point.y,type.usesShell()?9:5);
         }
@@ -25,7 +25,7 @@ final class PaintedModels {
     static void towerShadow(Graphics2D g,TowerType type,int x,int y,double heading) {
         var sprite=ReviewedArt.tower(type.name());
         if(sprite.hasGroundFrames()) sprite.drawGroundShadow(g,x,y,towerHeading(sprite,heading));
-        else GroundShadows.tower(g,type.isBarracks(),x,y);
+        else GroundShadows.tower(g,x,y);
     }
 
     private static double towerHeading(ReviewedArt.Sprite sprite,double yaw) {
@@ -36,14 +36,14 @@ final class PaintedModels {
     static Point firingMuzzle(TowerType type,double heading) {
         Point point=muzzle(type,heading);
         if(!ReviewedArt.tower(type.name()).hasGroundFrames()) {
-            Point kick=towerKick(type,heading,1);
+            Point kick=towerKick(heading,1);
             point.translate(kick.x,kick.y);
         }
         return point;
     }
 
-    private static Point towerKick(TowerType type,double heading,double recoil) {
-        int kick=recoil>.58&&!type.isBarracks()?2:0;
+    private static Point towerKick(double heading,double recoil) {
+        int kick=recoil>.58?2:0;
         return new Point(-(int)Math.round(kick*Math.cos(heading)),
             -(int)Math.round(kick*Math.sin(heading)*EmplacementArt.SLOPE));
     }
@@ -57,14 +57,12 @@ final class PaintedModels {
             case MORTAR_82 -> 24;
             case ARTILLERY_105 -> 48;
             case RADAR -> 31;
-            default -> 0;
         };
         int vertical=switch(type) {
             case MACHINE_GUN -> -34;
             case MORTAR_82 -> -52;
             case ARTILLERY_105 -> -41;
             case RADAR -> -45;
-            default -> 0;
         };
         boolean rear=Math.sin(heading)<0;
         return new Point(Math.cos(heading)<0?-horizontal:horizontal,vertical-(rear?11:0));
@@ -108,25 +106,6 @@ final class PaintedModels {
         Point mount=rig[0].referenceMount(body),tip=rig[1].referenceMuzzle(aim);
         mount.translate(tip.x,tip.y);
         return mount;
-    }
-
-    static void soldier(Graphics2D g,int x,int y,double heading,double gait) {
-        ReviewedArt.Sprite sprite=ReviewedArt.sprite("defender");
-        sprite.drawMoving(g,x,y,screenHeading(heading),gait,false);
-    }
-
-    static void guard(Graphics2D g,int x,int y,double heading,double progress) {
-        if(progress<1) {
-            int dip=(int)Math.round(Math.sin(progress*Math.PI)*2);
-            float blend=(float)Math.max(0,Math.min(1,(progress-.20)/.65));
-            g.setComposite(AlphaComposite.SrcOver.derive(1-blend));
-            ReviewedArt.sprite("defender").draw(g,x,y+dip,heading);
-            g.setComposite(AlphaComposite.SrcOver.derive(blend));
-            ReviewedArt.sprite("defender-guard").draw(g,x,y+dip,heading);
-            g.setComposite(AlphaComposite.SrcOver);
-        } else {
-            ReviewedArt.sprite("defender-guard").draw(g,x,y,heading);
-        }
     }
 
     static double screenHeading(double yaw) {

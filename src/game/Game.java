@@ -21,8 +21,6 @@ import map.MapRenderer;
 import map.TowerSlot;
 import ui.EngineUI;
 import ui.ReviewedArt;
-import unit.DebugTools;
-import unit.SquadController;
 
 public final class Game {
     public static final String ROUTE_BUILD="V33";
@@ -69,7 +67,6 @@ public final class Game {
     private Point2D.Double pointer;
     private boolean debug;
     private Difficulty difficulty=Difficulty.NORMAL;
-    private SquadController squads;
     private JFrame window;
     private GamePanel panel;
     private SwingWorker<Void,Void> artLoader;
@@ -131,14 +128,11 @@ public final class Game {
 
     public GameState getState() { return state; }
     public GameMap getCurrentMap() { return currentMap; }
-    public MapManager getMapManager() { return mapManager; }
     public MapRenderer getMapRenderer() { return mapRenderer; }
-    public TowerSlot getSelectedSlot() { return selectedSlot; }
     void clearSlotSelection() { selectedSlot=null; }
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
     public Difficulty getDifficulty() { return difficulty; }
-    public SquadController getSquads() { return squads; }
     public Point2D.Double getPointer() { return pointer==null?null:new Point2D.Double(pointer.x,pointer.y); }
 
     public void addModule(GameModule module) {
@@ -155,7 +149,6 @@ public final class Game {
         endSession();
         currentMap=map;
         map.resetSlots();
-        squads=new SquadController(map);
         debug=false;
         state=GameState.PLAYING;
         for(GameModule module:modules) module.onMapStarted(map);
@@ -275,7 +268,6 @@ public final class Game {
         requireEdt();
         if(!Double.isFinite(deltaSeconds)||deltaSeconds<0) throw new IllegalArgumentException("Invalid time");
         if(state!=GameState.PLAYING) return;
-        squads.update(deltaSeconds);
         for(GameModule module:modules) {
             if(state!=GameState.PLAYING) break;
             module.update(deltaSeconds);
@@ -361,8 +353,6 @@ public final class Game {
             for(GameModule module:modules) module.onSessionEnded();
             currentMap.resetSlots();
         }
-        if(squads!=null) squads.clear();
-        squads=null;
         currentMap=null;
         selectedSlot=null;
         mapRenderer.resetEffects();

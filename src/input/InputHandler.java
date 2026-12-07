@@ -28,15 +28,12 @@ public final class InputHandler implements MouseListener,MouseMotionListener {
         bindKey(KeyEvent.VK_HOME);
         bindKey(KeyEvent.VK_END);
         bindKey(KeyEvent.VK_E);
-        bindKey(KeyEvent.VK_R);
-        bindKey(KeyEvent.VK_T);
         bindKey(KeyEvent.VK_U);
         bindKey(KeyEvent.VK_X);
         bindKey(KeyEvent.VK_1);
         bindKey(KeyEvent.VK_2);
         bindKey(KeyEvent.VK_3);
         bindKey(KeyEvent.VK_4);
-        bindKey(KeyEvent.VK_5);
         panel.addComponentListener(new ComponentAdapter() {
             @Override public void componentResized(ComponentEvent event) { game.movePointer(null); }
         });

@@ -4,12 +4,9 @@ import entities.EnemyType;
 import entities.PatrolAircraft;
 import entities.TowerType;
 import java.awt.*;
-import unit.Squad;
 
 /** Original Java2D sprites. The image anchor is the model's contact point with the ground. */
 public final class BattlefieldArt {
-    public static final double GUARD_READY_SECONDS=.28;
-    private static final double GUARD_STEP=Math.PI/8;
     private static final Color INK=new Color(41,39,29);
     private static final Color HEALTH_FRAME=new Color(35,30,25,235);
     private static final Color HEALTH_FILL=new Color(168,194,95);
@@ -127,55 +124,4 @@ public final class BattlefieldArt {
             g.drawLine(px,py,px+vx*2/3,py+vy*2/3);
         }
     }
-
-    public static void defender(Graphics2D g,Squad.UnitPose pose,double time) {
-        defender(g,pose,time,pose.phase()==Squad.Phase.RETURNING?Math.PI:0,false);
-    }
-
-    public static void defender(Graphics2D g,Squad.UnitPose pose,double time,double angle,boolean firing) {
-        defender(g,pose,time,angle,firing,1);
-    }
-
-    public static void defender(Graphics2D g,Squad.UnitPose pose,double time,double angle,boolean firing,double health) {
-        defender(g,pose,time*90+pose.index()*2,angle,selectGuardHeading(angle,Double.NaN),GUARD_READY_SECONDS,firing,health);
-    }
-
-    public static void defender(Graphics2D g,Squad.UnitPose pose,double gait,double angle,double guardHeading,
-                                double readySeconds,boolean firing,double health) {
-        if(pose.phase()==Squad.Phase.WAITING) return;
-        boolean guard=pose.phase()==Squad.Phase.GUARD;
-        int x=(int)Math.round(pose.point().x);
-        int y=(int)Math.round(pose.point().y+(guard?0:pose.idleOffset()));
-        Graphics2D unit=(Graphics2D)g.create();
-        unit.clipRect(x-24,y-(guard?43:44),48,(guard?47:50)-(int)(pose.descent()*8));
-        if(guard) {
-            PaintedModels.guard(unit,x,y,guardHeading,Math.min(1,readySeconds/GUARD_READY_SECONDS));
-            if(firing) {
-                Point muzzle=rifleMuzzle(guardHeading);
-                EmplacementArt.flash(unit,x+muzzle.x,y+muzzle.y,4);
-            }
-        } else {
-            PaintedModels.soldier(unit,x,y,angle,gait);
-        }
-        unit.dispose();
-        if(health<1) {
-            g.setColor(HEALTH_FRAME);
-            g.fillRoundRect(x-9,y-37,18,4,4,4);
-            g.setColor(health>.35?HEALTH_FILL:HEALTH_LOW);
-            g.fillRect(x-8,y-36,(int)Math.ceil(16*health),2);
-        }
-    }
-
-    public static double selectGuardHeading(double angle,double previous) {
-        double heading=PaintedModels.screenHeading(angle);
-        if(Double.isFinite(previous)&&Math.abs(Math.IEEEremainder(heading-previous,2*Math.PI))<=GUARD_STEP*.68) {
-            return previous;
-        }
-        return Math.round(heading/GUARD_STEP)*GUARD_STEP;
-    }
-
-    public static Point rifleMuzzle(double guardHeading) {
-        return ReviewedArt.sprite("defender-guard").muzzle(guardHeading);
-    }
-
 }

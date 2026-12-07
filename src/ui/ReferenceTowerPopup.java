@@ -11,7 +11,6 @@ import javax.imageio.ImageIO;
 /** The artwork is supplied by the popup reference. Only live values and interaction states are drawn. */
 final class ReferenceTowerPopup {
     static final int WIDTH=316,HEIGHT=281;
-    static final int ROSTER_WIDTH=204,ROSTER_HEIGHT=268;
     private static final double SCALE=.54;
     private static final Color GOLD=new Color(251,224,159);
     private static final Color INK=new Color(57,37,20);
@@ -21,9 +20,6 @@ final class ReferenceTowerPopup {
     private static final BasicStroke EDGE=new BasicStroke(2);
     private static final BufferedImage GUN=load("machine-gun");
     private static final BufferedImage STANDARD=load("tower");
-    private static final BufferedImage BARRACKS=load("barracks");
-    private static final BufferedImage ROSTER=resize(read("/resources/ui/tower/barracks-roster.png"),
-        ROSTER_WIDTH,ROSTER_HEIGHT);
     private static final BufferedImage MORTAR=loadArt("mortar");
     private static final BufferedImage ARTILLERY=loadArt("artillery");
     private static final BufferedImage RADAR=loadArt("radar_anti_air");
@@ -39,12 +35,12 @@ final class ReferenceTowerPopup {
 
     static void draw(Graphics2D g,Rectangle panel,Tower tower) {
         TowerType type=tower.getType();
-        g.drawImage(type.isBarracks()?BARRACKS:type==TowerType.MACHINE_GUN?GUN:STANDARD,panel.x,panel.y,null);
+        g.drawImage(type==TowerType.MACHINE_GUN?GUN:STANDARD,panel.x,panel.y,null);
         BufferedImage portrait=switch(type) {
             case MORTAR_82 -> MORTAR;
             case ARTILLERY_105 -> ARTILLERY;
             case RADAR -> RADAR;
-            default -> null;
+            case MACHINE_GUN -> null;
         };
         if(portrait!=null) {
             int x=panel.x+scale(160)-portrait.getWidth()/2;
@@ -58,16 +54,6 @@ final class ReferenceTowerPopup {
         value(g,p,Integer.toString((int)tower.getRange()),434,211);
         value(g,p,tower.getHp()+"/"+tower.getMaxHp(),443,270);
         health(g,p,375,283,139,tower.getHp()/(double)tower.getMaxHp());
-    }
-
-    static void troops(Graphics2D g,Rectangle p,Tower tower,int alive,int squadSize) {
-        value(g,p,alive+"/"+squadSize,444,145);
-        value(g,p,tower.getHp()+"/"+tower.getMaxHp(),444,201);
-        health(g,p,375,211,141,tower.getHp()/(double)tower.getMaxHp());
-    }
-
-    static void roster(Graphics2D g,Rectangle panel) {
-        g.drawImage(ROSTER,panel.x,panel.y,null);
     }
 
     static void price(Graphics2D g,Rectangle p,String value,int index) {
@@ -96,7 +82,7 @@ final class ReferenceTowerPopup {
         value(g,text,p.x+scale(x),p.y+scale(y));
     }
 
-    static void value(Graphics2D g,String text,int x,int y) {
+    private static void value(Graphics2D g,String text,int x,int y) {
         UiPaint.centered(g,text,x+1,y+1,VALUE,INK);
         UiPaint.centered(g,text,x,y,VALUE,GOLD);
     }

@@ -4,7 +4,7 @@ import java.awt.*;
 import java.awt.geom.Path2D;
 
 enum UiIcon {
-    PLAY,SETTINGS,POWER,BACK,MENU,CLOSE,MUSIC,SOUND,MUTE,HOME,GROUP,ENEMY,BARRACKS,MACHINE_GUN,ARTILLERY,
+    PLAY,SETTINGS,POWER,BACK,MENU,CLOSE,MUSIC,SOUND,MUTE,HOME,ENEMY,MACHINE_GUN,ARTILLERY,
     MEDAL,FLAG,BULLET,CROSSHAIR,SHIELD,UPGRADE,WRENCH,SELL;
 
     void draw(Graphics2D graphics,double x,double y,double size,Color color) {
@@ -94,15 +94,6 @@ enum UiIcon {
                 g.fillOval(-8,-10,16,16);g.fillRect(-5,1,10,8);
                 g.setColor(new Color(39,45,16));g.fillOval(-5,-5,4,4);g.fillOval(1,-5,4,4);
                 g.setStroke(new BasicStroke(1));g.drawLine(-2,6,-2,10);g.drawLine(2,6,2,10);
-            }
-            case GROUP -> {
-                g.drawOval(-3,-9,6,6);g.drawArc(-7,-1,14,14,0,180);
-                g.drawArc(-12,-7,6,6,90,230);g.drawArc(-14,1,10,10,35,120);
-            }
-            case BARRACKS -> {
-                g.setColor(new Color(158,180,132));g.fillPolygon(new int[]{-10,0,10},new int[]{7,-9,7},3);
-                g.setColor(color);g.drawLine(-11,8,0,-10);g.drawLine(0,-10,11,8);
-                g.drawLine(0,-10,0,8);g.drawLine(-11,8,11,8);g.drawLine(0,-10,4,-13);
             }
             case MACHINE_GUN -> {
                 g.setColor(new Color(140,158,142));g.fillRoundRect(-8,-3,13,6,3,3);

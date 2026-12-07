@@ -21,8 +21,8 @@ final class PaintedSkin {
     private static BufferedImage load(String name,boolean trim) {
         String path="/resources/ui/"+name;
         try {
-            InputStream resource=PaintedSkin.class.getResourceAsStream(path);
-            try(InputStream stream=resource!=null?resource:new FileInputStream("src"+path)) {
+            try(InputStream stream=PaintedSkin.class.getResourceAsStream(path)) {
+                if(stream==null) throw new IOException("Missing "+path);
                 BufferedImage image=ImageIO.read(stream);
                 if(image==null) throw new IOException("Invalid UI image");
                 if(!trim) return image;
@@ -39,7 +39,7 @@ final class PaintedSkin {
     }
 
     static BufferedImage background() { return BACKGROUND; }
-    static BufferedImage logo(int w,int h) { return LOGO; }
+    static BufferedImage logo() { return LOGO; }
     static BufferedImage panel(int w,int h) { return resize(PANEL,w,h); }
     static BufferedImage wood(int w,int h) {
         return slice(WOOD,w,h,WOOD.getWidth()/8,WOOD.getHeight()/5,30,12);

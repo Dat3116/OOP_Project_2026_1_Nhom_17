@@ -1,0 +1,12 @@
+metric,checkpoint_99c676c,final,unit
+constructor_ms,1537.539,1335.985,ms
+selection_return_ms,0.054,0.054,ms
+ready_ms,3775.316,3681.36,ms
+load_heartbeat_max_ms,93.813,71.636,ms
+steady_fps_mean,36,56.75,FPS
+steady_fps_median,36.0,57.0,FPS
+actual_paint_mean_ms,27.138,17.459,ms
+actual_paint_p95_ms,29.251,19.262,ms
+headless_frame_mean_ms,6.869,4.455,ms
+headless_frame_p95_ms,13.671,10.117,ms
+headless_frame_max_ms,57.704,41.669,ms

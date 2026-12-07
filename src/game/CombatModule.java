@@ -57,7 +57,7 @@ public final class CombatModule implements GameModule {
     private final Ellipse2D.Double blindRange=new Ellipse2D.Double();
     private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
-    private final TrenchDefense trenchDefense;
+    private final EnemyCombat enemyCombat;
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
     private final Map<Projectile,ProjectileFlight> flights=new IdentityHashMap<>();
     private final Map<Enemy,Double> headings=new IdentityHashMap<>();
@@ -67,7 +67,6 @@ public final class CombatModule implements GameModule {
     private GameMap map;
     private Tower selectedTower;
     private TowerSlot menuSlot;
-    private boolean choosingTrench;
     private double visualTime,waveStartedAt;
     private int gold;
     private int baseHealth;
@@ -83,8 +82,7 @@ public final class CombatModule implements GameModule {
     private String message = "";
 
     private record Impact(double x,double y,TowerType type,double time) {}
-    private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy,
-                              TrenchDefense.Defender defender) {}
+    private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy) {}
     private static final class Aim {
         private double angle=-2.55;
         private double firedAt=Double.NEGATIVE_INFINITY;
@@ -112,7 +110,7 @@ public final class CombatModule implements GameModule {
             throw new IllegalArgumentException("Game must not be null");
         }
         this.game = game;
-        trenchDefense=new TrenchDefense(game);
+        enemyCombat=new EnemyCombat(game);
     }
 
     @Override
@@ -126,7 +124,6 @@ public final class CombatModule implements GameModule {
         projectiles.clear();
         selectedTower = null;
         menuSlot=null;
-        choosingTrench=false;
         visualTime=0;
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
@@ -162,7 +159,7 @@ public final class CombatModule implements GameModule {
         worldLayers.clear();
         aims.clear();
         flights.clear();
-        trenchDefense.reset();
+        enemyCombat.reset();
         selectedTower = null;
         menuSlot=null;
         map = null;
@@ -226,7 +223,6 @@ public final class CombatModule implements GameModule {
         }
 
         for (Tower tower : towers.values()) {
-            if(tower.getType().isBarracks()) continue;
             Aim aim=aims.computeIfAbsent(tower,unused->new Aim());
             Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
             Enemy tracking=tower.targetInRange(enemies,origin);
@@ -256,7 +252,7 @@ public final class CombatModule implements GameModule {
                 if(tower.getType().targetsAir()) play(Cue.FIRE_RADAR);
             }
         }
-        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies,this::addSoldierShot);
+        enemyCombat.update(deltaSeconds,visualTime,towers.values(),enemies);
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
@@ -264,7 +260,6 @@ public final class CombatModule implements GameModule {
             damaged.remove();
             aims.remove(tower);
             tower.getSlot().release();
-            if(tower.getType().isBarracks()) trenchDefense.removeBarracks(tower.getSlot());
             if(menuSlot==tower.getSlot()) closeMenu();
             message=tower.getType().getDisplayName()+" đã bị phá hủy.";
         }
@@ -303,7 +298,7 @@ public final class CombatModule implements GameModule {
             game.finishGame(GameState.GAME_OVER);
             return;
         }
-        if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!trenchDefense.hasIncomingBombs()) {
+        if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!enemyCombat.hasIncomingBombs()) {
             if(!waveRewardPaid) {
                 gold+=lineup.clearGold();
                 waveRewardPaid=true;
@@ -325,11 +320,6 @@ public final class CombatModule implements GameModule {
         }
     }
 
-    private void addSoldierShot(Projectile shot,Point muzzle) {
-        flights.put(shot,new ProjectileFlight(shot,new Point2D.Double(shot.getX(),shot.getY()),muzzle));
-        projectiles.add(shot);
-    }
-
     private void noteImpact(Projectile projectile,Enemy target) {
         hitAt.put(target,visualTime);
         if(impacts.size()==80) impacts.removeFirst();
@@ -337,7 +327,6 @@ public final class CombatModule implements GameModule {
         impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
             type,visualTime));
         play(switch(type) {
-            case TRENCH_POST -> Cue.IMPACT_POST;
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
             case MORTAR_82 -> Cue.IMPACT_MORTAR;
             case ARTILLERY_105 -> Cue.IMPACT_ARTILLERY;
@@ -350,12 +339,12 @@ public final class CombatModule implements GameModule {
     }
 
     private void spawnEnemy(EnemyType type,Enemy.Modifiers modifiers) {
-        if (map.getPaths().isEmpty()) {
-            throw new IllegalStateException("The selected map has no enemy paths");
+        if(type.isAirborne()) {
+            enemies.add(new PatrolAircraft(260+65*(spawned%4),spawned%2==0,modifiers,balance.airPasses()));
+        } else {
+            Path path=map.getPaths().get(spawned%map.getPaths().size());
+            enemies.add(new Enemy(type,path,modifiers));
         }
-        Path path = map.getPaths().get(spawned % map.getPaths().size());
-        enemies.add(type.isAirborne()?new PatrolAircraft(260+65*(spawned%4),spawned%2==0,modifiers,balance.airPasses())
-            :new Enemy(type,path,modifiers));
         if(spawnedThisWave==0) {
             waveStartedAt=visualTime;
             play(Cue.WAVE);
@@ -423,10 +412,6 @@ public final class CombatModule implements GameModule {
                 Tower tower = construction.tower;
                 towers.put(entry.getKey(), tower);
                 if(menuSlot==tower.getSlot()) selectedTower=tower;
-                if (tower.getSlot().canBuildBarracks()) {
-                    tower.getSlot().release();
-                }
-                if(tower.getType().isBarracks()) trenchDefense.addBarracks(tower.getSlot());
                 iterator.remove();
                 message = "Đã xây xong " + tower.getType().getDisplayName() + ".";
             }
@@ -437,7 +422,6 @@ public final class CombatModule implements GameModule {
     public void onSlotSelected(TowerSlot slot) {
         selectedTower = null;
         menuSlot=null;
-        choosingTrench=false;
         if (slot == null || map == null || !map.getTowerSlots().contains(slot)) {
             return;
         }
@@ -450,16 +434,12 @@ public final class CombatModule implements GameModule {
         }
         menuSlot=slot;
         selectedTower=existing;
-        hud.anchor(game.getMapRenderer().getPaintedCenter(slot),slot.canBuildBarracks());
+        hud.anchor(game.getMapRenderer().getPaintedCenter(slot));
         play(Cue.CLICK);
     }
 
     private String buildProblem(TowerSlot slot,TowerType type) {
-        if(type.isBarracks()&&!slot.canBuildBarracks()) {
-            return "Trại lính cần vị trí nối với chiến hào.";
-        }
-        if(slot.isOccupied()||towers.containsKey(slot.getId())||constructions.containsKey(slot.getId())
-            ||trenchDefense.hasBarracks(slot)||game.getSquads().squadAt(slot)!=null||game.getSquads().hasPendingOrder(slot)) {
+        if(slot.isOccupied()) {
             return "Bệ này đã có công trình.";
         }
         if(constructions.size()>=CombatBalance.CONSTRUCTION_LIMIT) {
@@ -495,22 +475,6 @@ public final class CombatModule implements GameModule {
     @Override
     public boolean onPointerPressed(Point2D.Double point, int button) {
         if(map==null) return false;
-        if(choosingTrench) {
-            if(button==MouseEvent.BUTTON1) {
-                var destination=trenchDefense.destinationAt(menuSlot,point);
-                if(destination!=null&&trenchDefense.order(menuSlot,destination)) {
-                    message="Đã điều quân tới chiến hào.";
-                    choosingTrench=false;
-                    play(Cue.CLICK);
-                }
-            } else if(button==MouseEvent.BUTTON3) {
-                choosingTrench=false;
-            }
-            return true;
-        }
-        if(selectedTower!=null&&selectedTower.getType().isBarracks()&&hud.rosterContains(point)) {
-            return true;
-        }
         Construction construction=menuSlot==null?null:constructions.get(menuSlot.getId());
         if(menuSlot!=null&&hud.contains(point,selectedTower==null&&construction==null)) {
             if(button==MouseEvent.BUTTON1) {
@@ -520,18 +484,6 @@ public final class CombatModule implements GameModule {
                     case CLOSE -> closeMenu();
                     case UPGRADE -> upgrade();
                     case REPAIR -> repair();
-                    case RELOCATE -> {
-                        if(!trenchDefense.choices(menuSlot).isEmpty()) {
-                            choosingTrench=true;
-                            play(Cue.CLICK);
-                        }
-                    }
-                    case RECALL -> {
-                        if(trenchDefense.canRecall(menuSlot)) {
-                            trenchDefense.recall(menuSlot);
-                            play(Cue.CLICK);
-                        }
-                    }
                     case SELL,CANCEL_BUILD -> removeTower(menuSlot);
                     case NONE -> {
                         TowerType type=hud.towerAt(point);
@@ -564,10 +516,7 @@ public final class CombatModule implements GameModule {
         gold+=refund;
         actionEffects.add(BattleHud.Action.SELL,game.getMapRenderer().getPaintedCenter(slot),visualTime);
         aims.remove(tower);
-        if(tower.getType().isBarracks()) trenchDefense.removeBarracks(slot);
-        if (!slot.canBuildBarracks()) {
-            slot.release();
-        }
+        slot.release();
         if(menuSlot==slot) closeMenu();
         message="Đã bán tháp, nhận "+refund+" vàng.";
         play(Cue.CLICK);
@@ -577,25 +526,18 @@ public final class CombatModule implements GameModule {
     private void closeMenu() {
         menuSlot=null;
         selectedTower=null;
-        choosingTrench=false;
         game.clearSlotSelection();
     }
 
     @Override
     public boolean onKeyPressed(int keyCode) {
-        if(keyCode==KeyEvent.VK_ESCAPE&&choosingTrench) {
-            choosingTrench=false;
-            return true;
-        }
-        if (game.isDebug() && keyCode>=KeyEvent.VK_3 && keyCode<=KeyEvent.VK_5) {
-            return false;
-        }
         TowerType requestedType = TowerType.forKey(keyCode);
         if (requestedType != null && menuSlot!=null && selectedTower==null
             && !constructions.containsKey(menuSlot.getId())) {
             build(requestedType);
             return true;
         }
+        if(keyCode==KeyEvent.VK_X&&menuSlot!=null) return removeTower(menuSlot);
         if (selectedTower == null) {
             return false;
         }
@@ -603,7 +545,7 @@ public final class CombatModule implements GameModule {
             upgrade();
             return true;
         }
-        return keyCode==KeyEvent.VK_X && removeTower(selectedTower.getSlot());
+        return false;
     }
 
     private void upgrade() {
@@ -616,7 +558,6 @@ public final class CombatModule implements GameModule {
             message="Không đủ vàng nâng cấp.";
         } else if(selectedTower.upgrade()) {
             gold-=cost;
-            if(selectedTower.getType().isBarracks()) trenchDefense.upgradeBarracks(selectedTower);
             actionEffects.add(BattleHud.Action.UPGRADE,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
             message="Đã nâng tháp lên cấp "+selectedTower.getLevel()+".";
             play(Cue.UPGRADE);
@@ -654,14 +595,7 @@ public final class CombatModule implements GameModule {
             BattlefieldArt.enemyShadow(g,enemy.getType(),(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()),
                 bodyHeading(enemy));
             if(!enemy.getType().isAirborne())
-                worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy,null));
-        }
-        for(var defender:trenchDefense.fieldDefenders()) {
-            if(!defender.visible()) continue;
-            var pose=defender.pose();
-            var p=pose.point();
-            if(pose.descent()==0) BattlefieldArt.enemyShadow(g,EnemyType.NORMAL,(int)Math.round(p.x),(int)Math.round(p.y),0);
-            worldLayers.add(new WorldLayer(p.x,p.y,null,null,null,defender));
+                worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy));
         }
         drawRange(g);
         worldLayers.sort(DEPTH_ORDER);
@@ -669,8 +603,6 @@ public final class CombatModule implements GameModule {
             int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
             if(layer.enemy()!=null) {
                 drawEnemy(g,layer.enemy(),x,y);
-            } else if(layer.defender()!=null) {
-                layer.defender().draw(g,game.getMapRenderer());
             } else if(layer.build()!=null) {
                 drawConstruction(g,layer.build(),x,y);
             } else {
@@ -687,7 +619,7 @@ public final class CombatModule implements GameModule {
                 }
             }
         }
-        trenchDefense.drawEffects(g,visualTime);
+        enemyCombat.drawEffects(g,visualTime);
         for(Enemy enemy:enemies) if(enemy.getType().isAirborne()) {
             drawEnemy(g,enemy,(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()));
         }
@@ -714,18 +646,18 @@ public final class CombatModule implements GameModule {
 
     private void drawEnemy(Graphics2D g,Enemy enemy,int x,int y) {
         double heading=bodyHeading(enemy);
-        double aim=trenchDefense.weaponHeading(enemy,heading);
+        double aim=enemyCombat.weaponHeading(enemy,heading);
         BattlefieldArt.enemyBody(g,enemy.getType(),x,y,enemy.getDistanceTraveled(),heading,aim,
             enemy.getHp(),enemy.getMaxHp(),hitAt.containsKey(enemy));
         if(enemy.getType()==EnemyType.TANK||enemy.getType()==EnemyType.JEEP) {
-            double flash=trenchDefense.weaponFlash(enemy,visualTime);
+            double flash=enemyCombat.weaponFlash(enemy,visualTime);
             if(flash>0) BattlefieldArt.vehicleFlash(g,enemy.getType(),x,y,heading,aim,flash);
         }
     }
 
     private void addTowerLayer(Tower tower,Construction build) {
         Point2D point=game.getMapRenderer().getPaintedCenter(tower.getSlot());
-        worldLayers.add(new WorldLayer(point.getX(),point.getY(),tower,build,null,null));
+        worldLayers.add(new WorldLayer(point.getX(),point.getY(),tower,build,null));
     }
 
     private void drawRange(Graphics2D g) {
@@ -736,7 +668,7 @@ public final class CombatModule implements GameModule {
             for(Enemy enemy:enemies) {
                 if(enemy.getType()==EnemyType.TANK&&Math.abs(pointer.getX()-enemy.getX())<=37
                     &&pointer.getY()>=enemy.getY()-60&&pointer.getY()<=enemy.getY()+12) {
-                    drawRange(g,enemy.getX(),enemy.getY(),trenchDefense.tankRange(),TrenchDefense.TANK_MIN_RANGE);
+                    drawRange(g,enemy.getX(),enemy.getY(),enemyCombat.tankRange(),EnemyCombat.TANK_MIN_RANGE);
                     break;
                 }
             }
@@ -745,7 +677,6 @@ public final class CombatModule implements GameModule {
         TowerType preview=hud.towerAt(game.getPointer());
         boolean previewing=selectedTower==null && !constructions.containsKey(menuSlot.getId()) && preview!=null;
         if(selectedTower==null&&!previewing) return;
-        if((previewing&&preview.isBarracks())||(selectedTower!=null&&selectedTower.getType().isBarracks())) return;
         TowerType type=previewing?preview:selectedTower.getType();
         double range=previewing?type.getRange():selectedTower.getRange();
         Point2D center=game.getMapRenderer().getPaintedCenter(menuSlot);
@@ -820,20 +751,9 @@ public final class CombatModule implements GameModule {
         if(!game.isDebug()) hud.message(g,message);
         if(menuSlot==null) return;
         Point2D pointer=game.getPointer();
-        if(choosingTrench) {
-            trenchDefense.drawDestinations(g,menuSlot,pointer);
-            hud.trenchOrder(g);
-            return;
-        }
         Construction construction=constructions.get(menuSlot.getId());
         if(selectedTower!=null) {
-            if(selectedTower.getType().isBarracks()) {
-                hud.barracksMenu(g,selectedTower,pointer,gold,
-                    !trenchDefense.choices(menuSlot).isEmpty(),trenchDefense.canRecall(menuSlot),
-                    trenchDefense.alive(menuSlot),trenchDefense.roster(selectedTower));
-            } else {
-                hud.towerMenu(g,selectedTower,pointer,gold);
-            }
+            hud.towerMenu(g,selectedTower,pointer,gold);
         } else if(construction!=null) {
             hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,pointer);
         } else {

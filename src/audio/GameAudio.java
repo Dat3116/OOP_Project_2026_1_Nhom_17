@@ -12,7 +12,7 @@ import javax.sound.sampled.SourceDataLine;
 /** Mixes two volume channels and sends short PCM blocks to Java Sound on a worker. */
 public final class GameAudio {
     public enum Cue { CLICK, BUILD, UPGRADE, WAVE, VICTORY, DEFEAT,
-        IMPACT_POST, IMPACT_MACHINE_GUN, IMPACT_MORTAR, IMPACT_ARTILLERY, FIRE_MORTAR, FIRE_ARTILLERY,
+        IMPACT_MACHINE_GUN, IMPACT_MORTAR, IMPACT_ARTILLERY, FIRE_MORTAR, FIRE_ARTILLERY,
         FIRE_RADAR, IMPACT_RADAR, FIRE_TANK, IMPACT_TANK, FIRE_JEEP }
 
     private static final int BLOCK_SAMPLES = 480;

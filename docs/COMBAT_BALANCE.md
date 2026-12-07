@@ -2,11 +2,10 @@
 
 ## Chỉ số công trình trước và sau
 
-Các dãy ba số lần lượt là cấp 1, 2 và 3. DPS là sát thương danh nghĩa mỗi giây trên mục tiêu có hệ số 100%, khi tháp có mục tiêu liên tục. DPS của trại tính cả bốn lính đang đứng hào. DPS cối chỉ tính mục tiêu chính.
+Các dãy ba số lần lượt là cấp 1, 2 và 3. DPS là sát thương danh nghĩa mỗi giây trên mục tiêu có hệ số 100%, khi tháp có mục tiêu liên tục. DPS cối chỉ tính mục tiêu chính.
 
 | Công trình | Sát thương mỗi phát | Giây giữa hai phát | DPS danh nghĩa |
 |---|---|---|---|
-| Trại lính | 25/40/55 → 24/32/40 | 0,80/0,704/0,620 → 0,90/0,84/0,78 | 31,3/56,8/88,8 → 26,7/38,1/51,3 |
 | Trung liên | 12/18/24 → 15/21/28 | 0,26/0,229/0,201 → 0,28/0,26/0,24 | 46,2/78,7/119,2 → 53,6/80,8/116,7 |
 | Cối 82 mm | 72/94/116 → 45/58/73 | 2,10/1,848/1,626 → 1,82/1,72/1,62 | 34,3/50,9/71,3 → 24,7/33,7/45,1 |
 | Pháo 105 mm | 140/175/210 → 119/154/194 | 3,40/2,992/2,633 → 2,90/2,75/2,56 | 41,2/58,5/79,8 → 41,0/56,0/75,8 |
@@ -14,17 +13,15 @@ Các dãy ba số lần lượt là cấp 1, 2 và 3. DPS là sát thương danh
 
 | Công trình | Tầm tối đa | Điểm mù | Bán kính lan | HP công trình |
 |---|---|---|---|---|
-| Trại lính | 175/195/215 → 155/167/178 | 0 → 0 | 0 → 0 | 100/100/100 → 122/145/169 |
 | Trung liên | 210/230/250 → 226/244/262 | 0 → 0 | 0 → 0 | 100/100/100 → 95/113/133 |
 | Cối 82 mm | 320/340/360 → 311/328/345 | 74 → 68 | 52/60/68 → 72/80/88 | 100/100/100 → 112/133/155 |
 | Pháo 105 mm | 430/450/470 → 386/404/421 | 104 → 98 | 76/84/92 → 0/0/0 | 100/100/100 → 148/174/203 |
 | Radar | 390/410/430 → 425/449/473 | 0 → 0 | 0 → 0 | 100/100/100 → 105/127/150 |
 
-Tầm trung liên, cối, pháo và radar được xét trên elip có bán trục dọc bằng 56% bán trục ngang, cùng hình với vùng tầm bắn trên map. Tầm của lính được tính từ chỗ đứng trong hào. Bán kính nổ của cối dùng cùng tỷ lệ elip.
+Tầm trung liên, cối, pháo và radar được xét trên elip có bán trục dọc bằng 56% bán trục ngang, cùng hình với vùng tầm bắn trên map. Bán kính nổ của cối dùng cùng tỷ lệ elip.
 
 | Công trình | Giá xây | Thời gian xây (giây) | Giá nâng cấp 1→2 / 2→3 | Giá bán cấp 1/2/3 |
 |---|---|---|---|---|
-| Trại lính | 60 → 65 | 3 → 3 | 45/70 → 42/62 | 30/30/30 → 32/46/68 |
 | Trung liên | 85 → 80 | 7 → 5 | 45/70 → 52/74 | 42/42/42 → 40/58/84 |
 | Cối 82 mm | 130 → 115 | 10 → 7 | 45/70 → 60/84 | 65/65/65 → 57/78/107 |
 | Pháo 105 mm | 200 → 160 | 15 → 9 | 45/70 → 76/101 | 100/100/100 → 80/106/141 |
@@ -32,39 +29,23 @@ Tầm trung liên, cối, pháo và radar được xét trên elip có bán tr�
 
 Trước đây, 4 HP thiếu tương ứng khoảng 1 vàng sửa. Giá mới là 32% tổng vàng đã đầu tư nhân tỷ lệ HP thiếu, làm tròn lên. Ví dụ, trung liên cấp 1 thiếu 47/95 HP sửa hết 13 vàng. Nâng cấp cộng phần HP tối đa tăng thêm vào HP hiện tại để vết hư hại vẫn phản ánh đúng số HP còn thiếu. Khi bán, game hoàn 50% giá xây và 35% số vàng đã trả cho các lần nâng cấp, với mỗi phần làm tròn xuống.
 
-| Chỉ số từng lính | Trước | Sau theo cấp trại |
-|---|---|---|
-| HP tối đa | 36/36/36 | 40/48/58 |
-| Sát thương mỗi phát | 6–7/10/13–14 | 6/8/10 |
-| Hồi HP khi về trại mỗi giây | 9/9/9 | 10/12/14 |
-| Bổ sung từng lính (giây) | 8/8/8 | 8,5/7,5/6,5 |
-
 ## Hệ số sát thương
 
 Game nhân sát thương với hệ số của loại mục tiêu rồi làm tròn đến số nguyên gần nhất. Cối gây 80% sát thương của phát bắn lên mục tiêu phụ sát tâm và 48% ở mép, trước khi áp dụng hệ số của mục tiêu phụ.
 
 | Công trình | Bộ binh thường | Trinh sát | Tinh nhuệ | Jeep | Tank | Máy bay |
 |---|---:|---:|---:|---:|---:|---:|
-| Lính từ trại | 100% | 100% | 90% | 0% | 0% | 0% |
 | Trung liên | 100% | 100% | 88% | 32% | 0% | 0% |
 | Cối 82 mm | 118% | 128% | 114% | 74% | 32% | 0% |
 | Pháo 105 mm | 94% | 100% | 108% | 118% | 142% | 0% |
 | Radar | 0% | 0% | 0% | 0% | 0% | 100% |
 
-| Địch | Công trình | Lính lộ thiên | Lính trong hào |
-|---|---:|---:|---:|
-| Bộ binh thường, trinh sát, tinh nhuệ | 0% | 100% | 50% |
-| Jeep | 0% | 100% | 50% |
-| Tank | 100% | 100% | 50% |
-| Máy bay | 100% | 64% | 32% |
-
-Sát thương bom còn giảm từ 100% trong nửa bán kính đầu đến 50% ở mép. Công trình và lính ở ngoài vùng nổ nhận 0 sát thương.
+Tank và Jeep bắn công trình trong tầm với sát thương đã điều chỉnh theo đợt và độ khó. Tank giữ điểm mù 38 và tầm bắn elip. Jeep dùng tầm 140 và chu kỳ 0,99 giây. Bộ binh địch tiến đến căn cứ. Bom gây sát thương công trình theo elip, từ 100% trong nửa bán kính đầu đến 50% ở mép.
 
 - Trung liên bỏ qua Tank và ưu tiên xử lý địch mặt đất trong tầm. Ví dụ, cấp 1 bắn được 15 sát thương lên lính thường và 5 lên Jeep.
 - Cối ưu tiên Jeep trong tầm rồi xét cụm địch có tổng sát thương dự kiến cao. Quả cối vẫn nổ tại vị trí mục tiêu cuối khi mục tiêu bị hạ giữa đường. Với ba bộ binh thường còn đủ HP, hai mục tiêu phụ ở gần tâm nâng DPS của cối cấp 1 lên khoảng 67–75.
 - Pháo 105 ưu tiên Tank rồi đến Jeep. Pháo cấp 1 gây 169 sát thương mỗi phát lên Tank và 112 lên bộ binh thường. Vụ nổ vẫn hiển thị tại điểm chạm của phát bắn.
 - Radar chỉ nhắm máy bay. Đợt 3 là lần đầu gặp máy bay, thường cần hai tên lửa radar cấp 1 ở mức Thường.
-- Trại lính tận dụng được giáp che từ hào và tiết kiệm slot tháp chính. Lên cấp giúp từng lính chịu đòn lâu hơn và rút ngắn thời gian bổ sung quân. Đội vẫn nhận chung lệnh chọn hào và thu quân.
 
 ## Kẻ địch và độ khó
 
@@ -106,31 +87,24 @@ Thứ tự số trong cột thành phần là bộ binh thường, trinh sát, t
 
 Tổng nguồn vàng trong trận khi hạ toàn bộ địch giảm từ 2.594 xuống 2.058, chưa tính vốn ban đầu. Địch đi thành cụm để cối có cơ hội tận dụng sát thương lan. Khoảng giữa hai địch trong cụm giảm từ 0,70 xuống 0,51 giây qua tám đợt. Khoảng nghỉ giữa các cụm giảm từ 1,92 xuống 1,42 giây. Bản cũ xuất từng địch sau 1,70/1,35/1,00 giây theo Dễ/Thường/Khó.
 
-## Kết quả kiểm thử
+## Kiểm thử cân bằng bốn tháp
 
-Đã build với JDK 17 và mở bản Swing. Bài kiểm tra trong `tests/CombatBalanceCheck.java` chạy với `-ea` trên JAR và đã qua. Các bài kiểm tra bao gồm trung liên gặp Tank, pháo ưu tiên Tank, cối trúng cụm khi mục tiêu chính đã chết, giới hạn tầm elip, tiền sửa và bán, vàng đợt trả đúng một lần, máy bay rời map, dữ liệu lính sau nâng cấp, cả đội vào hào và thu quân.
+Mô phỏng vòng cập nhật của game ở 45 bước mỗi giây. Bộ điều khiển thử mua, nâng cấp và sửa tháp với vàng trong trận, giữ cơ chế chọn điểm ném bom ngẫu nhiên. Một đội hình đã thắng được thử thêm năm lần ở mỗi độ khó.
 
-Mô phỏng chạy vòng cập nhật thật của game trên map Điện Biên Phủ ở 45 bước/giây. Chính sách thử mua, nâng cấp và sửa bằng vàng của trận. Máy bay chọn mục tiêu ngẫu nhiên nên đã chạy lặp lại mỗi đội hình hỗn hợp. Bảng dưới lưu kết quả lần cân bằng đầu trước đợt chỉnh cối, pháo, trại lính và Jeep.
+| Độ khó | Thắng trong 5 lượt kiểm chứng | HP căn cứ khi thắng |
+| --- | ---: | ---: |
+| Dễ | 5 | 10–11 / 12 |
+| Thường | 5 | 7 / 10 |
+| Khó | 4 | 2 / 8 |
 
-| Đội hình | Bản cũ | Bản cân bằng |
-|---|---|---|
-| Hai đội hình phối hợp ở Dễ | 2/2 thắng, còn 9/10 HP căn cứ | 6/6 thắng, còn 10–12/12 HP |
-| Hai đội hình phối hợp ở Thường | 2/2 thắng, còn 5–8/10 HP | 6/6 thắng, còn 2–4/10 HP |
-| Hai đội hình phối hợp ở Khó | 1/2 thắng, lượt thua dừng ở đợt 4 | 0/6 thắng, dừng ở đợt 6–7 |
-| Mở đầu phủ hai đường ở Khó | Chưa đo đội hình này | 3/3 thắng, còn 4/8 HP |
-| Chỉ trung liên ở Thường | Mắc ở đợt 3 vì máy bay tuần tra tiếp | Thua ở đợt 7 |
-| Phối hợp bốn loại tháp, không dùng trại ở Thường | Thắng, còn 10/10 HP, sửa 19 lần | Thắng, còn 7/10 HP, sửa 29 lần |
-
-Đội hình thắng ở Khó mở bằng trung liên T06 và T09 cùng trại C. Sau đó thêm pháo T03 từ đợt 2, radar T05 từ đợt 3, cối T07 và trại B từ đợt 4, radar T04 từ đợt 6 khi đủ tiền. Đây là thứ tự đã kiểm thử, với việc nâng cấp và sửa được thực hiện trong trận.
-
-Mức Khó nhạy với vị trí mở đầu và dự trữ vàng sửa chữa. Mức Thường vẫn có phương án phối hợp không dùng trại, qua đó trại lính là lựa chọn hỗ trợ có giá trị trong nhóm phù hợp. Các kết quả trên đo khả năng thắng bằng các đội hình đã chạy, chưa có buổi chơi đủ tám đợt bằng tay hay dữ liệu từ nhiều người chơi.
+Dễ và Thường mở bằng Trung liên T06 và T09, sau đó lần lượt xây Pháo T03, Radar T05, Cối T07, Trung liên B, Cối D và Radar T04 khi đến đợt tương ứng và đủ vàng. Khó mở bằng Trung liên T06 và T07, sau đó dùng Pháo T04, Radar T05, Cối B, Trung liên T03, Cối T09 và Radar T02. Lượt thắng Khó đầu tiên cần 65 lần sửa tháp. Mức Khó nhạy với vị trí mở đầu, thời điểm sửa và điểm rơi của bom. Các chỉ số, giới hạn, giá và vàng giữ theo cấu hình hiện hành. Kết quả mô phỏng chưa được đối chiếu bằng lượt chơi thủ công trọn tám đợt.
 
 ## File chỉnh sửa
 
 - `src/entities/TowerType.java` và `src/entities/Tower.java` quản lý chỉ số từng cấp, hệ số theo mục tiêu và kinh tế công trình.
 - `src/entities/EnemyType.java`, `src/entities/Enemy.java` và `src/entities/PatrolAircraft.java` quản lý chỉ số địch, hệ số khi xuất quân và số lượt bay.
 - `src/entities/Projectile.java` quản lý sát thương trúng đích và lan của cối.
-- `src/game/CombatBalance.java`, `src/game/CombatModule.java` và `src/game/TrenchDefense.java` quản lý đợt, độ khó, vàng và chỉ số lính.
+- `src/game/CombatBalance.java`, `src/game/CombatModule.java` và `src/game/EnemyCombat.java` quản lý đợt, độ khó, vàng, phản kích của xe và ném bom.
 - `src/game/ProjectileFlight.java` và `src/ui/PaintedModels.java` gọi lại hiệu ứng pháo sẵn có theo loại đạn khi pháo 105 chuyển sang sát thương đơn.
-- `src/ui/BattleHud.java` và `src/ui/ReferenceTowerPopup.java` đọc giá bán, trạng thái cấp tối đa và quân số trực tiếp từ dữ liệu trận.
+- `src/ui/BattleHud.java` và `src/ui/ReferenceTowerPopup.java` đọc giá bán, trạng thái cấp tối đa và độ bền trực tiếp từ dữ liệu trận.
 - `tests/CombatBalanceCheck.java` chứa các kiểm tra hồi quy cho luật cân bằng.

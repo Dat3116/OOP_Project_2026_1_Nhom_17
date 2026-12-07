@@ -9,7 +9,6 @@ final class GroundShadows {
     private static final Footprint TANK=new Footprint(16,48,29,146,4,2);
     private static final Footprint JEEP=new Footprint(24,40,22,136,3,2);
     private static final Footprint BOOTS=new Footprint(1,8,5,122,1,1);
-    private static final Footprint TENT=new Footprint(1,43,30,130,4,2);
     private static final Footprint FALLBACK=new Footprint(1,33,23,125,3,2);
     // At altitude only the broad, faint cast shadow reaches the ground.
     private static final Footprint AIR=new Footprint(16,34,27,37,20,9);
@@ -26,20 +25,17 @@ final class GroundShadows {
         shape.draw(g,x,y,heading);
     }
 
-    static void tower(Graphics2D g,boolean tent,int x,int y) {
-        (tent?TENT:FALLBACK).draw(g,x,y,0);
+    static void tower(Graphics2D g,int x,int y) {
+        FALLBACK.draw(g,x,y,0);
     }
 
     private static final class Footprint {
-        private final BufferedImage[] frames;
-        private final int cx,cy,dx,dy;
+        private final SpriteScale.Frame[] frames;
 
         Footprint(int count,double length,double width,int opacity,int dx,int dy) {
-            this.dx=dx;
-            this.dy=dy;
-            cx=(int)Math.ceil(length)+1;
-            cy=(int)Math.ceil(length*TowerGroundArt.MAP_DEPTH)+1;
-            frames=new BufferedImage[count];
+            int cx=(int)Math.ceil(length)+1;
+            int cy=(int)Math.ceil(length*TowerGroundArt.MAP_DEPTH)+1;
+            frames=new SpriteScale.Frame[count];
             for(int frame=0;frame<count;frame++) {
                 double angle=frame*2*Math.PI/count;
                 // The movement atlases are indexed by screen bearing, the ellipse lives on the ground plane.
@@ -53,13 +49,13 @@ final class GroundShadows {
                     int alpha=(int)Math.round(opacity*weight*weight);
                     if(alpha>0) image.setRGB(cx+x,cy+y,alpha<<24|0x302419);
                 }
-                frames[frame]=image;
+                frames[frame]=SpriteScale.trim(image,dx-cx,dy-cy);
             }
         }
 
         void draw(Graphics2D g,int x,int y,double heading) {
             int i=Math.floorMod((int)Math.round(heading*frames.length/(2*Math.PI)),frames.length);
-            g.drawImage(frames[i],x+dx-cx,y+dy-cy,null);
+            frames[i].draw(g,x,y);
         }
     }
 }

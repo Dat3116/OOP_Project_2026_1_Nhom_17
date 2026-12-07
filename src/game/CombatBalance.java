@@ -28,7 +28,6 @@ final class CombatBalance {
             return spawns.stream().anyMatch(spawn->spawn.type()==EnemyType.AIRCRAFT);
         }
     }
-    record SquadStats(int hp,double recoveryPerSecond,double reinforcementSeconds) {}
 
     private static final List<Wave> WAVES=List.of(
         wave(.91,.90,40,.70,1.92,"NNNS NNS NNS"),
@@ -39,9 +38,6 @@ final class CombatBalance {
         wave(1.15,1.10,62,.55,1.51,"SNSNE JNNES TENJA SSNT NNTEA"),
         wave(1.20,1.14,67,.53,1.48,"NNNES JSSEN TENTS TANJ SEJT NSNA"),
         wave(1.26,1.20,0,.51,1.42,"NNNES NSJEN TTNSE JANET STNSJ ANETA")
-    );
-    private static final List<SquadStats> SQUADS=List.of(
-        new SquadStats(40,10,8.5),new SquadStats(48,12,7.5),new SquadStats(58,14,6.5)
     );
     private static final Settings EASY=new Settings(250,12,7,9,1.17,.86,.94,.76,2,165);
     private static final Settings NORMAL=new Settings(235,10,6,7,1,1,1,1,3,195);
@@ -57,12 +53,10 @@ final class CombatBalance {
 
     static int waveCount() { return WAVES.size(); }
     static Wave wave(int number) { return WAVES.get(number-1); }
-    static SquadStats squad(int level) { return SQUADS.get(level-1); }
 
     static int towerLimit(Difficulty difficulty,TowerType type) {
         if(difficulty==Difficulty.EASY) return Integer.MAX_VALUE;
         return switch(type) {
-            case TRENCH_POST -> 4;
             case MACHINE_GUN -> 3;
             case MORTAR_82,RADAR -> difficulty==Difficulty.HARD?2:3;
             case ARTILLERY_105 -> difficulty==Difficulty.HARD?1:2;

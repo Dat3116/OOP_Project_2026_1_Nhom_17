@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Properties;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
@@ -21,6 +23,7 @@ public final class ReviewedArt {
     private static final Properties DATA = properties();
     private static final ConcurrentHashMap<String, Sprite> SPRITES = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Effect, Frames> EFFECTS = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Sprite[]> RIGS = new ConcurrentHashMap<>();
     private static boolean prepared;
 
     public enum Effect {
@@ -43,10 +46,10 @@ public final class ReviewedArt {
                           int anchorX, int anchorY) {}
 
     static final class Sprite {
-        private final BufferedImage[] frames;
+        private final SpriteScale.Frame[] frames;
         private final boolean walking;
         private final TowerGroundArt.Frame[] groundFrames;
-        private final BufferedImage[][] motionFrames;
+        private final SpriteScale.Frame[][] motionFrames;
         private final double scale,referenceScale;
         private final int anchorX,anchorY;
         private final String id;
@@ -59,7 +62,7 @@ public final class ReviewedArt {
             BufferedImage atlas = image(entry[0]);
             referenceScale=Double.parseDouble(entry[1]);
             scale=Double.parseDouble(DATA.getProperty(descriptor+".displayScale",entry[1]));
-            frames = new BufferedImage[Integer.parseInt(entry[2])];
+            frames = new SpriteScale.Frame[Integer.parseInt(entry[2])];
             int columns=entry.length>3?number(entry,3):4;
             int rows=(frames.length+columns-1)/columns;
             int cellWidth=entry.length>6?number(entry,6):CELL,cellHeight=entry.length>7?number(entry,7):CELL;
@@ -87,20 +90,21 @@ public final class ReviewedArt {
             }
             groundFrames=null;
             walking=switch(id) {
-                case "infantry","scout","elite","defender" -> true;
+                case "infantry","scout","elite" -> true;
                 default -> false;
             };
             boolean wheels=id.equals("jeep-approved-body")||id.equals("tank-hull");
-            motionFrames=walking||wheels?new BufferedImage[frames.length][SpriteMotion.phaseCount(id)]:null;
+            motionFrames=walking||wheels?new SpriteScale.Frame[frames.length][SpriteMotion.phaseCount(id)]:null;
             int width=(int)Math.round(cellWidth*scale),height=(int)Math.round(cellHeight*scale);
             for (int i = 0; i < frames.length; i++) {
                 int sx=i%columns*cellWidth,sy=i/columns*cellHeight;
                 BufferedImage cell=atlas.getSubimage(sx,sy,cellWidth,cellHeight);
-                frames[i]=SpriteScale.resize(cell,width,height);
+                var base=SpriteScale.resize(cell,width,height);
+                frames[i]=SpriteScale.trim(base,-anchorX,-anchorY);
                 if(motionFrames==null) continue;
                 for(int phase=0;phase<motionFrames[i].length;phase++) {
-                    motionFrames[i][phase]=wheels?SpriteMotion.wheels(frames[i],id,i,phase,scale)
-                        :SpriteMotion.walk(cell,id,i,phase,scale);
+                    var moving=wheels?SpriteMotion.wheels(base,id,i,phase,scale):SpriteMotion.walk(cell,id,i,phase,scale);
+                    motionFrames[i][phase]=SpriteScale.trim(moving,-anchorX,-anchorY);
                 }
             }
         }
@@ -109,7 +113,8 @@ public final class ReviewedArt {
                                                     int cellWidth,int cellHeight) {
             var p=values.split(",");
             var camera=new TowerGroundArt.Camera(Double.parseDouble(p[0]),Double.parseDouble(p[1]),
-                Double.parseDouble(p[2]),p.length>3?Double.parseDouble(p[3]):0,p.length>4?Double.parseDouble(p[4]):0);
+                Double.parseDouble(p[2]),p.length>3?Double.parseDouble(p[3]):0,p.length>4?Double.parseDouble(p[4]):0,
+                Double.parseDouble(DATA.getProperty(descriptor+".projectionStrength","1")));
             var material=DATA.getProperty(descriptor+".finish","1,0").split(",");
             var finish=new TowerGroundArt.Finish(Double.parseDouble(material[0]),Double.parseDouble(material[1]));
             String barrelData=DATA.getProperty(descriptor+".barrels");
@@ -158,7 +163,7 @@ public final class ReviewedArt {
         void draw(Graphics2D g, int x, int y, double heading) {
             int i=direction(heading,frames.length);
             if(groundFrames!=null) groundFrames[i].draw(g,x,y);
-            else g.drawImage(frames[i],x-anchorX,y-anchorY,null);
+            else frames[i].draw(g,x,y);
         }
 
         boolean hasGroundFrames() { return groundFrames!=null; }
@@ -178,8 +183,7 @@ public final class ReviewedArt {
                 return;
             }
             int phase=SpriteMotion.phase(distance,id);
-            BufferedImage image=motionFrames[frame][phase];
-            g.drawImage(image,x-anchorX,y-anchorY,null);
+            motionFrames[frame][phase].draw(g,x,y);
         }
 
         Point mount(double heading) { return mark(mounts,heading,scale); }
@@ -212,9 +216,8 @@ public final class ReviewedArt {
         }
         rig("jeep");
         rig("tank");
-        sprite("defender");
-        sprite("defender-guard");
-        for(Effect e:Effect.values()) EFFECTS.computeIfAbsent(e,ReviewedArt::effect);
+        var sources=new HashMap<String,BufferedImage>();
+        for(Effect e:Effect.values()) EFFECTS.computeIfAbsent(e,key->effect(key,sources));
         ReferenceTowerPopup.prepare();
         prepared=true;
     }
@@ -224,7 +227,7 @@ public final class ReviewedArt {
             case MORTAR_82 -> Effect.MORTAR;
             case ARTILLERY_105 -> Effect.ARTILLERY;
             case RADAR -> Effect.RADAR;
-            default -> Effect.TRACER;
+            case MACHINE_GUN -> Effect.TRACER;
         };
     }
 
@@ -233,6 +236,10 @@ public final class ReviewedArt {
     static Sprite sprite(String id) { return SPRITES.computeIfAbsent(id, Sprite::new); }
 
     static Sprite[] rig(String id) {
+        return RIGS.computeIfAbsent(id,ReviewedArt::loadRig);
+    }
+
+    private static Sprite[] loadRig(String id) {
         String[] entries = values("rigs." + id);
         Sprite[] layers=new Sprite[entries.length];
         for(int i=0;i<entries.length;i++) layers[i]=sprite(entries[i]);
@@ -264,8 +271,13 @@ public final class ReviewedArt {
     }
 
     private static Frames effect(Effect e) {
+        return effect(e,new HashMap<>());
+    }
+
+    private static Frames effect(Effect e,Map<String,BufferedImage> sources) {
         String[] round = values("round." + e.round), hit = values("impact." + e.impact);
-        BufferedImage bullet=image(round[0]),sheet=image(hit[0]);
+        BufferedImage bullet=sources.computeIfAbsent(round[0],ReviewedArt::image);
+        BufferedImage sheet=sources.computeIfAbsent(hit[0],ReviewedArt::image);
         double scale=e.roundSize/(double)bullet.getWidth();
         int cell=number(hit,3),columns=number(hit,2);
         BufferedImage[] impacts=new BufferedImage[number(hit,1)];

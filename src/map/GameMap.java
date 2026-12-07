@@ -12,15 +12,13 @@ public abstract class GameMap {
     private final String id,backgroundResource;
     private final List<Path> paths;
     private final List<TowerSlot> towerSlots;
-    private final List<Trench> trenches;
 
     protected GameMap(String id,String backgroundResource,
-        List<Path> paths,List<TowerSlot> towerSlots,List<Trench> trenches) {
+        List<Path> paths,List<TowerSlot> towerSlots) {
         this.id=id;
         this.backgroundResource=backgroundResource;
         this.paths=Collections.unmodifiableList(new ArrayList<>(paths));
         this.towerSlots=Collections.unmodifiableList(new ArrayList<>(towerSlots));
-        this.trenches=Collections.unmodifiableList(new ArrayList<>(trenches));
         validateLayout();
     }
 
@@ -28,15 +26,9 @@ public abstract class GameMap {
     public String getBackgroundResource() { return backgroundResource; }
     public List<Path> getPaths() { return paths; }
     public List<TowerSlot> getTowerSlots() { return towerSlots; }
-    public List<Trench> getTrenches() { return trenches; }
 
     public TowerSlot findSlot(Point2D point) {
         for(TowerSlot slot:towerSlots) if(slot.contains(point)) return slot;
-        return null;
-    }
-
-    public Trench findTrench(String trenchId) {
-        for(Trench trench:trenches) if(trench.getId().equals(trenchId)) return trench;
         return null;
     }
 
@@ -44,14 +36,8 @@ public abstract class GameMap {
 
     private void validateLayout() {
         if(paths.isEmpty()) throw new IllegalArgumentException("Map needs a path");
-        Set<String> trenchIds=new HashSet<>();
-        for(Trench trench:trenches) if(!trenchIds.add(trench.getId())) throw new IllegalArgumentException("Duplicate trench ID");
         Set<String> slotIds=new HashSet<>();
         for(TowerSlot slot:towerSlots)
             if(!slotIds.add(slot.getId())) throw new IllegalArgumentException("Duplicate slot ID");
-        for(Trench trench:trenches)
-            for(TrenchEntryPoint entry:trench.getEntries())
-                if(towerSlots.stream().noneMatch(slot->slot.canBuildBarracks()&&slot.getId().equals(entry.sourceId())))
-                    throw new IllegalArgumentException("Unknown barracks for "+entry.id());
     }
 }
