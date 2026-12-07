@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
 public final class MapRenderer {
     private BufferedImage image;
     private boolean restoredBackground;
+    private MapFlags flags;
     private static final double FADE_IN_SECONDS=0.15;
     private static final double FADE_OUT_SECONDS=0.19;
     private static final double STYLE_SECONDS=0.18;
@@ -154,12 +155,20 @@ public final class MapRenderer {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
             restoredBackground=false;
+            flags=null;
             if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
+            if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&map.getId().equals("dien-bien")
+                &&image.getWidth()==1672&&image.getHeight()==941)
+                flags=new MapFlags(image,imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT));
             for(TowerSlot slot:map.getTowerSlots())
                 effects.put(slot,makeEffect(map,slot));
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
+    }
+
+    void drawFlags(Graphics2D g,double seconds) {
+        if(flags!=null) flags.draw(g,seconds);
     }
 
     public void drawBuiltTowerGround(Graphics2D g,TowerSlot slot) {

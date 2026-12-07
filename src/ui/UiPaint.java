@@ -48,6 +48,21 @@ final class UiPaint {
         g.setColor(new Color(255,233,179));g.fill(outline);
     }
 
+    record Banner(Shape outline,Paint gilding) {
+        void draw(Graphics2D g) {
+            paintDisplay(g,outline);
+            g.setPaint(gilding);
+            g.fill(outline);
+        }
+    }
+
+    static Banner banner(String text,int x,int baseline,int size) {
+        Shape outline=displayShape(text,x,baseline,size);
+        Rectangle bounds=outline.getBounds();
+        return new Banner(outline,new GradientPaint(0,bounds.y,new Color(255,242,197),
+            0,bounds.y+bounds.height,new Color(222,169,85)));
+    }
+
     static void centered(Graphics2D g,String text,int x,int y,Font font,Color color) {
         g.setFont(font);g.setColor(color);
         g.drawString(text,x-g.getFontMetrics().stringWidth(text)/2,y);

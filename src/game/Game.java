@@ -287,7 +287,7 @@ public final class Game {
                 layer.dispose();
             }
             if(currentMap.getId().equals("dien-bien"))
-                ambient.draw(g,mapRenderer.hasRestoredBackground());
+                ambient.draw(g,mapRenderer);
             mapRenderer.drawOverlay(g,currentMap,debug);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();

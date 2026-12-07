@@ -65,14 +65,15 @@ public final class AmbientEffects {
         flightHeight=20+weather.nextDouble()*5;
     }
 
-    public void draw(Graphics2D graphics,boolean restoredBackground) {
+    public void draw(Graphics2D graphics,MapRenderer map) {
         if(!ENABLE_AMBIENT_EFFECTS) return;
         Graphics2D layer=(Graphics2D)graphics.create();
         layer.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         drawValleyHaze(layer);
         drawAircraft(layer);
         drawDistantDust(layer);
-        if(restoredBackground) drawSmoke(layer);
+        if(map.hasRestoredBackground()) drawSmoke(layer);
+        map.drawFlags(layer,time);
         layer.dispose();
     }
 

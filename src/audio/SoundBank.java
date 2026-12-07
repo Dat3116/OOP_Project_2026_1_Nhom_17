@@ -1,18 +1,30 @@
 package audio;
 
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.EnumMap;
 import java.util.Random;
+import javax.sound.sampled.AudioFormat;
+import javax.sound.sampled.AudioInputStream;
+import javax.sound.sampled.AudioSystem;
+import javax.sound.sampled.UnsupportedAudioFileException;
 
-/** Original plucked-string motifs, wind and short cues synthesized once per playback session. */
+/** Member 3 music cues and original synthesized fallback music, wind and combat effects. */
 final class SoundBank {
     static final int RATE = 24000;
     private static final double TAU = 2 * Math.PI;
-    final float[] menu = score(0.54,
-        new int[]{62, 69, 74, 76, 74, 69, 65, -1, 60, 67, 72, 74, 72, 67, 62, -1},
-        new int[]{38, 41, 36, 38});
-    final float[] battle = score(0.38,
-        new int[]{50, -1, 57, 62, 55, -1, 57, -1, 48, -1, 55, 60, 53, -1, 50, -1},
-        new int[]{38, 43, 36, 41});
+    static final double MENU_GAIN = .55/32768;
+    static final double BATTLE_GAIN = .42/32768;
+    final short[] menu = loadTrack("/resources/audio/menu.wav",
+        () -> score(0.54,
+            new int[]{62, 69, 74, 76, 74, 69, 65, -1, 60, 67, 72, 74, 72, 67, 62, -1},
+            new int[]{38, 41, 36, 38}));
+    final short[][] battle = {
+        loadTrack("/resources/audio/battle-early.wav", SoundBank::fallbackBattle),
+        loadTrack("/resources/audio/battle-mid.wav", SoundBank::fallbackBattle),
+        loadTrack("/resources/audio/battle-late.wav", SoundBank::fallbackBattle)
+    };
     final float[] wind = breeze();
     private final EnumMap<GameAudio.Cue, float[]> effects = new EnumMap<>(GameAudio.Cue.class);
 
@@ -37,6 +49,45 @@ final class SoundBank {
 
     float[] effect(GameAudio.Cue cue) {
         return effects.get(cue);
+    }
+
+    private static float[] fallbackBattle() {
+        return score(0.38,
+            new int[]{50, -1, 57, 62, 55, -1, 57, -1, 48, -1, 55, 60, 53, -1, 50, -1},
+            new int[]{38, 43, 36, 41});
+    }
+
+    private static short[] loadTrack(String resource, java.util.function.Supplier<float[]> fallback) {
+        InputStream raw = SoundBank.class.getResourceAsStream(resource);
+        if (raw == null) return toPcm(fallback.get());
+        try (InputStream input=new BufferedInputStream(raw);
+             AudioInputStream stream = AudioSystem.getAudioInputStream(input)) {
+            AudioFormat format = stream.getFormat();
+            long frames=stream.getFrameLength();
+            if (format.getEncoding() != AudioFormat.Encoding.PCM_SIGNED
+                || format.getSampleSizeInBits() != 16
+                || format.getChannels() != 1
+                || format.getSampleRate()!=RATE
+                || format.isBigEndian() || frames<=0 || frames>RATE*600L) {
+                return toPcm(fallback.get());
+            }
+            short[] samples=new short[(int)frames];
+            byte[] block=new byte[8192];
+            for(int offset=0;offset<samples.length;) {
+                int size=Math.min(block.length/2,samples.length-offset);
+                if(stream.readNBytes(block,0,size*2)!=size*2) return toPcm(fallback.get());
+                for(int i=0;i<size;i++) samples[offset++]=(short)((block[2*i]&255)|(block[2*i+1]<<8));
+            }
+            return samples;
+        } catch (UnsupportedAudioFileException | IOException ignored) {
+            return toPcm(fallback.get());
+        }
+    }
+
+    private static short[] toPcm(float[] samples) {
+        short[] pcm=new short[samples.length];
+        for(int i=0;i<pcm.length;i++) pcm[i]=(short)Math.round(samples[i]*32767);
+        return pcm;
     }
 
     private static float[] explosion(double duration,double pitch,double strength,int seed) {

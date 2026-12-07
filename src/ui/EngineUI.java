@@ -34,7 +34,7 @@ public final class EngineUI {
     private final EnumMap<Game.Confirmation,List<MenuButton>> confirmationButtons=new EnumMap<>(Game.Confirmation.class);
     private final MenuButton mute,unmute;
     private List<MenuButton> settingsAudible,settingsMuted;
-    private final EnumMap<GameState,Shape> titles=new EnumMap<>(GameState.class);
+    private final EnumMap<GameState,UiPaint.Banner> titles=new EnumMap<>(GameState.class);
     private final Shape returnTitle=UiPaint.displayShape("VỀ SẢNH?",640,239,28);
     private final Shape exitTitle=UiPaint.displayShape("THOÁT GAME?",640,239,28);
     private MenuButton pressed;
@@ -52,12 +52,12 @@ public final class EngineUI {
         effectsSlider=new VolumeSlider("Hiệu ứng",570,347,244,audio,false);
         mute=new MenuButton("Tắt tiếng",UiIcon.MUTE,518,408,244,48,()->audio.setMuted(true));
         unmute=new MenuButton("Bật tiếng",UiIcon.SOUND,518,408,244,48,()->audio.setMuted(false));
-        titles.put(GameState.LEVEL_SELECT,UiPaint.displayShape("CHỌN ĐỘ KHÓ",640,143,32));
-        titles.put(GameState.LOADING,UiPaint.displayShape("Đang tải chiến trường…",640,335,25));
-        titles.put(GameState.SETTINGS,UiPaint.displayShape("CÀI ĐẶT",640,157,32));
-        titles.put(GameState.PAUSED,UiPaint.displayShape("TẠM DỪNG",640,158,32));
-        titles.put(GameState.VICTORY,UiPaint.displayShape("CHIẾN THẮNG",640,239,28));
-        titles.put(GameState.GAME_OVER,UiPaint.displayShape("THẤT BẠI",640,239,28));
+        titles.put(GameState.LEVEL_SELECT,UiPaint.banner("CHỌN ĐỘ KHÓ",640,143,32));
+        titles.put(GameState.LOADING,UiPaint.banner("Đang tải chiến trường…",640,335,25));
+        titles.put(GameState.SETTINGS,UiPaint.banner("CÀI ĐẶT",640,157,32));
+        titles.put(GameState.PAUSED,UiPaint.banner("TẠM DỪNG",640,158,32));
+        titles.put(GameState.VICTORY,UiPaint.banner("CHIẾN THẮNG",640,239,28));
+        titles.put(GameState.GAME_OVER,UiPaint.banner("THẤT BẠI",640,239,28));
     }
 
     private List<MenuButton> buttons(Game game) {
@@ -271,8 +271,8 @@ public final class EngineUI {
                 }
                 default -> {}
             }
-            Shape title=titles.get(state);
-            if(title!=null) UiPaint.paintDisplay(g,title);
+            UiPaint.Banner title=titles.get(state);
+            if(title!=null) title.draw(g);
         }
         for(MenuButton button:buttons(game)) button.draw(g);
         g.dispose();
