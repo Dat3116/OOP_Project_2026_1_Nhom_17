@@ -222,7 +222,7 @@ public final class CombatModule implements GameModule {
         }
 
         visualTime+=deltaSeconds;
-        double targetNight=(wave%2==0)?1.0:0.0;
+        double targetNight=isNightForWave(wave)?1.0:0.0;
         if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
         else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
         while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
@@ -850,6 +850,10 @@ public final class CombatModule implements GameModule {
         fx.dispose();
     }
 
+    private static boolean isNightForWave(int waveNumber) {
+        return ((waveNumber-1)/2)%2==1;
+    }
+
     private boolean isNight() {
         return nightFactor>0.5;
     }
@@ -1153,13 +1157,14 @@ public final class CombatModule implements GameModule {
                 firstWaveCountdown/balance.firstWaveDelay(),false);
         } else if(intermissionTimer>0) {
             double remaining=balance.intermission()-intermissionTimer;
-            hud.waveNotice(g,wave==1?"Đợt 1 đã bị đẩy lùi · Sắp vào Ban đêm":"Đợt "+wave+" đã bị đẩy lùi",
-                wave==1
+            boolean firstNight=wave==2;
+            hud.waveNotice(g,firstNight?"Đợt 2 đã bị đẩy lùi · Sắp vào Ban đêm":"Đợt "+wave+" đã bị đẩy lùi",
+                firstNight
                     ?"Tầm bắn giảm 50% · Xây Radar để khôi phục ("+(int)Math.ceil(remaining)+" giây)"
                 :!CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
                     ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
                     :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
-                remaining/balance.intermission(),wave==1);
+                remaining/balance.intermission(),firstNight);
         } else {
             double age=visualTime-waveStartedAt;
             if(age<WAVE_NOTICE_SECONDS) {
