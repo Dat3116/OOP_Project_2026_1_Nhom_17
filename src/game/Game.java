@@ -23,6 +23,7 @@ import unit.SquadController;
 public final class Game {
     public static final String ROUTE_BUILD="V33";
     private final MapManager mapManager;
+    private final DifficultyProgress difficultyProgress;
     private final MapRenderer mapRenderer=new MapRenderer();
     private final AmbientEffects ambient=new AmbientEffects();
     private final AudioSettings audioSettings=new AudioSettings();
@@ -69,7 +70,12 @@ public final class Game {
     private GamePanel panel;
 
     public Game(MapManager mapManager) {
+        this(mapManager,new DifficultyProgress());
+    }
+
+    Game(MapManager mapManager,DifficultyProgress difficultyProgress) {
         this.mapManager=mapManager;
+        this.difficultyProgress=java.util.Objects.requireNonNull(difficultyProgress);
         modules.add(new DebugTools(this));
         for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
     }
@@ -129,6 +135,9 @@ public final class Game {
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
     public Difficulty getDifficulty() { return difficulty; }
+    public boolean isDifficultyUnlocked(Difficulty difficulty) {
+        return difficultyProgress.isUnlocked(java.util.Objects.requireNonNull(difficulty));
+    }
     public SquadController getSquads() { return squads; }
     public Point2D.Double getPointer() { return pointer==null?null:new Point2D.Double(pointer.x,pointer.y); }
 
@@ -140,9 +149,12 @@ public final class Game {
     }
 
     public void startGame(Difficulty difficulty) {
-        GameMap map=mapManager.getMaps().get(0);
         requireEdt();
-        this.difficulty=java.util.Objects.requireNonNull(difficulty);
+        java.util.Objects.requireNonNull(difficulty);
+        if(!isDifficultyUnlocked(difficulty))
+            throw new IllegalStateException("Difficulty is locked: "+difficulty);
+        GameMap map=mapManager.getMaps().get(0);
+        this.difficulty=difficulty;
         endSession();
         currentMap=map;
         map.resetSlots();
@@ -158,6 +170,7 @@ public final class Game {
             throw new IllegalArgumentException("Invalid end-game state");
         if(state==GameState.PLAYING) {
             state=result;
+            if(result==GameState.VICTORY) difficultyProgress.recordVictory(difficulty);
             hoveredSlot=null;
         }
     }

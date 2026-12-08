@@ -69,7 +69,7 @@ public final class EngineUI {
                     649,414,213,62,game::confirmAction)));
         }
         if(game.getState()==GameState.SETTINGS) return settingsButtons(game);
-        return screens.computeIfAbsent(game.getState(),state->switch(state) {
+        List<MenuButton> result=screens.computeIfAbsent(game.getState(),state->switch(state) {
             case MAIN_MENU -> List.of(
                 new MenuButton("Bắt đầu",UiIcon.PLAY,MAIN_BUTTON_X,318,MAIN_BUTTON_WIDTH,74,game::showLevelSelect),
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,MAIN_BUTTON_X,416,MAIN_BUTTON_WIDTH,74,game::showSettings),
@@ -91,6 +91,12 @@ public final class EngineUI {
                     ()->game.startGame(game.getDifficulty())),
                 new MenuButton("Về sảnh",UiIcon.HOME,655,420,205,64,game::showMainMenu));
         });
+        if(game.getState()==GameState.LEVEL_SELECT) {
+            Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD};
+            for(int i=0;i<difficulties.length;i++)
+                result.get(i).setEnabled(game.isDifficultyUnlocked(difficulties[i]));
+        }
+        return result;
     }
 
     private List<MenuButton> settingsButtons(Game game) {
@@ -409,7 +415,21 @@ public final class EngineUI {
             if(title!=null) UiPaint.paintDisplay(g,title);
         }
         for(MenuButton button:buttons(game)) button.draw(g);
+        if(state==GameState.LEVEL_SELECT) drawLockedDifficultyHints(g,game);
         g.dispose();
+    }
+
+    private static void drawLockedDifficultyHints(Graphics2D g,Game game) {
+        Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD};
+        String[] requirements={"","Thắng Dễ để mở","Thắng Thường để mở"};
+        int[] centers={385,640,895};
+        for(int i=1;i<difficulties.length;i++) {
+            if(game.isDifficultyUnlocked(difficulties[i])) continue;
+            g.setColor(new Color(10,17,13,218));
+            g.fillRoundRect(centers[i]-96,371,192,50,12,12);
+            UiPaint.centered(g,"ĐÃ KHÓA",centers[i],392,UiPaint.BODY,UiPaint.TEXT);
+            UiPaint.centered(g,requirements[i],centers[i],411,UiPaint.BODY,UiPaint.MUTED);
+        }
     }
 
     private static float fade(double age) {
