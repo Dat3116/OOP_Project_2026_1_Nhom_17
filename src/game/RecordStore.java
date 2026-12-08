@@ -8,7 +8,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.text.NumberFormat;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
@@ -24,7 +27,15 @@ public final class RecordStore {
     }
 
     public record RunResult(Difficulty difficulty,int score,int wave,int totalWaves,
-                            boolean victory,boolean newRecord,Best best) {}
+                            boolean victory,boolean newRecord,Best best,RiskConfiguration risk) {}
+
+    public record CustomRun(int score,int wave,int totalWaves,boolean victory,RiskConfiguration risk) {}
+
+    private record Snapshot(EnumMap<Difficulty,Best> best,List<CustomRun> victories,CustomRun latestCustom) {}
+
+    private static final int CUSTOM_RECORD_LIMIT=10;
+    private static final Comparator<CustomRun> CUSTOM_ORDER=
+        Comparator.comparingInt((CustomRun run)->run.risk().score()).thenComparingInt(CustomRun::score).reversed();
 
     private static final NumberFormat FORMAT=NumberFormat.getIntegerInstance(Locale.forLanguageTag("vi-VN"));
     private static final ThreadPoolExecutor DISK=new ThreadPoolExecutor(0,1,1,TimeUnit.SECONDS,
@@ -32,6 +43,8 @@ public final class RecordStore {
 
     private final Path file;
     private final EnumMap<Difficulty,Best> records=new EnumMap<>(Difficulty.class);
+    private final List<CustomRun> customVictories=new ArrayList<>();
+    private CustomRun latestCustom;
     private CompletableFuture<Void> io;
     private RunResult lastRun;
     private long match;
@@ -64,6 +77,9 @@ public final class RecordStore {
         return lastRun;
     }
 
+    public synchronized List<CustomRun> getCustomVictories() { return List.copyOf(customVictories); }
+    public synchronized CustomRun getLatestCustom() { return latestCustom; }
+
     public synchronized void clearLastRun() {
         match++;
         lastRun=null;
@@ -71,9 +87,14 @@ public final class RecordStore {
 
     public synchronized RunResult record(Difficulty difficulty,boolean victory,int wave,int totalWaves,
                             int kills,int baseHealth,int gold) {
+        return record(new BattleConfiguration(difficulty,RiskConfiguration.NONE),victory,wave,totalWaves,kills,baseHealth,gold);
+    }
+
+    public synchronized RunResult record(BattleConfiguration battle,boolean victory,int wave,int totalWaves,
+                            int kills,int baseHealth,int gold) {
         if(lastRun!=null) return lastRun;
         int score=calculateScore(victory,kills,baseHealth,gold);
-        RunResult result=result(difficulty,victory,wave,totalWaves,score);
+        RunResult result=result(battle.difficulty(),victory,wave,totalWaves,score,battle.risk());
         lastRun=result;
         // Reads finish before the first write. A late result must not repopulate the UI after replay.
         if(file==null||io.isDone()) persist(result,match);
@@ -81,7 +102,16 @@ public final class RecordStore {
         return result;
     }
 
-    private RunResult result(Difficulty difficulty,boolean victory,int wave,int totalWaves,int score) {
+    private RunResult result(Difficulty difficulty,boolean victory,int wave,int totalWaves,int score,
+                             RiskConfiguration risk) {
+        if(difficulty==Difficulty.CUSTOM) {
+            CustomRun run=new CustomRun(score,wave,totalWaves,victory,risk);
+            CustomRun first=customVictories.isEmpty()?null:customVictories.get(0);
+            boolean newRecord=victory&&(first==null||CUSTOM_ORDER.compare(run,first)<0);
+            Best best=newRecord?new Best(score,wave,true):
+                first==null?Best.EMPTY:new Best(first.score(),first.wave(),true);
+            return new RunResult(difficulty,score,wave,totalWaves,victory,newRecord,best,risk);
+        }
         Best previous=getBest(difficulty);
         boolean newRecord=score>previous.score();
         Best updated=new Best(
@@ -89,31 +119,46 @@ public final class RecordStore {
             Math.max(previous.wave(),wave),
             previous.cleared()||victory
         );
-        return new RunResult(difficulty,score,wave,totalWaves,victory,newRecord,updated);
+        return new RunResult(difficulty,score,wave,totalWaves,victory,newRecord,updated,risk);
+    }
+
+    private boolean updateRecords(RunResult result) {
+        boolean changed=!result.best().equals(records.put(result.difficulty(),result.best()));
+        if(result.difficulty()!=Difficulty.CUSTOM) return changed;
+        latestCustom=new CustomRun(result.score(),result.wave(),result.totalWaves(),result.victory(),result.risk());
+        if(latestCustom.victory()) {
+            customVictories.add(latestCustom);
+            customVictories.sort(CUSTOM_ORDER);
+            if(customVictories.size()>CUSTOM_RECORD_LIMIT) customVictories.remove(CUSTOM_RECORD_LIMIT);
+        }
+        return true;
+    }
+
+    private Snapshot snapshot() {
+        return new Snapshot(new EnumMap<>(records),List.copyOf(customVictories),latestCustom);
     }
 
     // Called with the store lock. Writes capture a snapshot and never hold the lock during file I/O.
     private void persist(RunResult result,long runMatch) {
-        Best updated=result.best();
-        boolean changed=!updated.equals(records.put(result.difficulty(),updated));
+        boolean changed=updateRecords(result);
         if(match==runMatch) lastRun=result;
         if(changed&&file!=null) {
-            var snapshot=new EnumMap<>(records);
-            io=io.thenRunAsync(()->save(snapshot),DISK);
+            Snapshot captured=snapshot();
+            io=io.thenRunAsync(()->save(captured),DISK);
         }
     }
 
     private void queue(RunResult pending,long runMatch) {
         io=io.thenRunAsync(()->{
-            EnumMap<Difficulty,Best> snapshot;
+            Snapshot captured;
             synchronized(this) {
-                RunResult result=result(pending.difficulty(),pending.victory(),pending.wave(),pending.totalWaves(),pending.score());
-                boolean changed=!result.best().equals(records.put(result.difficulty(),result.best()));
+                RunResult result=result(pending.difficulty(),pending.victory(),pending.wave(),pending.totalWaves(),pending.score(),pending.risk());
+                boolean changed=updateRecords(result);
                 if(match==runMatch) lastRun=result;
                 if(!changed) return;
-                snapshot=new EnumMap<>(records);
+                captured=snapshot();
             }
-            save(snapshot);
+            save(captured);
         },DISK);
     }
 
@@ -135,18 +180,47 @@ public final class RecordStore {
             boolean cleared=Boolean.parseBoolean(props.getProperty(key+".cleared","false"));
             loaded.put(d,new Best(Math.max(0,score),Math.max(0,wave),cleared));
         }
-        synchronized(this) { records.putAll(loaded); }
+        List<CustomRun> victories=new ArrayList<>();
+        for(int i=0;i<CUSTOM_RECORD_LIMIT;i++) {
+            CustomRun run=readCustom(props,"custom.victory."+i);
+            if(run!=null&&run.victory()) victories.add(run);
+        }
+        victories.sort(CUSTOM_ORDER);
+        synchronized(this) {
+            records.putAll(loaded);
+            customVictories.addAll(victories);
+            latestCustom=readCustom(props,"custom.latest");
+        }
     }
 
-    private void save(EnumMap<Difficulty,Best> snapshot) {
+    private static CustomRun readCustom(Properties props,String key) {
+        int score=parseInt(props.getProperty(key+".score"),-1);
+        if(score<0) return null;
+        return new CustomRun(score,parseInt(props.getProperty(key+".wave"),0),
+            parseInt(props.getProperty(key+".total"),0),Boolean.parseBoolean(props.getProperty(key+".won")),
+            RiskConfiguration.decode(props.getProperty(key+".risk")));
+    }
+
+    private static void writeCustom(Properties props,String key,CustomRun run) {
+        props.setProperty(key+".score",Integer.toString(run.score()));
+        props.setProperty(key+".wave",Integer.toString(run.wave()));
+        props.setProperty(key+".total",Integer.toString(run.totalWaves()));
+        props.setProperty(key+".won",Boolean.toString(run.victory()));
+        props.setProperty(key+".risk",run.risk().encode());
+    }
+
+    private void save(Snapshot snapshot) {
         Properties props=new Properties();
         for(Difficulty d:Difficulty.values()) {
-            Best best=snapshot.get(d);
+            Best best=snapshot.best().get(d);
             String key=d.name().toLowerCase(Locale.ROOT);
             props.setProperty(key+".score",Integer.toString(best.score()));
             props.setProperty(key+".wave",Integer.toString(best.wave()));
             props.setProperty(key+".cleared",Boolean.toString(best.cleared()));
         }
+        for(int i=0;i<snapshot.victories().size();i++)
+            writeCustom(props,"custom.victory."+i,snapshot.victories().get(i));
+        if(snapshot.latestCustom()!=null) writeCustom(props,"custom.latest",snapshot.latestCustom());
         Path temp=null;
         try {
             Path parent=file.getParent();

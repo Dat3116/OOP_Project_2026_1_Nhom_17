@@ -2,10 +2,9 @@ package game;
 
 import entities.Projectile;
 import entities.TowerType;
-import ui.BattlefieldArt;
 import java.awt.*;
-import ui.ReviewedArt;
 import java.awt.geom.Point2D;
+import render.SpriteAssets;
 
 /** Presentation only. Travel time and impact continue to be decided by Projectile. */
 final class ProjectileFlight {
@@ -32,7 +31,7 @@ final class ProjectileFlight {
 
     void draw(Graphics2D graphics,Projectile projectile) {
         double endX=projectile.getTarget().getX(),groundY=projectile.getTarget().getY();
-        double endY=groundY-BattlefieldArt.altitude(projectile.getTarget().getType());
+        double endY=projectile.getTargetY();
         double remaining=Point2D.distance(projectile.getX(),projectile.getY(),endX,groundY);
         double t=distanceTraveled/Math.max(1,distanceTraveled+remaining);
         double x=lerp(startX,endX,t),y=yAt(endY,t);
@@ -44,7 +43,7 @@ final class ProjectileFlight {
         }
         double vy=endY-startY-4*arc*(1-2*t);
         double trail=shell?Double.POSITIVE_INFINITY:Math.hypot(x-startX,y-startY)+1;
-        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,Math.atan2(vy,endX-startX),trail);
+        SpriteAssets.projectile(g,SpriteAssets.effectFor(projectile.getType()),x,y,Math.atan2(vy,endX-startX),trail);
         g.dispose();
     }
 

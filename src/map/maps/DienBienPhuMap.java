@@ -6,7 +6,7 @@ import map.*;
 
 public final class DienBienPhuMap extends GameMap {
     public DienBienPhuMap() {
-        super("dien-bien","/resources/map.png", roads(),slots());
+        super("dien-bien","/resources/maps/map.png", roads(),slots());
     }
 
     private static List<Path> roads() {
@@ -28,7 +28,8 @@ public final class DienBienPhuMap extends GameMap {
     }
 
     private static Path road(double[] shared,double... entrance) {
-        // Smooth the branch and the common road in one pass so the merge has no hard corner.
+        // Smooth the branch an
+        // d the common road in one pass so the merge has no hard corner.
         double[] coordinates=new double[entrance.length+shared.length];
         System.arraycopy(entrance,0,coordinates,0,entrance.length);
         System.arraycopy(shared,0,coordinates,entrance.length,shared.length);

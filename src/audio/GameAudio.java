@@ -1,6 +1,5 @@
 package audio;
 
-import game.AudioSettings;
 import game.GameState;
 import java.util.ArrayList;
 import java.util.concurrent.ArrayBlockingQueue;

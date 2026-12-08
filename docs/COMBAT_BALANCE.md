@@ -62,15 +62,16 @@ Số liệu dưới đây là mức cơ sở trước khi áp hệ số đợt v
 
 | Mức | Vàng ban đầu | Máu căn cứ | Chuẩn bị đợt 1 | Nghỉ giữa đợt | Nhịp xuất quân mới | Hệ số địch mới (HP / tốc độ / sát thương) |
 |---|---|---|---|---|---|---|
-| Dễ | 180 → 250 | 10 → 12 | 5 → 7 giây | 5 → 9 giây | 1,17× khoảng cách mặc định | 0,86 / 0,94 / 0,76 |
-| Thường | 180 → 235 | 10 → 10 | 5 → 6 giây | 5 → 7 giây | 1,00× | 1 / 1 / 1 |
-| Khó | 180 → 225 | 10 → 8 | 5 → 5 giây | 5 → 6 giây | 0,88× | 1 → 1,13 / 1,04 / 1 → 1,17 |
+| Dễ | 280 | 15 | 7 giây | 9 giây | 1,03x | 0,84 / 0,94 / 0,75 |
+| Thường | 235 | 10 | 6 giây | 7 giây | 1,00x | 1 / 1 / 1 |
+| Khó | 315 | 14 | 8 giây | 8 giây | 0,96x | 1 → 1,06 / 1,04 / 1 → 1,11 |
+| Tùy chỉnh Risk 0 | 330 | 14 | 8 giây | 8 giây | 1,00x | 1 / 1 / 1 |
 
-Ở mức Khó, phần HP và sát thương do độ khó tăng dần từ đợt 1 đến đợt 5. Tầm Tank và điểm mù 38 dùng cùng dữ liệu với vùng tầm hiển thị. Khó có giới hạn 8 công trình tổng cộng.
+Ở mức Khó, phần HP và sát thương do độ khó tăng dần từ đợt 1 đến đợt 5. Tầm Tank và điểm mù 38 dùng cùng dữ liệu với vùng tầm hiển thị. Khó có giới hạn 10 công trình tổng cộng, gồm tối đa 3 Radar trinh sát.
 
-Máy bay rời trận sau tối đa 2 lượt bay ở Dễ và 3 lượt ở Thường hoặc Khó. Máy bay bị bắn rơi cho vàng và tính vào số hạ gục. Máy bay tự rời trận kết thúc áp lực đường không của đợt và không trừ HP căn cứ.
+Máy bay xuất hiện ở Thường, Khó và Tùy chỉnh, với tối đa 3 lượt bay. Máy bay bị bắn rơi cho vàng và tính vào số hạ gục. Máy bay tự rời trận kết thúc áp lực đường không của đợt và không trừ HP căn cứ.
 
-## Thành phần từng đợt và thu nhập
+## Thành phần từng đợt và thu nhập ở mức Thường
 
 Thứ tự số trong cột thành phần là bộ binh thường, trinh sát, tinh nhuệ, Jeep, Tank và máy bay. Vàng hạ gục là giá trị tối đa nếu tiêu diệt toàn bộ địch. Vàng hoàn thành đợt được cộng một lần khi đợt kết thúc. Bản cũ chỉ trả vàng khi hạ địch.
 
@@ -107,4 +108,4 @@ Dễ và Thường mở bằng Trung liên T06 và T09, sau đó lần lượt x
 - `src/game/CombatBalance.java`, `src/game/CombatModule.java` và `src/game/EnemyCombat.java` quản lý đợt, độ khó, vàng, phản kích của xe và ném bom.
 - `src/game/ProjectileFlight.java` và `src/ui/PaintedModels.java` gọi lại hiệu ứng pháo sẵn có theo loại đạn khi pháo 105 chuyển sang sát thương đơn.
 - `src/ui/BattleHud.java` và `src/ui/ReferenceTowerPopup.java` đọc giá bán, trạng thái cấp tối đa và độ bền trực tiếp từ dữ liệu trận.
-- `tests/CombatBalanceCheck.java` chứa các kiểm tra hồi quy cho luật cân bằng.
+- `tests/game/CombatBalanceCheck.java` chứa các kiểm tra hồi quy cho luật cân bằng.

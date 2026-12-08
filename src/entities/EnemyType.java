@@ -40,4 +40,6 @@ public enum EnemyType {
     public double getAttackRange() { return attackRange; }
 
     public boolean isAirborne() { return this==AIRCRAFT; }
+
+    public boolean isInfantry() { return this==NORMAL||this==SCOUT||this==ELITE; }
 }

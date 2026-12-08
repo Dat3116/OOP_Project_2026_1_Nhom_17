@@ -3,63 +3,75 @@ package ui;
 import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
+import java.awt.image.BaseMultiResolutionImage;
 
 final class MenuButton {
     private final Rectangle bounds;
     private final Runnable action;
-    private final String label;
-    private final UiIcon icon;
-    private final boolean card;
-    private final BufferedImage normalImage,hoverImage,disabledImage;
-    private final Shape labelShape;
+    private final Image normalImage,hoverImage;
     private double hover;
     private boolean held,enabled=true;
 
     MenuButton(String label,UiIcon icon,int x,int y,int width,int height,Runnable action) {
-        this(label,icon,x,y,width,height,action,false);
+        bounds=new Rectangle(x,y,width,height);
+        this.action=action;
+        BufferedImage face=PaintedSkin.face(label,width,height);
+        BufferedImage highlight=PaintedSkin.highlight(face);
+        int size=width>300?30:width>250?24:19;
+        var shape=label.isEmpty()?null:UiPaint.displayShape(label.toUpperCase(java.util.Locale.ROOT),
+            width/2+(icon==null?0:12),height/2+8,size);
+        decorate(face,shape,icon,width,height,label.isEmpty());
+        decorate(highlight,shape,icon,width,height,label.isEmpty());
+        normalImage=variants(face,width,height);
+        hoverImage=variants(highlight,width,height);
     }
 
-    MenuButton(String label,UiIcon icon,int x,int y,int width,int height,Runnable action,boolean card) {
+    MenuButton(int cardIndex,int x,int y,int width,int height,Runnable action) {
         bounds=new Rectangle(x,y,width,height);
-        this.label=label;this.icon=icon;this.card=card;this.action=action;
-        normalImage=PaintedSkin.face(label,width,height,card,false);
-        hoverImage=PaintedSkin.face(label,width,height,card,true);
-        disabledImage=new java.awt.image.ColorConvertOp(java.awt.color.ColorSpace.getInstance(java.awt.color.ColorSpace.CS_GRAY),null).filter(normalImage,null);
-        int size=card?24:bounds.width>300?30:bounds.width>250?24:19;
-        labelShape=label.isEmpty()?null:UiPaint.displayShape(label.toUpperCase(java.util.Locale.ROOT),
-            bounds.width/2+(card||icon==null?0:12),card?44:bounds.height/2+8,size);
+        this.action=action;
+        normalImage=variants(PaintedSkin.difficultyCard(cardIndex,width,height,false),width,height);
+        hoverImage=variants(PaintedSkin.difficultyCard(cardIndex,width,height,true),width,height);
+    }
+
+    private static void decorate(BufferedImage image,Shape label,UiIcon icon,int width,int height,boolean iconOnly) {
+        Graphics2D g=image.createGraphics();
+        UiPaint.quality(g);g.scale(2,2);
+        if(icon!=null) icon.draw(g,iconOnly?width/2:35,height/2,iconOnly?24:28,UiPaint.TEXT);
+        if(label!=null) UiPaint.paintDisplay(g,label);
+        g.dispose();
+    }
+
+    private static Image variants(BufferedImage large,int width,int height) {
+        return new BaseMultiResolutionImage(PaintedSkin.resize(large,width,height),large);
     }
 
     boolean contains(Point2D point) { return point!=null&&bounds.contains(point); }
     boolean isEnabled() { return enabled; }
     void setEnabled(boolean value) { enabled=value; }
     void setHeld(boolean value) { held=value&&enabled; }
+    void enter() { if(enabled&&hover<.18) hover=.18; }
     void reset() { held=false;hover=0; }
     void activate() { if(enabled) action.run(); }
 
-    void update(double seconds,boolean over) {
+    boolean update(double seconds,boolean over) {
+        double previous=hover;
         double target=over&&enabled?1:0;
         hover+=(target-hover)*(1-Math.exp(-16*seconds));
         if(Math.abs(target-hover)<0.001) hover=target;
+        return previous!=hover;
     }
 
     void draw(Graphics2D graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
-        g.translate(bounds.x,bounds.y+(held?2:-hover*1.5));
-        if(!enabled) {
-            float alpha=((AlphaComposite)g.getComposite()).getAlpha();
-            g.setComposite(AlphaComposite.SrcOver.derive(alpha*.38f));
+        int dy=held?2:-(int)Math.round(hover*1.5);
+        g.translate(bounds.x,bounds.y+dy);
+        var composite=(AlphaComposite)g.getComposite();
+        if(!enabled) g.setComposite(composite.derive(composite.getAlpha()*.38f));
+        g.drawImage(hover>=.999?hoverImage:normalImage,0,0,bounds.width,bounds.height,null);
+        if(hover>.001&&hover<.999&&enabled) {
+            g.setComposite(composite.derive(composite.getAlpha()*(float)hover));
+            g.drawImage(hoverImage,0,0,bounds.width,bounds.height,null);
         }
-        g.drawImage(enabled?normalImage:disabledImage,0,0,bounds.width,bounds.height,null);
-        if(hover>0.001) {
-            Graphics2D blend=(Graphics2D)g.create();
-            float alpha=((AlphaComposite)blend.getComposite()).getAlpha();
-            blend.setComposite(AlphaComposite.SrcOver.derive(alpha*(float)hover));
-            blend.drawImage(hoverImage,0,0,bounds.width,bounds.height,null);
-            blend.dispose();
-        }
-        if(!card&&icon!=null) icon.draw(g,label.isEmpty()?bounds.width/2:35,bounds.height/2,label.isEmpty()?24:28,UiPaint.TEXT);
-        if(labelShape!=null) UiPaint.paintDisplay(g,labelShape);
         g.dispose();
     }
 }

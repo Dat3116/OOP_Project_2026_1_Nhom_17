@@ -13,6 +13,11 @@ final class UiPaint {
     private static final Color TOOLTIP_BACKGROUND=new Color(30,36,25,241);
     private static final Color TOOLTIP_EDGE=new Color(163,131,77);
     private UiPaint() {}
+
+    static String seconds(double value) {
+        int tenths=(int)Math.round(value*10);
+        return tenths/10+","+tenths%10+" s";
+    }
     private static Font loadDisplay() {
         String path="/resources/fonts/ui-bold.ttf";
         try {

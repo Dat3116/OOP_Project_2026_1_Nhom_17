@@ -1,6 +1,6 @@
 package ui;
 
-import game.AudioSettings;
+import audio.AudioSettings;
 import java.awt.*;
 import java.awt.geom.Point2D;
 

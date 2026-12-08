@@ -6,9 +6,12 @@ import java.awt.*;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
+import render.BattlefieldArt;
 
-/** The artwork is supplied by the popup reference. Only live values and interaction states are drawn. */
+/** Shared upgrade panel with cached battlefield portraits and live tower stats. */
 final class ReferenceTowerPopup {
     static final int WIDTH=316,HEIGHT=281;
     private static final double SCALE=.54;
@@ -18,16 +21,26 @@ final class ReferenceTowerPopup {
     private static final Color HIGHLIGHT=new Color(255,221,100);
     private static final Font VALUE=new Font(Font.SERIF,Font.BOLD,18);
     private static final BasicStroke EDGE=new BasicStroke(2);
-    private static final BufferedImage GUN=load("machine-gun");
-    private static final BufferedImage STANDARD=load("tower");
-    private static final BufferedImage MORTAR=loadArt("mortar");
-    private static final BufferedImage ARTILLERY=loadArt("artillery");
-    private static final BufferedImage RADAR=loadArt("radar_anti_air");
+    private static final ConcurrentHashMap<TowerType,BufferedImage> PORTRAITS=new ConcurrentHashMap<>();
+
+    private static final class StandardPanel {
+        static final BufferedImage IMAGE=loadPanel(false);
+    }
+
+    private static final class ScoutPanel {
+        static final BufferedImage IMAGE=loadPanel(true);
+    }
 
     private ReferenceTowerPopup() {}
 
-    // Calling this on the loader thread initializes the popup images before the first click.
-    static void prepare() {}
+    static void prepare() { prepare(List.of(TowerType.values())); }
+
+    static void prepare(List<TowerType> towers) {
+        for(TowerType type:towers) {
+            panel(type);
+            portrait(type);
+        }
+    }
 
     static Rectangle bounds(Rectangle panel,int x,int y,int w,int h) {
         return new Rectangle(panel.x+scale(x),panel.y+scale(y),scale(w),scale(h));
@@ -35,23 +48,25 @@ final class ReferenceTowerPopup {
 
     static void draw(Graphics2D g,Rectangle panel,Tower tower) {
         TowerType type=tower.getType();
-        g.drawImage(type==TowerType.MACHINE_GUN?GUN:STANDARD,panel.x,panel.y,null);
-        BufferedImage portrait=switch(type) {
-            case MORTAR_82 -> MORTAR;
-            case ARTILLERY_105 -> ARTILLERY;
-            case RADAR -> RADAR;
-            case MACHINE_GUN -> null;
-        };
-        if(portrait!=null) {
-            int x=panel.x+scale(160)-portrait.getWidth()/2;
-            int y=panel.y+scale(293)-portrait.getHeight();
-            g.drawImage(portrait,x,y,null);
-        }
+        g.drawImage(panel(type),panel.x,panel.y,null);
+        BufferedImage portrait=portrait(type);
+        int x=panel.x+scale(160)-portrait.getWidth()/2;
+        int y=panel.y+scale(293)-portrait.getHeight();
+        g.drawImage(portrait,x,y,null);
     }
 
     static void stats(Graphics2D g,Rectangle p,Tower tower) {
-        value(g,p,Integer.toString(tower.getDamage()),434,150);
-        value(g,p,Integer.toString((int)tower.getRange()),434,211);
+        String range=Integer.toString((int)tower.getRange());
+        TowerType type=tower.getType();
+        if(type.isScoutRadar()) {
+            TowerType.Level stats=type.stats(tower.getLevel());
+            value(g,p,UiPaint.seconds(stats.interval()),434,141);
+            value(g,p,range,434,182);
+            value(g,p,UiPaint.seconds(stats.detectionMemorySeconds()),434,223);
+        } else {
+            value(g,p,Integer.toString(tower.getDamage()),434,150);
+            value(g,p,range,434,211);
+        }
         value(g,p,tower.getHp()+"/"+tower.getMaxHp(),443,270);
         health(g,p,375,283,139,tower.getHp()/(double)tower.getMaxHp());
     }
@@ -99,14 +114,22 @@ final class ReferenceTowerPopup {
 
     private static int scale(int value) { return (int)Math.round(value*SCALE); }
 
-    private static BufferedImage load(String name) {
-        return resize(read("/resources/ui/tower/"+name+".png"),WIDTH,HEIGHT);
+    private static BufferedImage loadPanel(boolean scout) {
+        BufferedImage image=read("/resources/ui/towers/tower.png");
+        if(scout) {
+            Graphics2D g=image.createGraphics();
+            g.drawImage(read("/resources/ui/towers/scout-stats.png"),282,107,null);
+            g.dispose();
+        }
+        return resize(image,WIDTH,HEIGHT);
     }
 
-    private static BufferedImage loadArt(String name) {
-        BufferedImage source=read("/resources/models/"+name+".png");
-        double scale=Math.min(111.0/source.getWidth(),101.0/source.getHeight());
-        return resize(source,(int)Math.round(source.getWidth()*scale),(int)Math.round(source.getHeight()*scale));
+    private static BufferedImage panel(TowerType type) {
+        return type.isScoutRadar()?ScoutPanel.IMAGE:StandardPanel.IMAGE;
+    }
+
+    private static BufferedImage portrait(TowerType type) {
+        return PORTRAITS.computeIfAbsent(type,key->BattlefieldArt.popupPortrait(key,111,101));
     }
 
     private static BufferedImage read(String path) {

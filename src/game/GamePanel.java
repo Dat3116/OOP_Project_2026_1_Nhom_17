@@ -18,10 +18,19 @@ public final class GamePanel extends JPanel {
     private long previousTime,fpsStarted;
     private int paintedFrames,measuredFps;
     private transient BufferedImage background;
+    private transient BufferedImage frozenScene;
+    private transient BufferedImage menuScene;
     private GameState backgroundState;
+    private GameMap backgroundMap;
+    private GameState frozenState;
+    private GameState cachedMenuState;
+    private Game.Confirmation cachedMenuConfirmation;
     private transient Viewport viewport;
     private int cachedWidth=-1,cachedHeight=-1;
     private boolean cursorOverControl;
+    private GameState presentedState;
+    private boolean presentedFrozen;
+    private Game.Confirmation presentedConfirmation=Game.Confirmation.NONE;
 
     public GamePanel(Game game) {
         this.game=game;
@@ -55,6 +64,10 @@ public final class GamePanel extends JPanel {
             cachedHeight=getHeight();
             viewport=new Viewport(cachedWidth,cachedHeight);
             background=null;
+            frozenScene=null;
+            frozenState=null;
+            menuScene=null;
+            cachedMenuState=null;
         }
         return viewport;
     }
@@ -66,22 +79,44 @@ public final class GamePanel extends JPanel {
         double elapsed=Math.min((now-previousTime)/1_000_000_000.0,0.1);
         previousTime=now;
         game.update(elapsed);
-        game.updatePresentation(elapsed);
+        boolean uiChanged=game.updatePresentation(elapsed);
         audio.showScene(game.getState(),game.getCurrentMap()!=null);
+        refreshCursor();
+        var state=game.getState();
+        var confirmation=game.getConfirmation();
+        boolean frozen=game.isSceneFrozen();
+        if(uiChanged||state!=presentedState||confirmation!=presentedConfirmation
+            ||frozen!=presentedFrozen||(state==GameState.PLAYING&&!frozen)) repaint();
+        presentedState=state;
+        presentedConfirmation=confirmation;
+        presentedFrozen=frozen;
+    }
+
+    public void uiInputChanged() {
+        if(game.getState()!=GameState.PLAYING||game.isSceneFrozen()) {
+            refreshCursor();
+            repaint();
+        }
+    }
+
+    private void refreshCursor() {
         boolean hovered=game.isUiHovered();
         if(hovered!=cursorOverControl) {
             cursorOverControl=hovered;
             setCursor(Cursor.getPredefinedCursor(hovered?Cursor.HAND_CURSOR:Cursor.DEFAULT_CURSOR));
         }
-        repaint();
     }
 
     private void prepareBackground() {
         getViewport();
         GameState state=game.getCurrentMap()!=null?GameState.PLAYING
             :game.getState()==GameState.MAIN_MENU?GameState.MAIN_MENU:GameState.LEVEL_SELECT;
-        if(background!=null&&backgroundState==state) return;
+        GameMap currentMap=game.getCurrentMap();
+        if(background!=null&&backgroundState==state&&backgroundMap==currentMap) return;
         backgroundState=state;
+        backgroundMap=currentMap;
+        frozenState=null;
+        cachedMenuState=null;
         background=new BufferedImage(Math.max(1,getWidth()),Math.max(1,getHeight()),BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics=background.createGraphics();
         graphics.setColor(getBackground());
@@ -101,11 +136,33 @@ public final class GamePanel extends JPanel {
     @Override protected void paintComponent(Graphics graphics) {
         // The opaque cached background already covers the entire panel, including letterboxing.
         prepareBackground();
-        graphics.drawImage(background,0,0,null);
+        boolean frozen=game.isSceneFrozen();
+        BufferedImage scene=background;
+        if(frozen) {
+            if(frozenScene==null) frozenScene=new BufferedImage(background.getWidth(),background.getHeight(),BufferedImage.TYPE_INT_RGB);
+            if(frozenState!=game.getState()) {
+                Graphics2D snapshot=frozenScene.createGraphics();
+                snapshot.drawImage(background,0,0,null);
+                configure(snapshot);
+                getViewport().apply(snapshot);
+                game.renderScene(snapshot);
+                snapshot.dispose();
+                frozenState=game.getState();
+            }
+            scene=frozenScene;
+        } else {
+            frozenState=null;
+            if(game.getCurrentMap()==null) frozenScene=null;
+        }
+        boolean staticMenu=game.hasStableMenuBackdrop();
+        if(staticMenu) scene=menuBackdrop(scene);
+        else cachedMenuState=null;
+        graphics.drawImage(scene,0,0,null);
         Graphics2D layer=(Graphics2D)graphics.create();
         configure(layer);
         getViewport().apply(layer);
-        game.renderForeground(layer);
+        if(!frozen) game.renderScene(layer);
+        game.renderInterface(layer,!staticMenu);
         if(game.isDebug()) {
             layer.setFont(new Font(Font.SANS_SERIF,Font.BOLD,12));
             layer.setColor(new Color(19,28,23,225));
@@ -123,5 +180,22 @@ public final class GamePanel extends JPanel {
             paintedFrames=0;
             fpsStarted=now;
         }
+    }
+
+    private BufferedImage menuBackdrop(BufferedImage scene) {
+        GameState state=game.getState();
+        var confirmation=game.getConfirmation();
+        if(menuScene==null) menuScene=new BufferedImage(scene.getWidth(),scene.getHeight(),BufferedImage.TYPE_INT_RGB);
+        if(cachedMenuState!=state||cachedMenuConfirmation!=confirmation) {
+            Graphics2D canvas=menuScene.createGraphics();
+            canvas.drawImage(scene,0,0,null);
+            configure(canvas);
+            getViewport().apply(canvas);
+            game.renderMenuBackdrop(canvas);
+            canvas.dispose();
+            cachedMenuState=state;
+            cachedMenuConfirmation=confirmation;
+        }
+        return menuScene;
     }
 }

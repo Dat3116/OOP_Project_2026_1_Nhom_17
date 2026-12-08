@@ -1,5 +1,6 @@
 package game;
 
+import audio.AudioSettings;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
@@ -8,10 +9,10 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import map.AmbientEffects;
@@ -20,8 +21,9 @@ import map.MapManager;
 import map.MapRenderer;
 import map.TowerSlot;
 import ui.EngineUI;
-import ui.NightLighting;
-import ui.ReviewedArt;
+import ui.BattleHud;
+import render.NightLighting;
+import render.SpriteAssets;
 import ui.TutorialPanel;
 
 public final class Game {
@@ -57,7 +59,7 @@ public final class Game {
         if(!isConfirming()) return;
         confirmation=Confirmation.NONE;
         state=confirmationReturnState;
-        if(state==GameState.LOADING && artReady) startGame(pendingDifficulty);
+        beginPreparedBattle();
     }
     public void confirmAction() {
         requireEdt();
@@ -72,12 +74,14 @@ public final class Game {
     private TowerSlot hoveredSlot,selectedSlot;
     private Point2D.Double pointer;
     private boolean debug;
-    private Difficulty difficulty=Difficulty.NORMAL;
+    private BattleConfiguration battle=new BattleConfiguration(Difficulty.NORMAL,RiskConfiguration.NONE);
     private JFrame window;
     private GamePanel panel;
-    private SwingWorker<Void,Void> artLoader;
-    private Difficulty pendingDifficulty;
-    private boolean artReady;
+    private SwingWorker<Void,String> battleLoader;
+    private BattleConfiguration pendingBattle;
+    private final EnumSet<Difficulty> preparedModes=EnumSet.noneOf(Difficulty.class);
+    private String loadingText="";
+    private boolean loadingFailed;
 
     public Game(MapManager mapManager) {
         this(mapManager,new RecordStore());
@@ -87,7 +91,7 @@ public final class Game {
         this.mapManager=mapManager;
         this.records=records;
         modules.add(new DebugTools(this));
-        for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
+        ui.prepareDifficulty(this);
     }
 
     public void showWindow() {
@@ -112,7 +116,6 @@ public final class Game {
         });
         window.setVisible(true);
         panel.startLoop();
-        prepareBattlefield();
     }
 
     public int getEnemyCount() {
@@ -145,7 +148,10 @@ public final class Game {
     void clearSlotSelection() { selectedSlot=null; }
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
-    public Difficulty getDifficulty() { return difficulty; }
+    public Difficulty getDifficulty() { return battle.difficulty(); }
+    public BattleConfiguration getBattle() { return battle; }
+    public String getLoadingText() { return loadingText; }
+    public boolean hasLoadingFailed() { return loadingFailed; }
     public Point2D.Double getPointer() { return pointer==null?null:new Point2D.Double(pointer.x,pointer.y); }
 
     public void addModule(GameModule module) {
@@ -156,64 +162,106 @@ public final class Game {
     }
 
     public void startGame(Difficulty difficulty) {
-        GameMap map=mapManager.getMaps().get(0);
+        startGame(new BattleConfiguration(difficulty,RiskConfiguration.NONE));
+    }
+
+    public void startGame(BattleConfiguration configuration) {
         requireEdt();
-        this.difficulty=java.util.Objects.requireNonNull(difficulty);
+        GameMap map=mapManager.forDifficulty(configuration.difficulty());
         endSession();
+        mapRenderer.prepare(map);
+        ambient.start(map);
+        this.battle=configuration;
         currentMap=map;
         map.resetSlots();
         debug=false;
         records.clearLastRun();
         state=GameState.PLAYING;
         for(GameModule module:modules) module.onMapStarted(map);
-        tutorial.startMatch();
+        tutorial.startMatch(getDifficulty());
     }
 
     public void requestStartGame(Difficulty difficulty) {
-        requireEdt();
-        java.util.Objects.requireNonNull(difficulty);
-        if(artReady) {
-            startGame(difficulty);
-            return;
-        }
-        pendingDifficulty=difficulty;
-        endSession();
-        state=GameState.LOADING;
-        prepareBattlefield();
+        requestStartGame(new BattleConfiguration(difficulty,RiskConfiguration.NONE));
     }
 
-    private void prepareBattlefield() {
-        if(artReady||artLoader!=null) return;
-        artLoader=new SwingWorker<>() {
+    public void requestStartGame(BattleConfiguration configuration) {
+        requireEdt();
+        java.util.Objects.requireNonNull(configuration);
+        if(state==GameState.LOADING&&pendingBattle!=null&&!loadingFailed) return;
+        if(preparedModes.contains(configuration.difficulty())) {
+            startGame(configuration);
+            return;
+        }
+        endSession();
+        pendingBattle=configuration;
+        loadingFailed=false;
+        loadingText="Đang tải bản đồ…";
+        state=GameState.LOADING;
+        preparePendingBattle();
+    }
+
+    private void preparePendingBattle() {
+        if(state!=GameState.LOADING||pendingBattle==null||battleLoader!=null) return;
+        if(beginPreparedBattle()) return;
+        if(preparedModes.contains(pendingBattle.difficulty())) return;
+        BattleConfiguration request=pendingBattle;
+        battleLoader=new SwingWorker<>() {
             @Override protected Void doInBackground() {
-                ReviewedArt.prepareBattlefield();
-                NightLighting.prepare();
+                GameMap map=mapManager.forDifficulty(request.difficulty());
+                publish("Đang chuẩn bị trận địa…");
+                mapRenderer.preload(map);
+                publish("Đang chuẩn bị lực lượng…");
+                boolean easy=request.difficulty()==Difficulty.EASY;
+                if(easy) SpriteAssets.prepareEasyBattlefield();
+                else SpriteAssets.prepareBattlefield();
+                publish("Đang chuẩn bị hiệu ứng…");
+                if(!easy) NightLighting.prepare();
+                if(easy) BattleHud.prepareArtwork(request.availableTowers());
+                else BattleHud.prepareArtwork();
+                AmbientEffects.prepare(map);
                 return null;
             }
 
+            @Override protected void process(List<String> stages) {
+                if(pendingBattle==request&&!loadingFailed) loadingText=stages.get(stages.size()-1);
+            }
+
             @Override protected void done() {
-                artLoader=null;
+                battleLoader=null;
                 if(window!=null&&!window.isDisplayable()) return;
                 try {
                     get();
-                    artReady=true;
+                    preparedModes.add(request.difficulty());
                 } catch(InterruptedException error) {
                     Thread.currentThread().interrupt();
                     return;
                 } catch(ExecutionException error) {
                     System.err.println("Không tải được tài nguyên trận đấu: "+error.getCause());
-                    if(state==GameState.LOADING) {
-                        showLevelSelect();
-                        JOptionPane.showMessageDialog(window,
-                            "Không tải được tài nguyên trận đấu. Hãy kiểm tra lại tệp game.",
-                            "Thủ Thành",JOptionPane.ERROR_MESSAGE);
+                    if(pendingBattle==request) {
+                        loadingFailed=true;
+                        loadingText="Không thể tải trận địa. Hãy kiểm tra lại tệp game.";
+                        return;
                     }
-                    return;
                 }
-                if(state==GameState.LOADING && !isConfirming()) startGame(pendingDifficulty);
+                preparePendingBattle();
             }
         };
-        artLoader.execute();
+        battleLoader.execute();
+    }
+
+    private boolean beginPreparedBattle() {
+        if(state!=GameState.LOADING||isConfirming()||pendingBattle==null
+            ||!preparedModes.contains(pendingBattle.difficulty())) return false;
+        startGame(pendingBattle);
+        return true;
+    }
+
+    public void cancelLoading() {
+        requireEdt();
+        if(state!=GameState.LOADING) return;
+        if(pendingBattle!=null&&pendingBattle.difficulty()==Difficulty.CUSTOM) showRiskSelect();
+        else showLevelSelect();
     }
 
     public void finishGame(GameState result) {
@@ -232,6 +280,12 @@ public final class Game {
         requireEdt();
         endSession();
         state=GameState.LEVEL_SELECT;
+    }
+
+    public void showRiskSelect() {
+        requireEdt();
+        endSession();
+        state=GameState.RISK_SELECT;
     }
 
     public void showMainMenu() {
@@ -262,12 +316,14 @@ public final class Game {
         panel.bindKey(keyCode);
     }
 
-    public void updatePresentation(double seconds) {
+    public boolean updatePresentation(double seconds) {
         if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&state==GameState.PLAYING&&currentMap!=null&&!tutorial.isOpen())
             ambient.update(seconds);
         mapRenderer.updateEffects(seconds,hoveredSlot,selectedSlot);
-        ui.update(seconds,this);
+        return ui.update(seconds,this);
     }
+
+    void setAmbientNight(double darkness) { ambient.setNight(darkness); }
 
     public boolean isUiHovered() {
         if(!tutorialVisible()) return ui.isHovered();
@@ -285,7 +341,7 @@ public final class Game {
     }
 
     public void renderBackground(Graphics2D graphics) {
-        if(currentMap!=null) mapRenderer.drawPreview(graphics,currentMap,0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        if(currentMap!=null) mapRenderer.drawPreview(graphics,0,0,GameMap.WIDTH,GameMap.HEIGHT);
         else ui.drawBackground(graphics,this);
     }
 
@@ -305,14 +361,20 @@ public final class Game {
     }
 
     public void renderForeground(Graphics2D g) {
+        renderScene(g);
+        renderInterface(g,true);
+    }
+
+    boolean isSceneFrozen() { return currentMap!=null&&(state!=GameState.PLAYING||tutorialVisible()); }
+
+    void renderScene(Graphics2D g) {
         if(currentMap!=null) {
+            ambient.draw(g,mapRenderer);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();
                 module.renderGround(layer);
                 layer.dispose();
             }
-            if(currentMap.getId().equals("dien-bien"))
-                ambient.draw(g,mapRenderer);
             mapRenderer.drawOverlay(g,currentMap,debug);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();
@@ -325,9 +387,18 @@ public final class Game {
                 layer.dispose();
             }
         }
-        ui.draw(g,this);
+    }
+
+    boolean hasStableMenuBackdrop() {
+        return (isConfirming()||state!=GameState.PLAYING&&state!=GameState.MAIN_MENU)&&ui.hasStableBackdrop(this);
+    }
+
+    void renderMenuBackdrop(Graphics2D g) { ui.draw(g,this,true,false); }
+
+    void renderInterface(Graphics2D g,boolean backdrop) {
+        ui.draw(g,this,backdrop,true);
         if(tutorialVisible()) {
-            if(tutorial.isReferenceOpen()) tutorialPanel.reference(g);
+            if(tutorial.isReferenceOpen()) tutorialPanel.reference(g,battle);
             else {
                 Tutorial.Tip tip=tutorial.active();
                 tutorialPanel.tip(g,tip.title(),tip.lines(),pointer);
@@ -339,7 +410,7 @@ public final class Game {
         requireEdt();
         pointer=point==null?null:new Point2D.Double(point.x,point.y);
         hoveredSlot=state==GameState.PLAYING&&!tutorial.isOpen()?currentMap.findSlot(point):null;
-        ui.movePointer(tutorialVisible()?null:point);
+        ui.movePointer(this,tutorialVisible()?null:point);
     }
 
     public void click(Point2D.Double point,int button) {
@@ -396,7 +467,8 @@ public final class Game {
             if(state==GameState.PLAYING) pause();
             else if(state==GameState.PAUSED) resume();
             else if(state==GameState.LEVEL_SELECT) showMainMenu();
-            else if(state==GameState.LOADING) showLevelSelect();
+            else if(state==GameState.RISK_SELECT) showLevelSelect();
+            else if(state==GameState.LOADING) cancelLoading();
             else if(state==GameState.SETTINGS) closeSettings();
             return;
         }
@@ -408,6 +480,7 @@ public final class Game {
     private boolean tutorialVisible() { return state==GameState.PLAYING&&!isConfirming()&&tutorial.isOpen(); }
 
     private void endSession() {
+        pendingBattle=null;
         tutorial.clearOverlay();
         tutorialPointerCaptured=false;
         if(currentMap!=null) {
@@ -417,7 +490,7 @@ public final class Game {
         currentMap=null;
         selectedSlot=null;
         mapRenderer.resetEffects();
-        ambient.reset();
+        ambient.start(null);
         hoveredSlot=null;
         pointer=null;
     }

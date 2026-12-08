@@ -1,5 +1,6 @@
 package game;
 
+import entities.TowerType;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.EnumSet;
@@ -14,15 +15,23 @@ final class Tutorial {
     enum Tip {
         WELCOME("Chào chỉ huy!",
             "Chặn địch trước khi chúng đến căn cứ. Mỗi địch lọt qua làm căn cứ mất 1 máu.",
-            "Bấm vào bệ trống rồi chọn tháp bằng chuột hoặc phím 1–4.",
+            "Bấm vào bệ trống rồi chọn tháp bằng chuột hoặc phím 1-5.",
             "Đợt 1 có bộ binh và trinh sát. Trung liên bắn nhanh, phù hợp để mở đầu."),
+        EASY_WELCOME("Phòng thủ rừng tre",
+            "Địch theo một tuyến đường đến căn cứ. Mỗi tên lọt qua làm căn cứ mất 1 máu.",
+            "Bấm bệ trống rồi chọn Trung liên (1) hoặc Cối 82 mm (2). Trận đấu diễn ra ban ngày.",
+            "Trung liên phù hợp với bộ binh. Dùng cối khi địch đi thành cụm hoặc khi gặp Jeep."),
         LEAK("Địch đã lọt vào căn cứ",
             "Căn cứ hết máu thì trận đấu kết thúc.",
-            "Đặt tháp ở đoạn đường chung để kiểm soát cả hai luồng địch."),
-        WAVE_2("Sắp tới: Xe Jeep và lính tinh nhuệ",
-            "Trung liên gây ít sát thương lên Jeep. Cối 82 mm nổ lan và ưu tiên Jeep.",
-            "Vòng đỏ là vùng mù của cối: địch quá gần sẽ không bị bắn.",
-            "Chọn tháp rồi bấm Nâng cấp hoặc phím U để tăng sức mạnh."),
+            "Đặt tháp gần đoạn đường dẫn vào căn cứ để chặn địch lọt qua."),
+        WAVE_2("Đợt 2: Phòng thủ ban đêm",
+            "Dùng Cối 82 mm để đánh Jeep. Vòng đỏ là vùng mù ở cự ly gần.",
+            "Ban đêm, hỏa lực mặt đất tự phát hiện địch trong vòng trong. Vòng ngoài là tầm bắn tối đa.",
+            "Radar trinh sát (5) đánh dấu tạm thời trong quạt "+TowerType.SCOUT_SCAN_DEGREES+"°. Nâng cấp để giữ dấu lâu hơn. Địch cần được quét lại để gia hạn dấu.",
+            "Radar phòng không (4) bắn máy bay với toàn bộ tầm bắn cả ngày lẫn đêm."),
+        EASY_WAVE_2("Đợt 2: Chặn xe Jeep",
+            "Jeep nhanh và có thể bắn trả. Dùng Cối 82 mm ở đoạn có nhiều địch đi qua.",
+            "Bấm vào tháp để nâng cấp, sửa hoặc bán."),
         DAMAGED("Tháp đang bị hư hại",
             "Thanh máu xuất hiện dưới tháp. Tháp hết máu sẽ bị phá hủy.",
             "Chọn tháp rồi bấm Sửa để hồi đầy máu bằng vàng."),
@@ -48,9 +57,11 @@ final class Tutorial {
     private Tip active;
     private boolean disabled;
     private boolean referenceOpen;
+    private Difficulty difficulty=Difficulty.NORMAL;
 
-    void startMatch() {
+    void startMatch(Difficulty difficulty) {
         clearOverlay();
+        this.difficulty=difficulty;
         trigger(Tip.WELCOME);
     }
 
@@ -61,6 +72,11 @@ final class Tutorial {
     }
 
     void trigger(Tip tip) {
+        if(difficulty==Difficulty.EASY) {
+            if(tip==Tip.WELCOME) tip=Tip.EASY_WELCOME;
+            if(tip==Tip.WAVE_2) tip=Tip.EASY_WAVE_2;
+            if(tip==Tip.WAVE_3) return;
+        }
         if(disabled||!seen.add(tip)) return;
         if(active==null) active=tip;
         else queue.addLast(tip);

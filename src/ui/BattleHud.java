@@ -7,12 +7,17 @@ import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.util.List;
 import java.util.function.Function;
 import map.GameMap;
+import render.BattlefieldArt;
 
 /** Renders the HUD and provides hit regions for the currently displayed tower panel. */
 public final class BattleHud {
     public enum Action { NONE, CLOSE, UPGRADE, SELL, CANCEL_BUILD, REPAIR }
+
+    public static void prepareArtwork() { ReferenceTowerPopup.prepare(); }
+    public static void prepareArtwork(java.util.List<TowerType> towers) { ReferenceTowerPopup.prepare(towers); }
 
     private static final TowerType[] TYPES=TowerType.values();
     private static final int PANEL_WIDTH=ReferenceTowerPopup.WIDTH,PANEL_HEIGHT=ReferenceTowerPopup.HEIGHT;
@@ -46,6 +51,7 @@ public final class BattleHud {
     private long pressedUntil;
     private final java.awt.image.BufferedImage parchment=PaintedSkin.panel(PANEL_WIDTH,PANEL_HEIGHT);
     private final Ellipse2D.Double[] cards=new Ellipse2D.Double[TYPES.length];
+    private List<TowerType> available=List.of(TYPES);
     private final Ellipse2D.Double wheelClose=new Ellipse2D.Double(0,0,35,35);
     private final Rectangle caption=new Rectangle(0,0,328,51);
     private int wheelX,wheelY,slotX,slotY;
@@ -54,7 +60,8 @@ public final class BattleHud {
         for(int i=0;i<cards.length;i++) cards[i]=new Ellipse2D.Double();
     }
 
-    public void anchor(Point2D point) {
+    public void anchor(Point2D point,List<TowerType> availableTowers) {
+        available=availableTowers;
         int px=(int)Math.round(point.getX()),py=(int)Math.round(point.getY());
         int gap=55;
         int x=px+PANEL_WIDTH+gap+12<=GameMap.WIDTH?px+gap:px-PANEL_WIDTH-gap;
@@ -69,13 +76,15 @@ public final class BattleHud {
         slotY=py;
         int center=px<960?px+156:px-156;
         wheelX=Math.max(177,Math.min(GameMap.WIDTH-177,center));
-        wheelY=Math.max(274,Math.min(GameMap.HEIGHT-148,py-13));
-        caption.setLocation(wheelX-164,wheelY+97);
+        wheelY=Math.max(228,Math.min(GameMap.HEIGHT-170,py-13));
+        caption.setLocation(wheelX-164,wheelY+(available.size()==2?57:110));
         wheelClose.setFrame(wheelX-17.5,wheelY-17.5,35,35);
-        for(int i=0;i<cards.length;i++) {
-            int cardX=wheelX+(i%2==0?-54:54);
-            int cardY=wheelY+(i<2?-46:46);
-            cards[i].setFrame(cardX-33,cardY-33,66,66);
+        for(int i=0;i<available.size();i++) {
+            double firstAngle=available.size()==2?Math.PI:-Math.PI/2;
+            double angle=firstAngle+i*2*Math.PI/available.size();
+            int cardX=wheelX+(int)Math.round(87*Math.cos(angle));
+            int cardY=wheelY+(int)Math.round(77*Math.sin(angle));
+            cards[available.get(i).ordinal()].setFrame(cardX-33,cardY-33,66,66);
         }
     }
 
@@ -87,10 +96,10 @@ public final class BattleHud {
 
     public TowerType towerAt(Point2D pointer) {
         if(pointer==null) return null;
-        for(int i=0;i<cards.length;i++) {
-            Ellipse2D card=cards[i];
+        for(TowerType type:available) {
+            Ellipse2D card=cards[type.ordinal()];
             double dx=pointer.getX()-card.getCenterX(),dy=pointer.getY()-card.getCenterY();
-            if(card.contains(pointer)||Math.abs(dx)<=24&&dy>=20&&dy<=38) return TYPES[i];
+            if(card.contains(pointer)||Math.abs(dx)<=24&&dy>=20&&dy<=38) return type;
         }
         return null;
     }
@@ -128,7 +137,7 @@ public final class BattleHud {
         separator(g,303);
 
         text(g,"Đợt "+wave+" / "+total,320,39,HEAD,LIGHT);
-        String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; };
+        String mode=difficulty.label();
         text(g,mode,435,39,COPY,DIM);
         bar(g,320,50,109,8,spawned/(double)goal,WHEAT);
         text(g,spawned+" / "+goal,437,58,SMALL,DIM);
@@ -162,7 +171,7 @@ public final class BattleHud {
     public void buildMenu(Graphics2D g,Point2D pointer,Function<TowerType,String> problem,
                           Function<TowerType,String> quota,String capacity) {
         TowerType hovered=towerAt(pointer);
-        String detail=capacity.isEmpty()?"Chọn bằng chuột hoặc phím 1–4.":capacity;
+        String detail=capacity.isEmpty()?(available.size()==2?"Chọn bằng chuột hoặc phím 1–2.":"Chọn bằng chuột hoặc phím số."):capacity;
         String heading="Xây công trình";
         g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,10,new float[]{3,5},0));
         g.setColor(BRASS);
@@ -170,11 +179,12 @@ public final class BattleHud {
         g.drawLine(fromX,slotY,wheelX,wheelY);
         g.setStroke(new BasicStroke(1f));
         g.setColor(new Color(36,31,22,215));
-        g.fillOval(wheelX-110,wheelY-86,220,172);
+        int wheelHeight=available.size()==2?101:222;
+        g.fillOval(wheelX-121,wheelY-wheelHeight/2,242,wheelHeight);
         g.setColor(DARK_BRASS);
-        g.drawOval(wheelX-110,wheelY-86,220,172);
-        for(int i=0;i<cards.length;i++) {
-            TowerType type=TYPES[i];
+        g.drawOval(wheelX-121,wheelY-wheelHeight/2,242,wheelHeight);
+        for(TowerType type:available) {
+            int i=type.ordinal();
             var b=cards[i];
             int x=(int)b.getCenterX(),y=(int)b.getCenterY();
             String reason=problem.apply(type);
@@ -198,6 +208,8 @@ public final class BattleHud {
                 String limit=quota.apply(type);
                 heading=type.getDisplayName()+(limit.isEmpty()?"":"  ·  "+limit);
                 if(reason!=null) detail=reason;
+                else if(type.isScoutRadar()) detail="Tầm "+(int)type.getRange()+"  ·  Quạt "+TowerType.SCOUT_SCAN_DEGREES+
+                    "°  ·  Dấu "+UiPaint.seconds(type.stats(1).detectionMemorySeconds())+"  ·  Xây "+type.getBuildSeconds()+" s";
                 else if(type.targetsAir()) detail="Tên lửa đánh máy bay  ·  Tầm "+(int)type.getRange();
                 else detail="Sát thương "+type.getDamage()+"  ·  Tầm "+(int)type.getRange()+"  ·  Xây "+type.getBuildSeconds()+" giây";
             }

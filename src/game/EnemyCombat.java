@@ -14,9 +14,9 @@ import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import map.GameMap;
 import map.GroundRange;
-import ui.BattlefieldArt;
-import ui.AirRaidEffects;
-import ui.ReviewedArt;
+import render.BattlefieldArt;
+import render.AirRaidEffects;
+import render.SpriteAssets;
 
 final class EnemyCombat {
     static final double TANK_MIN_RANGE=38;
@@ -91,19 +91,22 @@ final class EnemyCombat {
         return false;
     }
 
-    void update(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
-        updateAircraft(seconds,time,towers,enemies);
+    void resolveAttacks(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
+        resolveAirRaids(time,towers);
         counterFire(seconds,time,enemies,towers);
         resolveCounterShots(time);
     }
 
-    private void updateAircraft(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
+    void moveAircraft(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
         for(Enemy enemy:enemies) {
             if(enemy instanceof PatrolAircraft plane) {
                 plane.fly(seconds,time-seconds,()->planPass(towers),
                     drop->airRaids.add(new AirRaid(drop,plane.getAttackDamage())));
             }
         }
+    }
+
+    private void resolveAirRaids(double time,Iterable<Tower> towers) {
         for(AirRaid raid:airRaids) {
             double age=time-raid.drop.releaseTime();
             if(raid.impacted||age<PatrolAircraft.BOMB_FALL_SECONDS) continue;
@@ -235,12 +238,12 @@ final class EnemyCombat {
     void drawEffects(Graphics2D g,double time) {
         for(CounterShot shot:shots) {
             double age=time-shot.time;
-            var effect=shot.tank?ReviewedArt.Effect.TANK:ReviewedArt.Effect.TRACER;
+            var effect=shot.tank?SpriteAssets.Effect.TANK:SpriteAssets.Effect.TRACER;
             if(age<shot.travel) {
                 double t=age/shot.travel,dx=shot.targetX-shot.x,dy=shot.targetY-shot.y;
-                ReviewedArt.projectile(g,effect,shot.x+dx*t,shot.y+dy*t,Math.atan2(dy,dx));
+                SpriteAssets.projectile(g,effect,shot.x+dx*t,shot.y+dy*t,Math.atan2(dy,dx));
             } else {
-                ReviewedArt.impact(g,effect,shot.targetX,shot.targetY,(age-shot.travel)/shot.effectTime());
+                SpriteAssets.impact(g,effect,shot.targetX,shot.targetY,(age-shot.travel)/shot.effectTime());
             }
         }
         for(AirRaid raid:airRaids) AirRaidEffects.draw(g,raid.drop,time);

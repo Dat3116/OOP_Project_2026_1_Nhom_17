@@ -13,7 +13,9 @@
     </properties>
 
     <build>
+        <directory>${project.basedir}/target/maven</directory>
         <sourceDirectory>src</sourceDirectory>
+        <testSourceDirectory>tests</testSourceDirectory>
         <resources>
             <resource>
                 <directory>src</directory>

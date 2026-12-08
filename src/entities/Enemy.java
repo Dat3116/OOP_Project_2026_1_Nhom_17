@@ -20,6 +20,8 @@ public class Enemy {
     private double distance;
     private int hp;
     private boolean reachedEnd;
+    private double detectedUntil;
+    private double scanStartX=Double.NaN,scanStartY=Double.NaN;
 
     public record Modifiers(double health,double speed,double damage) {
         public static final Modifiers BASE=new Modifiers(1,1,1);
@@ -91,6 +93,22 @@ public class Enemy {
         return hp <= 0;
     }
 
+    public boolean isRadarDetected(double simulationTime) {
+        return simulationTime<detectedUntil;
+    }
+
+    void markRadarDetected(double until) {
+        if(until>detectedUntil) detectedUntil=until;
+    }
+
+    public void rememberScanPosition() {
+        scanStartX=getX();
+        scanStartY=getY();
+    }
+
+    double scanStartX() { return Double.isNaN(scanStartX)?getX():scanStartX; }
+    double scanStartY() { return Double.isNaN(scanStartY)?getY():scanStartY; }
+
     public EnemyType getType() {
         return type;
     }
@@ -101,6 +119,10 @@ public class Enemy {
 
     public double getY() {
         return y;
+    }
+
+    public double getAltitude() {
+        return type.isAirborne()?PatrolAircraft.ALTITUDE:0;
     }
 
     public int getHp() {

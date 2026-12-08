@@ -1,7 +1,6 @@
 package entities;
 
 import java.util.List;
-import map.GroundRange;
 
 public final class Projectile {
     private static final double HIT_RADIUS = 12;
@@ -14,6 +13,7 @@ public final class Projectile {
     private final int damage;
     private final double speed;
     private final double splashRadius;
+    private final double shockwaveRadius;
     private final TowerType type;
     private double heading, previousTargetX, missileAge;
     private boolean impacted;
@@ -30,8 +30,10 @@ public final class Projectile {
         this.target = target;
         this.damage = damage;
         this.speed = speed;
-        this.splashRadius = splashRadius;
         this.type = type;
+        ExplosionProfile explosion=type.explosionProfile();
+        this.splashRadius=explosion==null?0:splashRadius;
+        shockwaveRadius=explosion==null?0:explosion.shockwaveRadius(splashRadius);
         if (type.targetsAir()) {
             previousTargetX = target.getX();
             heading = Math.atan2(getTargetY() - y, previousTargetX - x);
@@ -51,7 +53,7 @@ public final class Projectile {
     }
 
     public double getTargetY() {
-        return target.getY()-(type.targetsAir()?PatrolAircraft.ALTITUDE:0);
+        return target.getY()-target.getAltitude();
     }
 
     public double getHeading() {
@@ -66,6 +68,10 @@ public final class Projectile {
         return splashRadius;
     }
 
+    public double getShockwaveRadius() {
+        return shockwaveRadius;
+    }
+
     public boolean hasImpacted() { return impacted; }
 
     public boolean update(double deltaTime) {
@@ -73,13 +79,17 @@ public final class Projectile {
     }
 
     public boolean update(double deltaTime, List<Enemy> enemies) {
+        return update(deltaTime,enemies,1);
+    }
+
+    public boolean update(double deltaTime,List<Enemy> enemies,double secondaryDamageScale) {
         if (!Double.isFinite(deltaTime) || deltaTime < 0) {
             throw new IllegalArgumentException("Invalid time");
         }
         if (enemies == null) {
             throw new IllegalArgumentException("Enemies must not be null");
         }
-        if (target.hasReachedEnd()||target.isDead()&&splashRadius==0) {
+        if (impacted||target.hasReachedEnd()||target.isDead()&&splashRadius==0) {
             return true;
         }
         if (type.targetsAir()) {
@@ -91,15 +101,8 @@ public final class Projectile {
         double distance = Math.hypot(dx, dy);
         double travel = speed * deltaTime;
         if (distance <= travel + HIT_RADIUS) {
-            impacted=true;
-            target.takeDamage(type.damageAgainst(target.getType(),damage));
-            if (splashRadius > 0) {
-                for (Enemy enemy : enemies) {
-                    if (enemy!=target&&!enemy.isDead()&&!enemy.hasReachedEnd()) {
-                        enemy.takeDamage(splashDamage(type,damage,splashRadius,target,enemy));
-                    }
-                }
-            }
+            hitTarget();
+            if(splashRadius>0) applyExplosion(enemies,secondaryDamageScale);
             return true;
         }
         if (distance > 0) {
@@ -109,11 +112,18 @@ public final class Projectile {
         return false;
     }
 
-    static int splashDamage(TowerType type,int damage,double radius,Enemy center,Enemy enemy) {
-        double distance=GroundRange.distanceSquared(enemy.getX()-center.getX(),enemy.getY()-center.getY());
-        if(distance>radius*radius) return 0;
-        double fraction=Math.sqrt(distance)/radius;
-        return type.damageAgainst(enemy.getType(),damage*(.80-.32*fraction));
+    private void hitTarget() {
+        impacted=true;
+        if(!target.isDead()) target.takeDamage(type.damageAgainst(target.getType(),damage));
+    }
+
+    private void applyExplosion(List<Enemy> enemies,double damageScale) {
+        ExplosionProfile explosion=type.explosionProfile();
+        for(Enemy enemy:enemies) {
+            if(enemy==target||enemy.isDead()||enemy.hasReachedEnd()) continue;
+            int secondaryDamage=explosion.secondaryDamage(damage,splashRadius,shockwaveRadius,target,enemy,damageScale);
+            if(secondaryDamage>0) enemy.takeDamage(secondaryDamage);
+        }
     }
 
     private boolean updateMissile(double deltaTime) {
@@ -137,8 +147,7 @@ public final class Projectile {
         double travel = speed * step;
         double closest = Math.max(0, Math.min(travel, dx * vx + dy * vy));
         if (Math.hypot(dx - vx * closest, dy - vy * closest) <= HIT_RADIUS) {
-            impacted=true;
-            target.takeDamage(type.damageAgainst(target.getType(),damage));
+            hitTarget();
             return true;
         }
         x += vx * travel;

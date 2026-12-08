@@ -11,7 +11,11 @@ import java.awt.BasicStroke;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.MultipleGradientPaint;
 import java.awt.Point;
+import java.awt.RadialGradientPaint;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
@@ -28,14 +32,21 @@ import java.util.Map;
 import map.GameMap;
 import map.Path;
 import map.TowerSlot;
-import ui.BattlefieldArt;
-import ui.NightLighting;
-import ui.ReviewedArt;
+import render.BattlefieldArt;
+import render.NightLighting;
+import render.SpriteAssets;
 import ui.BattleHud;
+import render.ShellImpactEffects;
 
 public final class CombatModule implements GameModule {
     private static final Color RANGE_FILL=new Color(163,192,101,41);
     private static final Color RANGE_EDGE=new Color(212,226,151,164);
+    private static final Color MAX_RANGE_EDGE=new Color(212,226,151,94);
+    private static final float[] SCAN_FADE_STOPS={0,.62f,1};
+    private static final Color[] SCAN_FADE_COLORS={
+        new Color(238,199,120,62),new Color(236,207,139,50),new Color(228,209,147,29)
+    };
+    private static final double SCAN_HALF_DEGREES=Math.toDegrees(Tower.SCAN_HALF_ANGLE);
     private static final Color BLIND_FILL=new Color(179,96,67,40);
     private static final Color BLIND_EDGE=new Color(237,140,94,215);
     private static final Color RAIL=new Color(39,39,27,228);
@@ -57,6 +68,8 @@ public final class CombatModule implements GameModule {
     private final BattleHud hud=new BattleHud();
     private final NightLighting lighting=new NightLighting();
     private final Ellipse2D.Double rangeOverlay=new Ellipse2D.Double();
+    private final Arc2D.Double scanSector=new Arc2D.Double(Arc2D.PIE);
+    private RadialGradientPaint scanPaint;
     private final Ellipse2D.Double blindRange=new Ellipse2D.Double();
     private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
@@ -66,6 +79,7 @@ public final class CombatModule implements GameModule {
     private final Map<Enemy,Double> headings=new IdentityHashMap<>();
     private final Map<Enemy,Double> hitAt=new IdentityHashMap<>();
     private final ArrayDeque<Impact> impacts=new ArrayDeque<>();
+    private final ShellImpactEffects shellEffects=new ShellImpactEffects();
     private final List<WorldLayer> worldLayers=new ArrayList<>();
     private GameMap map;
     private Tower selectedTower;
@@ -76,7 +90,10 @@ public final class CombatModule implements GameModule {
     private int kills;
     private int spawned;
     private int wave;
-    private int spawnedThisWave;
+    private int spawnedThisWave,groundSpawnedThisWave;
+    private int maxBaseHealth;
+    private RiskConfiguration risk=RiskConfiguration.NONE;
+    private double splashDamageScale=1;
     private double spawnTimer;
     private double intermissionTimer;
     private boolean waveRewardPaid;
@@ -84,7 +101,7 @@ public final class CombatModule implements GameModule {
     private double firstWaveCountdown;
     private String message = "";
 
-    private record Impact(double x,double y,TowerType type,double time) {}
+    private record Impact(double x,double y,TowerType type,double time,double blastRadius,double shockRadius) {}
     private record WorldLayer(double x,double y,Tower tower,Construction build,Enemy enemy) {}
     private static final class Aim {
         private double angle=-2.55;
@@ -130,14 +147,18 @@ public final class CombatModule implements GameModule {
         visualTime=0;
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
-        gold=balance.gold();
-        baseHealth=balance.baseHp();
+        risk=game.getBattle().risk();
+        splashDamageScale=risk.multiplier(RiskConfiguration.Condition.SPLASH);
+        gold=risk.apply(RiskConfiguration.Condition.START_GOLD,balance.gold());
+        maxBaseHealth=risk.apply(RiskConfiguration.Condition.BASE_HEALTH,balance.baseHp());
+        baseHealth=maxBaseHealth;
         kills = 0;
         spawned = 0;
         wave = 1;
         nightFactor=0;
         game.getAudioSettings().getPlayback().startBattleMusic();
         spawnedThisWave = 0;
+        groundSpawnedThisWave=0;
         spawnTimer = 0;
         intermissionTimer = 0;
         firstWaveCountdown=balance.firstWaveDelay();
@@ -176,7 +197,7 @@ public final class CombatModule implements GameModule {
     }
 
     @Override public void onMatchFinished(GameState result) {
-        game.getRecords().record(game.getDifficulty(),result==GameState.VICTORY,wave,TOTAL_WAVES,kills,baseHealth,gold);
+        game.getRecords().record(game.getBattle(),result==GameState.VICTORY,wave,TOTAL_WAVES,kills,baseHealth,gold);
     }
 
     @Override
@@ -193,26 +214,27 @@ public final class CombatModule implements GameModule {
         }
 
         visualTime+=deltaSeconds;
-        nightFactor=nextNightFactor(nightFactor,wave,deltaSeconds);
+        if(game.getDifficulty().hasNight()) nightFactor=nextNightFactor(nightFactor,wave,deltaSeconds);
+        game.setAmbientNight(nightFactor);
         while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
             impacts.removeFirst();
         }
         hitAt.values().removeIf(time->visualTime-time>.16);
-        updateConstructions(deltaSeconds);
         firstWaveCountdown = Math.max(0, firstWaveCountdown - deltaSeconds);
 
-        CombatBalance.Wave lineup=CombatBalance.wave(wave);
+        CombatBalance.Wave lineup=CombatBalance.wave(game.getDifficulty(),wave);
         int waveEnemyLimit=lineup.spawns().size();
         if (firstWaveCountdown == 0 && spawnedThisWave < waveEnemyLimit) {
             spawnTimer -= deltaSeconds;
             while (spawnTimer <= 0 && spawnedThisWave < waveEnemyLimit) {
                 CombatBalance.Spawn spawn=lineup.spawns().get(spawnedThisWave);
-                spawnEnemy(spawn.type(),lineup.modifiers(balance,wave));
+                spawnEnemy(spawn.type(),lineup.modifiers(balance,wave,risk));
                 spawnTimer+=spawn.delayAfter()*balance.spawnPace();
             }
         }
 
         for (Enemy enemy : enemies) {
+            enemy.rememberScanPosition();
             if(enemy instanceof PatrolAircraft) continue;
             double oldX=enemy.getX(),oldY=enemy.getY();
             enemy.update(deltaSeconds);
@@ -221,6 +243,7 @@ public final class CombatModule implements GameModule {
                 headings.put(enemy,Math.atan2(dy,dx));
             }
         }
+        enemyCombat.moveAircraft(deltaSeconds,visualTime,towers.values(),enemies);
         Iterator<Enemy> enemyIterator = enemies.iterator();
         while (enemyIterator.hasNext()) {
             Enemy enemy = enemyIterator.next();
@@ -233,10 +256,17 @@ public final class CombatModule implements GameModule {
             }
         }
 
+        for(Tower tower:towers.values()) if(tower.getType().isScoutRadar()) {
+            Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+            tower.scan(deltaSeconds,visualTime,enemies,origin);
+        }
+        updateConstructions(deltaSeconds);
+        boolean night=isNight();
         for (Tower tower : towers.values()) {
+            if(tower.getType().isScoutRadar()||tower.getHp()<=0) continue;
             Aim aim=aims.computeIfAbsent(tower,unused->new Aim());
             Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
-            Enemy tracking=tower.targetInRange(enemies,origin);
+            Enemy tracking=tower.targetInRange(enemies,origin,night,visualTime);
             Point2D launch=origin;
             double targetAngle=aim.angle;
             if(tracking!=null) {
@@ -247,7 +277,7 @@ public final class CombatModule implements GameModule {
                     launch=new Point2D.Double(origin.getX()+muzzle.x,origin.getY()+muzzle.y);
                 }
             }
-            Projectile projectile=tower.fire(deltaSeconds,tracking,launch);
+            Projectile projectile=tower.fire(deltaSeconds,tracking,launch,origin,night,visualTime);
             if (projectile != null) {
                 projectiles.add(projectile);
                 aim.angle=targetAngle;
@@ -263,7 +293,7 @@ public final class CombatModule implements GameModule {
                 if(tower.getType().targetsAir()) play(Cue.FIRE_RADAR);
             }
         }
-        enemyCombat.update(deltaSeconds,visualTime,towers.values(),enemies);
+        enemyCombat.resolveAttacks(deltaSeconds,visualTime,towers.values(),enemies);
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
@@ -282,7 +312,7 @@ public final class CombatModule implements GameModule {
             Projectile projectile=projectileIterator.next();
             Enemy target=projectile.getTarget();
             double x=projectile.getX(),y=projectile.getY();
-            if (projectile.update(deltaSeconds, enemies)) {
+            if (projectile.update(deltaSeconds,enemies,splashDamageScale)) {
                 projectileIterator.remove();
                 flights.remove(projectile);
             } else {
@@ -296,7 +326,7 @@ public final class CombatModule implements GameModule {
         while (enemyIterator.hasNext()) {
             Enemy enemy = enemyIterator.next();
             if (enemy.isDead()) {
-                gold += enemy.getReward();
+                gold+=risk.apply(RiskConfiguration.Condition.REWARD,enemy.getReward());
                 kills++;
                 headings.remove(enemy);
                 hitAt.remove(enemy);
@@ -328,6 +358,7 @@ public final class CombatModule implements GameModule {
                     wave++;
                     game.getAudioSettings().getPlayback().setBattleWave(wave);
                     spawnedThisWave = 0;
+                    groundSpawnedThisWave=0;
                     spawnTimer = 0;
                     intermissionTimer = 0;
                     waveRewardPaid=false;
@@ -343,17 +374,20 @@ public final class CombatModule implements GameModule {
         return wave%2==0?Math.min(1,current+step):Math.max(0,current-step);
     }
 
+    private boolean isNight() { return game.getDifficulty().hasNight()&&(wave&1)==0; }
+
     private void noteImpact(Projectile projectile,Enemy target) {
         hitAt.put(target,visualTime);
         if(impacts.size()==80) impacts.removeFirst();
         TowerType type=projectile.getType();
-        impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
-            type,visualTime));
+        impacts.addLast(new Impact(target.getX(),projectile.getTargetY(),type,visualTime,
+            projectile.getSplashRadius(),projectile.getShockwaveRadius()));
         play(switch(type) {
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
             case MORTAR_82 -> Cue.IMPACT_MORTAR;
             case ARTILLERY_105 -> Cue.IMPACT_ARTILLERY;
             case RADAR -> Cue.IMPACT_RADAR;
+            case SCOUT_RADAR -> throw new IllegalStateException("Support radar cannot fire");
         });
     }
 
@@ -363,9 +397,12 @@ public final class CombatModule implements GameModule {
 
     private void spawnEnemy(EnemyType type,Enemy.Modifiers modifiers) {
         if(type.isAirborne()) {
-            enemies.add(new PatrolAircraft(260+65*(spawned%4),spawned%2==0,modifiers,balance.airPasses()));
+            double lane=map.getId().equals("dien-bien")?260+65*(spawned%4):
+                Math.max(180,map.getPaths().get(0).getEnd().y);
+            enemies.add(new PatrolAircraft(lane,spawned%2==0,modifiers,balance.airPasses()));
         } else {
-            Path path=map.getPaths().get(spawned%map.getPaths().size());
+            int route=CombatBalance.route(game.getDifficulty(),wave,groundSpawnedThisWave++,spawned,map.getPaths().size());
+            Path path=map.getPaths().get(route);
             enemies.add(new Enemy(type,path,modifiers));
         }
         if(spawnedThisWave==0) {
@@ -376,8 +413,8 @@ public final class CombatModule implements GameModule {
         spawnedThisWave++;
     }
 
-    private static int getEnemyLimitForWave(int wave) {
-        return CombatBalance.wave(wave).spawns().size();
+    private int getEnemyLimitForWave(int wave) {
+        return CombatBalance.wave(game.getDifficulty(),wave).spawns().size();
     }
 
     private String getTowerLimitMessage(TowerType type) {
@@ -393,7 +430,7 @@ public final class CombatModule implements GameModule {
 
         int limit=CombatBalance.towerLimit(game.getDifficulty(),type);
         if (getTowerCount(type) >= limit) {
-            String difficultyName = game.getDifficulty() == Difficulty.HARD ? "Khó" : "Thường";
+            String difficultyName=game.getDifficulty().label();
             return "Chế độ " + difficultyName + " giới hạn " + type.getDisplayName() + " ở "
                 + limit + " tháp.";
         }
@@ -457,11 +494,12 @@ public final class CombatModule implements GameModule {
         }
         menuSlot=slot;
         selectedTower=existing;
-        hud.anchor(game.getMapRenderer().getPaintedCenter(slot));
+        hud.anchor(game.getMapRenderer().getPaintedCenter(slot),game.getBattle().availableTowers());
         play(Cue.CLICK);
     }
 
     private String buildProblem(TowerSlot slot,TowerType type) {
+        if(!game.getBattle().allows(type)) return "Tháp này bị khóa trong trận hiện tại.";
         if(slot.isOccupied()) {
             return "Bệ này đã có công trình.";
         }
@@ -606,6 +644,11 @@ public final class CombatModule implements GameModule {
     public void renderGround(Graphics2D g) {
         var renderer=game.getMapRenderer();
         for(Tower tower:towers.values()) renderer.drawBuiltTowerGround(g,tower.getSlot());
+        if(impacts.isEmpty()) return;
+        for(Impact impact:impacts) {
+            if(impact.blastRadius()>0) shellEffects.draw(g,impact.x(),impact.y(),impact.blastRadius(),
+                impact.shockRadius(),impactProgress(impact),impact.type()==TowerType.MORTAR_82);
+        }
     }
 
     @Override
@@ -622,6 +665,7 @@ public final class CombatModule implements GameModule {
             if(!enemy.getType().isAirborne())
                 worldLayers.add(new WorldLayer(enemy.getX(),enemy.getY(),null,null,enemy));
         }
+        if(night&&nightFactor>.10) drawGroundLights(g);
         drawRange(g);
         worldLayers.sort(DEPTH_ORDER);
         for(WorldLayer layer:worldLayers) {
@@ -633,10 +677,18 @@ public final class CombatModule implements GameModule {
             } else {
                 Tower tower=layer.tower();
                 Aim aim=aims.get(tower);
-                if(aim==null) BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y);
+                if(tower.getType().isScoutRadar())
+                    BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y,tower.getScanAngle(),0);
+                else if(aim==null) BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y);
                 else BattlefieldArt.tower(g,tower.getType(),tower.getLevel(),x,y,aim.angle,
                     Math.max(0,1-(visualTime-aim.firedAt)/.20));
                 if(!night) drawTowerHealth(g,tower,x,y,false);
+                else if(nightFactor>.10) {
+                    var previous=g.getComposite();
+                    NightLighting.power(g,nightFactor);
+                    lighting.towerLens(g,tower.getType(),x,y,aim==null?-2.55:aim.angle);
+                    g.setComposite(previous);
+                }
             }
         }
         if(!night) enemyCombat.drawEffects(g,visualTime);
@@ -647,42 +699,34 @@ public final class CombatModule implements GameModule {
             drawNight(g);
             enemyCombat.drawEffects(g,visualTime);
         }
+        if(isNight()) for(Enemy enemy:enemies) if(enemy.isRadarDetected(visualTime)) {
+            BattlefieldArt.enemyDetection(g,enemy.getType(),(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()));
+        }
         for(Projectile projectile:projectiles) drawProjectile(g,projectile);
         for(Impact impact:impacts) drawImpact(g,impact);
         actionEffects.draw(g,visualTime);
     }
 
-    private void drawNight(Graphics2D graphics) {
+    private void drawGroundLights(Graphics2D graphics) {
         Graphics2D g=(Graphics2D)graphics.create();
-        lighting.shade(g,nightFactor);
-        if(nightFactor>.10) {
-            NightLighting.power(g,nightFactor);
-            for(WorldLayer layer:worldLayers) if(layer.tower()!=null&&layer.build()==null) {
-                Tower tower=layer.tower();
-                int x=(int)Math.round(layer.x()),y=(int)Math.round(layer.y());
-                boolean radar=tower.getType()==TowerType.RADAR;
-                lighting.lamp(g,x,y-5,36,radar);
-                if(radar||tower.getType()==TowerType.ARTILLERY_105) {
-                    Aim aim=aims.get(tower);
-                    double angle=aim==null?-2.55:aim.angle;
-                    double bearing=Math.atan2(Math.sin(angle)*BattlefieldArt.groundAspect(),Math.cos(angle));
-                    lighting.beam(g,x,y-23,bearing,radar?138:107,radar?60:42,radar);
-                }
-            }
-            for(Enemy enemy:enemies) {
-                int x=(int)Math.round(enemy.getX()),y=(int)Math.round(enemy.getY());
-                var type=enemy.getType();
-                if(type==EnemyType.TANK||type==EnemyType.JEEP) {
-                    double heading=bodyHeading(enemy);
-                    int headX=x+(int)(Math.cos(heading)*16),headY=y+(int)(Math.sin(heading)*12)-8;
-                    lighting.beam(g,headX,headY,heading,type==EnemyType.TANK?110:96,42,false);
-                    lighting.headlamp(g,headX,headY);
-                    if(type==EnemyType.TANK)
-                        lighting.beam(g,x,y-21,enemyCombat.weaponHeading(enemy,heading),76,26,false);
-                } else if(type.isAirborne()) lighting.aircraft(g,x,y,BattlefieldArt.altitude(type),bodyHeading(enemy),visualTime);
-            }
+        NightLighting.power(g,nightFactor);
+        if(map.getId().equals("dien-bien")) lighting.bunker(g);
+        for(WorldLayer layer:worldLayers) if(layer.tower()!=null&&layer.build()==null) {
+            Tower tower=layer.tower();
+            Aim aim=aims.get(tower);
+            lighting.towerGround(g,tower.getType(),(int)Math.round(layer.x()),(int)Math.round(layer.y()),
+                aim==null?-2.55:aim.angle);
         }
-        g.setComposite(AlphaComposite.SrcOver);
+        for(Enemy enemy:enemies) {
+            var type=enemy.getType();
+            if(type==EnemyType.TANK||type==EnemyType.JEEP)
+                lighting.vehicleGround(g,type,(int)Math.round(enemy.getX()),(int)Math.round(enemy.getY()),bodyHeading(enemy));
+        }
+        g.dispose();
+    }
+
+    private void drawNight(Graphics2D g) {
+        lighting.shade(g,nightFactor);
         for(WorldLayer layer:worldLayers) if(layer.tower()!=null&&layer.build()==null)
             drawTowerHealth(g,layer.tower(),(int)Math.round(layer.x()),(int)Math.round(layer.y()),true);
         for(Enemy enemy:enemies) {
@@ -691,7 +735,6 @@ public final class CombatModule implements GameModule {
             if(enemy.getType()==EnemyType.TANK||enemy.getType()==EnemyType.JEEP)
                 drawVehicleFlash(g,enemy,x,y,bodyHeading(enemy));
         }
-        g.dispose();
     }
 
     private static void drawTowerHealth(Graphics2D g,Tower tower,int x,int y,boolean night) {
@@ -725,6 +768,15 @@ public final class CombatModule implements GameModule {
         if(!night) {
             BattlefieldArt.enemyHealth(g,enemy.getType(),x,y,enemy.getHp(),enemy.getMaxHp(),false);
             drawVehicleFlash(g,enemy,x,y,heading);
+        } else if(nightFactor>.10) {
+            var type=enemy.getType();
+            if(type.isAirborne()||type==EnemyType.TANK||type==EnemyType.JEEP) {
+                var previous=g.getComposite();
+                NightLighting.power(g,nightFactor);
+                if(type.isAirborne()) lighting.aircraftLights(g,x,y,BattlefieldArt.altitude(type),heading,visualTime);
+                else lighting.vehicleLenses(g,type,x,y,heading);
+                g.setComposite(previous);
+            }
         }
     }
 
@@ -759,13 +811,49 @@ public final class CombatModule implements GameModule {
         if(selectedTower==null&&!previewing) return;
         TowerType type=previewing?preview:selectedTower.getType();
         double range=previewing?type.getRange():selectedTower.getRange();
+        double vision=type.nightVisionRange(range);
         Point2D center=game.getMapRenderer().getPaintedCenter(menuSlot);
-        drawRange(g,center.getX(),center.getY(),range,type.getMinimumRange());
+        double x=center.getX(),y=center.getY();
+        if(type.isScoutRadar()) {
+            drawRange(g,x,y,range,0);
+            if(!previewing) drawScanFan(g,selectedTower.getScanAngle());
+        } else if(isNight()&&vision<range) {
+            setRangeEllipse(x,y,range);
+            g.setStroke(RANGE_STROKE);
+            g.setColor(MAX_RANGE_EDGE);
+            g.draw(rangeOverlay);
+            drawRange(g,x,y,vision,type.getMinimumRange());
+        } else {
+            drawRange(g,x,y,range,type.getMinimumRange());
+        }
+    }
+
+    private void setRangeEllipse(double x,double y,double range) {
+        double height=range*BattlefieldArt.groundAspect();
+        rangeOverlay.setFrame(x-range,y-height,range*2,height*2);
+    }
+
+    private void drawScanFan(Graphics2D g,double angle) {
+        double center=-Math.toDegrees(angle%(2*Math.PI));
+        if(scanPaint==null||scanSector.x!=rangeOverlay.x||scanSector.y!=rangeOverlay.y
+            ||scanSector.width!=rangeOverlay.width||scanSector.height!=rangeOverlay.height) {
+            var projection=new AffineTransform();
+            projection.translate(rangeOverlay.getCenterX(),rangeOverlay.getCenterY());
+            projection.scale(rangeOverlay.width/2,rangeOverlay.height/2);
+            var origin=new Point2D.Double();
+            scanPaint=new RadialGradientPaint(origin,1,origin,SCAN_FADE_STOPS,SCAN_FADE_COLORS,
+                MultipleGradientPaint.CycleMethod.NO_CYCLE,MultipleGradientPaint.ColorSpaceType.SRGB,projection);
+        }
+        scanSector.setArc(rangeOverlay.x,rangeOverlay.y,rangeOverlay.width,rangeOverlay.height,
+            center-SCAN_HALF_DEGREES,2*SCAN_HALF_DEGREES,Arc2D.PIE);
+        var previousPaint=g.getPaint();
+        g.setPaint(scanPaint);
+        g.fill(scanSector);
+        g.setPaint(previousPaint);
     }
 
     private void drawRange(Graphics2D g,double x,double y,double range,double minimum) {
-        double height=range*BattlefieldArt.groundAspect();
-        rangeOverlay.setFrame(x-range,y-height,range*2,height*2);
+        setRangeEllipse(x,y,range);
         g.setColor(RANGE_FILL);
         if(minimum>0) {
             double depth=minimum*BattlefieldArt.groundAspect();
@@ -813,19 +901,22 @@ public final class CombatModule implements GameModule {
             flight.draw(g,projectile);
             return;
         }
-        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
+        SpriteAssets.projectile(g,SpriteAssets.effectFor(projectile.getType()),
             projectile.getX(),projectile.getY(),projectile.getHeading());
     }
 
     private void drawImpact(Graphics2D g,Impact impact) {
-        double t=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
-        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),t);
+        SpriteAssets.impact(g,SpriteAssets.effectFor(impact.type()),impact.x(),impact.y(),impactProgress(impact));
+    }
+
+    private double impactProgress(Impact impact) {
+        return (visualTime-impact.time())/HIT_EFFECT_SECONDS;
     }
 
     @Override
     public void renderOverlay(Graphics2D g) {
-        hud.status(g,gold,baseHealth,balance.baseHp(),wave,TOTAL_WAVES,game.getDifficulty(),
-            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,(wave&1)==0);
+        hud.status(g,gold,baseHealth,maxBaseHealth,wave,TOTAL_WAVES,game.getDifficulty(),
+            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
         if(game.getState()!=GameState.PLAYING) return;
         drawWaveNotice(g);
         if(!game.isDebug()) hud.message(g,message);
@@ -852,7 +943,7 @@ public final class CombatModule implements GameModule {
             double remaining=balance.intermission()-intermissionTimer;
             hud.waveNotice(g,"Đợt "+wave+" đã bị đẩy lùi",
                 !CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
-                    ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
+                    ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị Radar phòng không"
                     :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
                 remaining/balance.intermission(),false);
         } else {

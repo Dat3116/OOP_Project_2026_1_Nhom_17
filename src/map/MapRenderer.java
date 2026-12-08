@@ -9,12 +9,14 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
 public final class MapRenderer {
     private BufferedImage image;
     private boolean restoredBackground;
     private MapFlags flags;
+    private final Map<GameMap,PreparedMap> preparedMaps=new ConcurrentHashMap<>();
     private static final double FADE_IN_SECONDS=0.15;
     private static final double FADE_OUT_SECONDS=0.19;
     private static final double STYLE_SECONDS=0.18;
@@ -28,10 +30,12 @@ public final class MapRenderer {
         new Point(316,263),new Point(446,263),new Point(118,280),new Point(241,740)
     };
 
-    private final Map<TowerSlot,SlotEffect> effects=new HashMap<>();
+    private Map<TowerSlot,SlotEffect> effects=new HashMap<>();
 
     private record PaintedRim(double left,double top,double right,double bottom) {}
     private record GroundPatch(BufferedImage image,int left,int top) {}
+    private record PreparedMap(BufferedImage image,MapFlags flags,boolean restored,
+                               Map<TowerSlot,SlotEffect> effects) {}
 
     // Bounds of the painted rims in the original 1672×941 map, excluding each twig.
     private static final Map<String,PaintedRim> DIEN_BIEN_RIMS=Map.ofEntries(
@@ -149,22 +153,102 @@ public final class MapRenderer {
         return effect==null?slot.getPosition():new Point2D.Double(effect.centerX,effect.centerY);
     }
 
+    /** Prepare a map on a worker without touching the current battlefield. */
+    public void preload(GameMap map) {
+        preparedMaps.computeIfAbsent(map,key->new MapRenderer().loadMap(key));
+    }
+
     public void prepare(GameMap map) {
+        preload(map);
+        PreparedMap cached=preparedMaps.get(map);
+        image=cached.image();
+        flags=cached.flags();
+        restoredBackground=cached.restored();
+        effects=cached.effects();
+    }
+
+    private PreparedMap loadMap(GameMap map) {
         String resource=map.getBackgroundResource();
         try(InputStream stream=open(resource)) {
             image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
+            effects=new HashMap<>();
             restoredBackground=false;
             flags=null;
-            if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
-            if(AmbientEffects.ENABLE_AMBIENT_EFFECTS&&map.getId().equals("dien-bien")
+            boolean normal=map.getId().equals("dien-bien");
+            if(normal&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restoreSmokeRegion();
+            if(!normal&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) restorePaintedEffects(AmbientScene.forMap(map).restoration());
+            if(normal&&AmbientEffects.ENABLE_AMBIENT_EFFECTS
                 &&image.getWidth()==1672&&image.getHeight()==941)
                 flags=new MapFlags(image,imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT));
             for(TowerSlot slot:map.getTowerSlots())
                 effects.put(slot,makeEffect(map,slot));
+            if(!normal) placePlatforms(map);
+            return new PreparedMap(image,flags,restoredBackground,effects);
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
+    }
+
+    private void restorePaintedEffects(AmbientScene.Restoration restoration) throws IOException {
+        if(restoration==null) return;
+        try(InputStream stream=open(restoration.resource())) {
+            BufferedImage patch=ImageIO.read(stream);
+            if(patch==null||restoration.x()+patch.getWidth()>image.getWidth()
+                ||restoration.y()+patch.getHeight()>image.getHeight())
+                throw new IOException("Invalid ambient restoration "+restoration.resource());
+            Graphics2D g=image.createGraphics();
+            try { g.drawImage(patch,restoration.x(),restoration.y(),null); }
+            finally { g.dispose(); }
+        }
+    }
+
+    private static final class PlatformArt {
+        static final BufferedImage IMAGE=load();
+
+        private static BufferedImage load() {
+            try(InputStream stream=open("/resources/maps/platform.png")) {
+                BufferedImage platform=ImageIO.read(stream);
+                if(platform==null) throw new IOException("Invalid platform artwork");
+                return platform;
+            } catch(IOException error) {
+                throw new UncheckedIOException(error);
+            }
+        }
+    }
+
+    private void placePlatforms(GameMap map) {
+        Graphics2D g=image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        try {
+            for(TowerSlot slot:map.getTowerSlots()) g.drawImage(PlatformArt.IMAGE,platformPlacement(slot),null);
+        } finally { g.dispose(); }
+    }
+
+    private AffineTransform platformPlacement(TowerSlot slot) {
+        var mapTransform=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        var center=slot.getPosition();
+        double mapScale=mapTransform.getScaleX(),rx=slot.getRadius()/mapScale;
+        double x=(center.x-mapTransform.getTranslateX())/mapScale;
+        double y=(center.y-mapTransform.getTranslateY())/mapScale;
+        AffineTransform transform=AffineTransform.getTranslateInstance(x,y);
+        transform.scale(rx/48,rx/48);
+        transform.translate(-52,-44);
+        return transform;
+    }
+
+    private GroundPatch cleanPlatformGround(TowerSlot slot) {
+        var view=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        var platformTransform=platformPlacement(slot);
+        Rectangle bounds=platformTransform.createTransformedShape(new Rectangle(0,0,104,72)).getBounds();
+        Rectangle area=view.createTransformedShape(bounds).getBounds();
+        var patch=new BufferedImage(area.width,area.height,BufferedImage.TYPE_INT_RGB);
+        Graphics2D g=patch.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.translate(-area.x,-area.y);
+        g.drawImage(image,view,null);
+        g.dispose();
+        return new GroundPatch(patch,area.x,area.y);
     }
 
     void drawFlags(Graphics2D g,double seconds) {
@@ -248,7 +332,7 @@ public final class MapRenderer {
     private static double clamp(double value) { return Math.max(0,Math.min(1,value)); }
 
     private void restoreSmokeRegion() {
-        try(InputStream stream=open("/resources/ambient/smoke-restoration.png")) {
+        try(InputStream stream=open("/resources/effects/ambient/smoke-restoration.png")) {
             BufferedImage patch=ImageIO.read(stream);
             if(patch==null||patch.getWidth()!=294||patch.getHeight()!=163) return;
             Graphics2D g=image.createGraphics();
@@ -263,13 +347,13 @@ public final class MapRenderer {
         }
     }
 
-    private InputStream open(String resource) throws IOException {
-        InputStream stream=getClass().getResourceAsStream(resource);
+    private static InputStream open(String resource) throws IOException {
+        InputStream stream=MapRenderer.class.getResourceAsStream(resource);
         if(stream!=null) return stream;
         throw new IOException("Missing resource "+resource);
     }
 
-    public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
+    public void drawPreview(Graphics2D g,int x,int y,int w,int h) {
         g.drawImage(image,imageTransform(x,y,w,h),null);
     }
 
@@ -279,11 +363,6 @@ public final class MapRenderer {
             x+(w-image.getWidth()*scale)/2,y+(h-image.getHeight()*scale)/2);
         transform.scale(scale,scale);
         return transform;
-    }
-
-    public void draw(Graphics2D g,GameMap map,TowerSlot hovered,TowerSlot selected,boolean debug) {
-        drawPreview(g,map,0,0,GameMap.WIDTH,GameMap.HEIGHT);
-        drawOverlay(g,map,debug);
     }
 
     public void drawOverlay(Graphics2D g,GameMap map,boolean debug) {
@@ -334,7 +413,8 @@ public final class MapRenderer {
                 if(degree==quadrant+45) diamonds[quadrant/90]=makeDiamond(point,angle,ry/rx);
             }
         }
-        GroundPatch ground=rim==null?null:paintBareSoil(rim,slot.getId().hashCode());
+        GroundPatch ground=rim!=null?paintBareSoil(rim,slot.getId().hashCode()):
+            map.getId().equals("dien-bien")?null:cleanPlatformGround(slot);
         return new SlotEffect(diamonds,points,normals,center.x,center.y,ground);
     }
 

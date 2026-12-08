@@ -1,9 +1,16 @@
 package ui;
 
+import entities.TowerType;
+import game.BattleConfiguration;
+import game.Difficulty;
 import java.awt.*;
 import java.awt.geom.Point2D;
+import java.awt.font.FontRenderContext;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import map.GameMap;
 
 /** Draws the beginner tip card and the quick reference sheet, and reports which button was hit. */
@@ -11,7 +18,7 @@ public final class TutorialPanel {
     public enum Click { NONE, PANEL, NEXT, SKIP }
 
     private static final int CARD_WIDTH=784;
-    private static final int SHEET_WIDTH=820,SHEET_HEIGHT=465;
+    private static final int SHEET_WIDTH=820,SHEET_HEIGHT=517;
     private static final Color INK=new Color(27,34,27,246);
     private static final Color SHADE=new Color(10,12,9,150);
     private static final Color TIP_SHADE=new Color(10,12,9,115);
@@ -23,7 +30,6 @@ public final class TutorialPanel {
     private static final Color TILE=new Color(56,68,49);
     private static final Color TILE_OVER=new Color(78,93,57);
     private static final Color BUTTON_TEXT=new Color(48,34,18);
-    private static final Font TITLE=UiPaint.LABEL.deriveFont(17f);
     private static final Font HEAD=UiPaint.LABEL.deriveFont(15f);
     private static final Font COPY=UiPaint.BODY.deriveFont(13f);
     private static final Font SMALL=UiPaint.BODY.deriveFont(12f);
@@ -34,9 +40,10 @@ public final class TutorialPanel {
 
     private static final String[][] TOWERS={
         {"1  Trung liên","Bắn nhanh, diệt bộ binh. Yếu với Jeep và vô hại với xe tăng."},
-        {"2  Cối 82 mm","Nổ lan, ưu tiên Jeep. Vòng đỏ thể hiện vùng mù ở cự ly gần."},
-        {"3  Pháo 105 mm","Tầm xa, sát thương lớn. Khắc chế xe tăng."},
-        {"4  Radar phòng không","Chỉ bắn máy bay địch trên không."}
+        {"2  Cối 82 mm","Nổ lan rộng, sóng xung kích đánh bộ binh. Ưu tiên Jeep. Vòng đỏ là vùng mù."},
+        {"3  Pháo 105 mm","Bắn xa, khắc chế xe tăng. Vụ nổ lan hẹp hơn cối."},
+        {"4  Radar phòng không","Bắn máy bay với toàn bộ tầm bắn cả ngày lẫn đêm."},
+        {"5  Radar trinh sát","Quét "+TowerType.SCOUT_SCAN_DEGREES+"°. Quét lại để gia hạn dấu, nâng cấp để giữ dấu lâu hơn."}
     };
     private static final String[][] ENEMIES={
         {"Bộ binh / Trinh sát","Bộ binh đi theo đường. Trinh sát di chuyển nhanh."},
@@ -53,6 +60,9 @@ public final class TutorialPanel {
     private final Rectangle card=new Rectangle();
     private final Rectangle next=new Rectangle();
     private final Rectangle skip=new Rectangle();
+    private record TextLayout(String text,Font font,int width) {}
+    private final Map<TextLayout,List<String>> wrappedText=new HashMap<>();
+    private FontRenderContext textContext;
 
     public void tip(Graphics2D g,String title,List<String> lines,Point2D pointer) {
         g.setColor(TIP_SHADE);
@@ -113,7 +123,7 @@ public final class TutorialPanel {
         return Click.PANEL;
     }
 
-    public void reference(Graphics2D g) {
+    public void reference(Graphics2D g,BattleConfiguration battle) {
         g.setColor(SHADE);
         g.fillRect(0,0,GameMap.WIDTH,GameMap.HEIGHT);
         int x=(GameMap.WIDTH-SHEET_WIDTH)/2,y=(GameMap.HEIGHT-SHEET_HEIGHT)/2;
@@ -123,8 +133,24 @@ public final class TutorialPanel {
             x+SHEET_WIDTH/2,y+62,COPY,DIM);
 
         int column=(SHEET_WIDTH-60)/2;
-        section(g,"Tháp phòng thủ",TOWERS,x+24,y+96,column);
-        section(g,"Kẻ địch",ENEMIES,x+36+column,y+96,column);
+        Difficulty difficulty=battle.difficulty();
+        boolean easy=difficulty==Difficulty.EASY;
+        var towers=battle.availableTowers().stream().map(type->TOWERS[type.ordinal()]).toArray(String[][]::new);
+        section(g,"Tháp phòng thủ",towers,x+24,y+96,column);
+        section(g,"Kẻ địch",easy?Arrays.copyOf(ENEMIES,3):ENEMIES,x+36+column,y+96,column);
+        String mode=switch(difficulty) {
+            case EASY -> "Dễ: 1 lối vào, chỉ ban ngày. Trung liên đánh bộ binh, Cối 82 mm chặn cụm địch và Jeep.";
+            case NORMAL -> "Thường: 2 lối vào. Ban đêm, tháp mặt đất cần dấu radar để bắn ngoài vùng nhìn gần.";
+            case HARD -> "Khó: 3 lối vào. Ưu tiên điểm hội tụ và bố trí radar quét các tuyến có nhiều địch.";
+            case CUSTOM -> "Tùy chỉnh: 2 lối vào. Risk "+battle.risk().score()+" · Các điều kiện đã chọn áp dụng cả trận.";
+        };
+        UiPaint.text(g,mode,x+24,y+354,COPY,LIGHT);
+        String detail=easy?"Tháp giữ toàn bộ tầm bắn trong mọi đợt. Không có xe tăng hay máy bay.":
+            difficulty==Difficulty.CUSTOM?"Risk có thể đổi máu, sát thương, tốc độ, kháng nổ lan của địch, kinh tế, HP căn cứ và tháp được xây.":
+                "Radar phòng không vẫn hoạt động đủ tầm ban đêm. Radar trinh sát đánh dấu địch tạm thời.";
+        UiPaint.text(g,detail,x+24,y+375,COPY,DIM);
+        UiPaint.text(g,"Các chế độ: Dễ 1 lối · Thường 2 lối · Khó 3 lối · Tùy chỉnh 2 lối và chọn Risk.",
+            x+24,y+397,COPY,DIM);
 
         int footer=y+SHEET_HEIGHT-92;
         g.setColor(LINE);
@@ -134,7 +160,7 @@ public final class TutorialPanel {
         UiPaint.centered(g,"Bấm chuột, H hoặc ESC để đóng",x+SHEET_WIDTH/2,y+SHEET_HEIGHT-12,SMALL,DIM);
     }
 
-    private static void section(Graphics2D g,String heading,String[][] rows,int x,int y,int width) {
+    private void section(Graphics2D g,String heading,String[][] rows,int x,int y,int width) {
         UiPaint.text(g,heading,x,y,HEAD,WHEAT);
         int line=y+26;
         for(String[] row:rows) {
@@ -148,8 +174,16 @@ public final class TutorialPanel {
         }
     }
 
-    private static List<String> wrap(Graphics2D g,String text,Font font,int width) {
-        FontMetrics metrics=g.getFontMetrics(font);
+    private List<String> wrap(Graphics2D g,String text,Font font,int width) {
+        var context=g.getFontRenderContext();
+        if(!context.equals(textContext)) {
+            textContext=context;
+            wrappedText.clear();
+        }
+        return wrappedText.computeIfAbsent(new TextLayout(text,font,width),unused->wrapText(g.getFontMetrics(font),text,width));
+    }
+
+    private static List<String> wrapText(FontMetrics metrics,String text,int width) {
         List<String> lines=new ArrayList<>();
         StringBuilder current=new StringBuilder();
         for(String word:text.split(" ")) {
