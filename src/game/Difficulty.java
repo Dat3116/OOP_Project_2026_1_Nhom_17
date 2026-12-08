@@ -1,3 +1,3 @@
 package game;
 
-public enum Difficulty { EASY,NORMAL,HARD }
+public enum Difficulty { EASY,NORMAL,HARD,CUSTOM }

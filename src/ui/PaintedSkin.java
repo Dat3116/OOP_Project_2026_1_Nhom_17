@@ -60,19 +60,25 @@ final class PaintedSkin {
         }
         BufferedImage result=new BufferedImage(w*2,h*2,BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=result.createGraphics();UiPaint.quality(g);g.scale(2,2);
-        int index=label.equals("Dễ")?0:label.equals("Thường")?1:2;
+        int index=label.equals("Dễ")?0:label.equals("Thường")?1:label.equals("Khó")?2:3;
+        int artIdx=Math.min(2,index);
         int part=ART.getWidth()/3,artHeight=Math.min(ART.getHeight(),(int)(part*(h-20.0)/(w-20)));
         int top=(ART.getHeight()-artHeight)/2;
-        g.drawImage(ART,9,9,w-9,h-9,index*part,top,(index+1)*part,top+artHeight,null);
+        g.drawImage(ART,9,9,w-9,h-9,artIdx*part,top,(artIdx+1)*part,top+artHeight,null);
+        if(index==3) {
+            g.setColor(new Color(88,26,22,78));
+            g.fillRect(9,9,w-18,h-18);
+        }
         g.setPaint(new GradientPaint(0,10,new Color(38,57,22,245),0,h*.55f,new Color(38,57,22,0)));
         g.fillRect(9,9,w-18,h-18);
         g.setPaint(new GradientPaint(0,h-88,new Color(30,45,18,0),0,h-22,new Color(30,45,18,245)));
         g.fillRect(9,h-88,w-18,79);
         g.drawImage(CARD,0,0,w,h,null);
-        for(int i=0;i<=index;i++) star(g,w/2+(i-index/2.0)*24,64);
+        for(int i=0;i<=index;i++) star(g,w/2+(i-index/2.0)*(index==3?21:24),64);
         String[] notes=index==0?new String[]{"Địch xuất hiện thưa","Xây tháp tự do"}:
             index==1?new String[]{"Nhịp địch tiêu chuẩn","Giới hạn theo loại tháp"}:
-                new String[]{"Địch xuất hiện dồn dập","Giới hạn tổng số tháp"};
+            index==2?new String[]{"Địch 3 nhánh dồn dập","Giới hạn 10 tháp"}:
+                new String[]{"Bản đồ trận cuối","Giới hạn theo loại tháp"};
         UiPaint.display(g,notes[0],w/2,h-41,13);UiPaint.display(g,notes[1],w/2,h-23,13);
         g.dispose();
         if(hover) new RescaleOp(new float[]{1.10f,1.10f,1.06f,1},new float[]{1,1,0,0},null).filter(result,result);

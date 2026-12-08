@@ -153,10 +153,11 @@ public final class Game {
         java.util.Objects.requireNonNull(difficulty);
         if(!isDifficultyUnlocked(difficulty))
             throw new IllegalStateException("Difficulty is locked: "+difficulty);
-        GameMap map=mapManager.getMaps().get(0);
+        GameMap map=mapManager.forDifficulty(difficulty);
         this.difficulty=difficulty;
         endSession();
         currentMap=map;
+        mapRenderer.activate(map);
         map.resetSlots();
         squads=new SquadController(map);
         debug=false;
@@ -252,8 +253,7 @@ public final class Game {
                 module.renderGround(layer);
                 layer.dispose();
             }
-            if(currentMap.getId().equals("dien-bien"))
-                ambient.draw(g,mapRenderer.hasRestoredBackground());
+            ambient.draw(g,mapRenderer.hasRestoredBackground(),currentMap.getId());
             mapRenderer.drawOverlay(g,currentMap,debug);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();

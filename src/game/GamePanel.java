@@ -19,6 +19,7 @@ public final class GamePanel extends JPanel {
     private int paintedFrames,measuredFps;
     private BufferedImage background;
     private GameState backgroundState;
+    private GameMap backgroundMap;
     private Viewport viewport;
     private int cachedWidth=-1,cachedHeight=-1;
     private boolean cursorOverControl;
@@ -80,8 +81,10 @@ public final class GamePanel extends JPanel {
         getViewport();
         GameState state=game.getCurrentMap()!=null?GameState.PLAYING
             :game.getState()==GameState.MAIN_MENU?GameState.MAIN_MENU:GameState.LEVEL_SELECT;
-        if(background!=null&&backgroundState==state) return;
+        GameMap current=game.getCurrentMap();
+        if(background!=null&&backgroundState==state&&backgroundMap==current) return;
         backgroundState=state;
+        backgroundMap=current;
         background=new BufferedImage(Math.max(1,getWidth()),Math.max(1,getHeight()),BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics=background.createGraphics();
         graphics.setColor(getBackground());

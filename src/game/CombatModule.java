@@ -49,9 +49,8 @@ public final class CombatModule implements GameModule {
     private static final double WAVE_NOTICE_SECONDS=2.4;
     private static final double NIGHT_RANGE_FACTOR=.50;
     private static final int BASE_SHIELD_COST=200;
-    private static final double BASE_X=1055,BASE_Y=132;
-    private static final double[][] BASE_FIRE_SPOTS={
-        {1038,146},{1074,140},{1054,118},{1018,134},{1096,130},{1050,152}
+    private static final double[][] BASE_FIRE_OFFSETS={
+        {-17,14},{19,8},{-1,-14},{-37,2},{41,-2},{-5,20}
     };
     private static final int TOTAL_WAVES=CombatBalance.waveCount();
 
@@ -79,6 +78,7 @@ public final class CombatModule implements GameModule {
     private Tower selectedTower;
     private TowerSlot menuSlot;
     private double visualTime,waveStartedAt,nightFactor;
+    private double baseX=1055,baseY=132;
     private double baseHitAt=Double.NEGATIVE_INFINITY,shieldFlashAt=Double.NEGATIVE_INFINITY;
     private int gold;
     private int baseHealth;
@@ -86,6 +86,7 @@ public final class CombatModule implements GameModule {
     private int baseBreachCount;
     private int kills;
     private int spawned;
+    private int groundSpawned;
     private int wave;
     private int spawnedThisWave;
     private double spawnTimer;
@@ -167,8 +168,16 @@ public final class CombatModule implements GameModule {
         baseHealth=balance.baseHp();
         baseShields=0;
         baseBreachCount=0;
+        if("dien-bien".equals(map.getId())||map.getPaths().isEmpty()) {
+            baseX=1055; baseY=132;
+        } else {
+            var waypoints=map.getPaths().get(0).getWaypoints();
+            Point2D.Double end=waypoints.get(waypoints.size()-1);
+            baseX=end.x+10; baseY=end.y-18;
+        }
         kills = 0;
         spawned = 0;
+        groundSpawned = 0;
         wave = 1;
         game.getAudioSettings().getPlayback().setBattleWave(wave);
         spawnedThisWave = 0;
@@ -246,7 +255,7 @@ public final class CombatModule implements GameModule {
         updateConstructions(deltaSeconds);
         firstWaveCountdown = Math.max(0, firstWaveCountdown - deltaSeconds);
 
-        CombatBalance.Wave lineup=CombatBalance.wave(wave);
+        CombatBalance.Wave lineup=CombatBalance.wave(game.getDifficulty(),wave);
         int waveEnemyLimit=lineup.spawns().size();
         if (firstWaveCountdown == 0 && spawnedThisWave < waveEnemyLimit) {
             spawnTimer -= deltaSeconds;
@@ -424,9 +433,10 @@ public final class CombatModule implements GameModule {
         if (map.getPaths().isEmpty()) {
             throw new IllegalStateException("The selected map has no enemy paths");
         }
-        Path path = map.getPaths().get(spawned % map.getPaths().size());
+        Path path = map.getPaths().get(CombatBalance.route(game.getDifficulty(),wave,groundSpawned,spawned,map.getPaths().size()));
         enemies.add(type.isAirborne()?new PatrolAircraft(260+65*(spawned%4),spawned%2==0,modifiers,balance.airPasses())
             :new Enemy(type,path,modifiers));
+        if(!type.isAirborne()) groundSpawned++;
         if(spawnedThisWave==0) {
             waveStartedAt=visualTime;
             play(Cue.WAVE);
@@ -435,8 +445,8 @@ public final class CombatModule implements GameModule {
         spawnedThisWave++;
     }
 
-    private static int getEnemyLimitForWave(int wave) {
-        return CombatBalance.wave(wave).spawns().size();
+    private int getEnemyLimitForWave(int wave) {
+        return CombatBalance.wave(game.getDifficulty(),wave).spawns().size();
     }
 
     private String getTowerLimitMessage(TowerType type) {
@@ -452,7 +462,11 @@ public final class CombatModule implements GameModule {
 
         int limit=CombatBalance.towerLimit(game.getDifficulty(),type);
         if (getTowerCount(type) >= limit) {
-            String difficultyName = game.getDifficulty() == Difficulty.HARD ? "Khó" : "Thường";
+            String difficultyName = switch(game.getDifficulty()) {
+                case HARD -> "Khó";
+                case CUSTOM -> "Tùy chỉnh";
+                default -> "Thường";
+            };
             return "Chế độ " + difficultyName + " giới hạn " + type.getDisplayName() + " ở "
                 + limit + " tháp.";
         }
@@ -598,7 +612,7 @@ public final class CombatModule implements GameModule {
             return true;
         }
         if(button==MouseEvent.BUTTON1&&menuSlot==null
-            &&Math.hypot(point.x-BASE_X,point.y-BASE_Y)<=68&&map.findSlot(point)==null) {
+            &&Math.hypot(point.x-baseX,point.y-baseY)<=68&&map.findSlot(point)==null) {
             buyBaseShield();
             return true;
         }
@@ -629,8 +643,8 @@ public final class CombatModule implements GameModule {
         for(int i=0;i<count;i++) {
             double angle=rng.nextDouble(-Math.PI*.95,-Math.PI*.05);
             double speed=shield?rng.nextDouble(45,125):rng.nextDouble(55,155);
-            double ox=BASE_X-8+rng.nextDouble(-22,22);
-            double oy=BASE_Y+14+rng.nextDouble(-10,10);
+            double ox=baseX-8+rng.nextDouble(-22,22);
+            double oy=baseY+14+rng.nextDouble(-10,10);
             baseSparks.add(new BaseSpark(ox,oy,Math.cos(angle)*speed,Math.sin(angle)*speed-24,
                 rng.nextDouble(.45,.95),shield));
         }
@@ -789,9 +803,9 @@ public final class CombatModule implements GameModule {
         fx.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
 
         // 1. Persistent flickering flames & smoke on the command bunker once breached
-        int flames=Math.min(BASE_FIRE_SPOTS.length,baseBreachCount);
+        int flames=Math.min(BASE_FIRE_OFFSETS.length,baseBreachCount);
         for(int i=0;i<flames;i++) {
-            double fxPos=BASE_FIRE_SPOTS[i][0],fyPos=BASE_FIRE_SPOTS[i][1];
+            double fxPos=baseX+BASE_FIRE_OFFSETS[i][0],fyPos=baseY+BASE_FIRE_OFFSETS[i][1];
             double flicker=Math.sin(visualTime*(9.5+i*1.7)+i*2.1);
             double sway=Math.cos(visualTime*(6.2+i)+i)*2.5;
             double h=15+4.5*flicker+(i==0?4:0);
@@ -836,33 +850,33 @@ public final class CombatModule implements GameModule {
         if(hitAge>=0&&hitAge<.65) {
             float t=(float)(hitAge/.65);
             float r=28+t*68;
-            fx.setPaint(new java.awt.RadialGradientPaint((float)(BASE_X-8),(float)(BASE_Y+12),r,
+            fx.setPaint(new java.awt.RadialGradientPaint((float)(baseX-8),(float)(baseY+12),r,
                 new float[]{0f,.45f,1f},
                 new Color[]{
                     new Color(255,244,172,(int)((1-t)*220)),
                     new Color(255,112,32,(int)((1-t)*155)),
                     new Color(255,60,20,0)
                 }));
-            fx.fillOval((int)(BASE_X-8-r),(int)(BASE_Y+12-r),(int)(r*2),(int)(r*2));
+            fx.fillOval((int)(baseX-8-r),(int)(baseY+12-r),(int)(r*2),(int)(r*2));
         }
 
         // 3. Protective glowing energy barrier around command bunker when baseShields > 0
         if(baseShields>0) {
             double pulse=.5+.5*Math.sin(visualTime*3.6);
             int rx=86,ry=52;
-            fx.setPaint(new java.awt.RadialGradientPaint((float)BASE_X,(float)BASE_Y,rx,
+            fx.setPaint(new java.awt.RadialGradientPaint((float)baseX,(float)baseY,rx,
                 new float[]{0f,.65f,1f},
                 new Color[]{new Color(108,224,255,18),new Color(108,224,255,(int)(42+24*pulse)),new Color(148,240,255,(int)(95+35*pulse))}));
-            fx.fillOval((int)BASE_X-rx,(int)BASE_Y-ry,rx*2,ry*2);
+            fx.fillOval((int)baseX-rx,(int)baseY-ry,rx*2,ry*2);
             fx.setStroke(new BasicStroke(2.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
             fx.setColor(new Color(156,238,255,(int)(175+55*pulse)));
-            fx.drawOval((int)BASE_X-rx,(int)BASE_Y-ry,rx*2,ry*2);
+            fx.drawOval((int)baseX-rx,(int)baseY-ry,rx*2,ry*2);
             // Rotating golden-cyan energy arc
             int startDeg=(int)((visualTime*75)%360);
             fx.setStroke(new BasicStroke(3.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
             fx.setColor(new Color(255,232,140,210));
-            fx.drawArc((int)BASE_X-rx-2,(int)BASE_Y-ry-2,(rx+2)*2,(ry+2)*2,startDeg,58);
-            fx.drawArc((int)BASE_X-rx-2,(int)BASE_Y-ry-2,(rx+2)*2,(ry+2)*2,(startDeg+180)%360,58);
+            fx.drawArc((int)baseX-rx-2,(int)baseY-ry-2,(rx+2)*2,(ry+2)*2,startDeg,58);
+            fx.drawArc((int)baseX-rx-2,(int)baseY-ry-2,(rx+2)*2,(ry+2)*2,(startDeg+180)%360,58);
         }
 
         // 4. Shield activation / block deflect shockwave ring
@@ -872,7 +886,7 @@ public final class CombatModule implements GameModule {
             int rx=(int)(70+t*56),ry=(int)(42+t*34);
             fx.setStroke(new BasicStroke(4f*(1-t)+1f));
             fx.setColor(new Color(172,244,255,(int)((1-t)*235)));
-            fx.drawOval((int)BASE_X-rx,(int)BASE_Y-ry,rx*2,ry*2);
+            fx.drawOval((int)baseX-rx,(int)baseY-ry,rx*2,ry*2);
         }
 
         // 5. Flying fire / shield sparks with bright glowing streaks
@@ -927,14 +941,14 @@ public final class CombatModule implements GameModule {
         if(nightFactor>0.12) {
             float power=(float)Math.min(1,(nightFactor-0.12)/0.55);
             // Command bunker warm lantern + flag spotlight + night fire/shield glow
-            drawLantern(layer,1055,126,64,power,new Color(255,204,116));
-            drawLantern(layer,1085,54,44,power*.75f,new Color(255,220,145));
+            drawLantern(layer,baseX,baseY-6,64,power,new Color(255,204,116));
+            if("dien-bien".equals(map.getId())) drawLantern(layer,1085,54,44,power*.75f,new Color(255,220,145));
             if(baseBreachCount>0) {
                 float fireGlow=(float)(power*(.85+.15*Math.sin(visualTime*11)));
-                drawLantern(layer,1054,136,84,fireGlow,new Color(255,112,38));
+                drawLantern(layer,baseX,baseY+4,84,fireGlow,new Color(255,112,38));
             }
             if(baseShields>0) {
-                drawLantern(layer,BASE_X,BASE_Y,108,power*.85f,new Color(118,226,255));
+                drawLantern(layer,baseX,baseY,108,power*.85f,new Color(118,226,255));
             }
 
             // Friendly towers: smooth directional searchlights + radar night-vision sweep
@@ -1207,7 +1221,8 @@ public final class CombatModule implements GameModule {
             hud.waveNotice(g,firstNight?"Đợt 2 đã bị đẩy lùi · Sắp vào Ban đêm":"Đợt "+wave+" đã bị đẩy lùi",
                 firstNight
                     ?"Tầm bắn giảm 50% · Xây Radar để khôi phục ("+(int)Math.ceil(remaining)+" giây)"
-                :!CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
+                :!CombatBalance.wave(game.getDifficulty(),wave).includesAircraft()
+                    &&CombatBalance.wave(game.getDifficulty(),wave+1).includesAircraft()
                     ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
                     :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
                 remaining/balance.intermission(),firstNight);

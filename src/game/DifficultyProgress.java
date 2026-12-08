@@ -18,13 +18,13 @@ final class DifficultyProgress {
     boolean isUnlocked(Difficulty difficulty) {
         int highestUnlocked=preferences.getInt(HIGHEST_UNLOCKED_KEY,Difficulty.EASY.ordinal());
         highestUnlocked=Math.max(Difficulty.EASY.ordinal(),
-            Math.min(Difficulty.HARD.ordinal(),highestUnlocked));
+            Math.min(Difficulty.CUSTOM.ordinal(),highestUnlocked));
         return difficulty.ordinal()<=highestUnlocked;
     }
 
     void recordVictory(Difficulty difficulty) {
         int nextUnlock=difficulty.ordinal()+1;
-        if(nextUnlock<=Difficulty.HARD.ordinal()
+        if(nextUnlock<=Difficulty.CUSTOM.ordinal()
             &&!isUnlocked(Difficulty.values()[nextUnlock]))
             preferences.putInt(HIGHEST_UNLOCKED_KEY,nextUnlock);
     }

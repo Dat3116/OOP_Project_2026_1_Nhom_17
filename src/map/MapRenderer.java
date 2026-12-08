@@ -27,10 +27,12 @@ public final class MapRenderer {
         new Point(316,263),new Point(446,263),new Point(118,280),new Point(241,740)
     };
 
-    private final Map<TowerSlot,SlotEffect> effects=new HashMap<>();
+    private final Map<GameMap,PreparedMap> preparedMaps=new HashMap<>();
+    private Map<TowerSlot,SlotEffect> effects=new HashMap<>();
 
     private record PaintedRim(double left,double top,double right,double bottom) {}
     private record GroundPatch(BufferedImage image,AffineTransform placement) {}
+    private record PreparedMap(BufferedImage image,boolean restored,Map<TowerSlot,SlotEffect> effects) {}
 
     // Bounds of the painted rims in the original 1672×941 map, excluding each twig.
     private static final Map<String,PaintedRim> DIEN_BIEN_RIMS=Map.ofEntries(
@@ -148,7 +150,24 @@ public final class MapRenderer {
         return effect==null?slot.getPosition():new Point2D.Double(effect.centerX,effect.centerY);
     }
 
+    public void activate(GameMap map) {
+        PreparedMap ready=preparedMaps.get(map);
+        if(ready==null) {
+            prepare(map);
+            ready=preparedMaps.get(map);
+        }
+        if(ready!=null) {
+            image=ready.image;
+            restoredBackground=ready.restored;
+            effects=ready.effects;
+        }
+    }
+
     public void prepare(GameMap map) {
+        if(preparedMaps.containsKey(map)) {
+            activate(map);
+            return;
+        }
         String resource=map.getBackgroundResource();
         try(InputStream stream=open(resource)) {
             image=ImageIO.read(stream);
@@ -156,10 +175,19 @@ public final class MapRenderer {
             restoredBackground=false;
             if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) {
                 restoreSmokeRegion();
-                restoreFlagRegions();
+                restoreFlagRegions(map.getId());
+            } else if(!map.getId().equals("dien-bien")) {
+                if(AmbientEffects.ENABLE_AMBIENT_EFFECTS) {
+                    restoreFlagRegions(map.getId());
+                    if(map.getId().equals("easy")) restoreEasyJeepSmoke();
+                }
+                paintPlatformRings(map);
             }
+            Map<TowerSlot,SlotEffect> mapEffects=new HashMap<>();
             for(TowerSlot slot:map.getTowerSlots())
-                effects.put(slot,makeEffect(map,slot));
+                mapEffects.put(slot,makeEffect(map,slot));
+            effects=mapEffects;
+            preparedMaps.put(map,new PreparedMap(image,restoredBackground,mapEffects));
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
@@ -248,13 +276,97 @@ public final class MapRenderer {
         }
     }
 
-    private static final int[][] STATIC_FLAGS={
-        {1399,58,1440,85},{1273,199,1298,219},{1622,213,1644,232},{1445,282,1473,302},{1376,786,1406,806}
-    };
+    private static final Map<String,int[][]> STATIC_FLAGS=Map.of(
+        "dien-bien",new int[][]{{1399,58,1440,85},{1273,199,1298,219},{1622,213,1644,232},{1445,282,1473,302},{1376,786,1406,806}},
+        "easy",new int[][]{{1395,54,1440,89},{115,722,127,739}},
+        "hard",new int[][]{{1483,246,1531,293}},
+        "custom",new int[][]{{1507,62,1539,87}}
+    );
 
-    private void restoreFlagRegions() {
+    private void paintPlatformRings(GameMap map) {
+        Graphics2D g=image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        double scaleX=image.getWidth()/(double)GameMap.WIDTH;
+        double scaleY=image.getHeight()/(double)GameMap.HEIGHT;
+        for(TowerSlot slot:map.getTowerSlots()) {
+            double cx=slot.getPosition().getX()*scaleX;
+            double cy=slot.getPosition().getY()*scaleY;
+            double rx=slot.getRadius()*scaleX*.88;
+            double ry=rx*.54;
+            g.setColor(new Color(42,32,20,105));
+            g.fillOval((int)(cx-rx-2),(int)(cy-ry+2),(int)(rx*2+4),(int)(ry*2+2));
+            g.setColor(new Color(188,162,114,225));
+            g.fillOval((int)(cx-rx),(int)(cy-ry),(int)(rx*2),(int)(ry*2));
+            g.setColor(new Color(148,118,74,215));
+            g.fillOval((int)(cx-rx*.82),(int)(cy-ry*.82),(int)(rx*1.64),(int)(ry*1.64));
+            g.setColor(new Color(64,46,26,225));
+            g.setStroke(new BasicStroke(2.2f));
+            g.drawOval((int)(cx-rx),(int)(cy-ry),(int)(rx*2),(int)(ry*2));
+            // Small wooden build marker peg in the center
+            g.setColor(new Color(86,58,30));
+            g.setStroke(new BasicStroke(2.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.drawLine((int)cx,(int)cy,(int)cx,(int)(cy-12));
+            g.drawLine((int)cx,(int)(cy-7),(int)(cx-5),(int)(cy-13));
+            g.drawLine((int)cx,(int)(cy-7),(int)(cx+5),(int)(cy-13));
+        }
+        g.dispose();
+    }
+
+    private void restoreEasyJeepSmoke() {
         int w=image.getWidth(),h=image.getHeight();
-        for(int[] box:STATIC_FLAGS) {
+        int yTop=600,yBot=816;
+        if(w<450||h<820) return;
+        for(int y=yTop;y<=yBot;y++) {
+            double rise=yBot-y;
+            double cx=278+rise*0.33;
+            double hw=38+rise*0.24;
+            int left=Math.max(12,(int)Math.floor(cx-hw));
+            int right=Math.min(w-13,(int)Math.ceil(cx+hw));
+            int sampleL=averagePatch(left-10,y,3,6);
+            int sampleR=averagePatch(right+10,y,3,6);
+            int span=Math.max(1,right-left);
+            for(int x=left;x<=right;x++) {
+                int orig=image.getRGB(x,y);
+                int r=(orig>>16)&255,g=(orig>>8)&255,b=orig&255;
+                int bg=blend(sampleL,sampleR,(x-left)/(double)span);
+                int br=(bg>>16)&255,bgc=(bg>>8)&255,bb=bg&255;
+                int lum=(r+g+b)/3,bgLum=(br+bgc+bb)/3;
+                int sat=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
+                double darkness=clamp((bgLum-lum+10)/38.0);
+                double grayness=clamp((36-sat)/26.0);
+                double edgeDist=1.0-Math.abs((x-cx)/hw);
+                double mask=clamp(edgeDist*2.6)*clamp(Math.max(darkness,darkness*0.6+grayness*0.55));
+                if(mask>0.04) {
+                    int grain=(int)(4.0*Math.sin(x*0.43+y*0.61)+3.0*Math.cos(x*0.21-y*0.37));
+                    int nr=Math.max(0,Math.min(255,br+grain));
+                    int ng=Math.max(0,Math.min(255,bgc+grain));
+                    int nb=Math.max(0,Math.min(255,bb+grain));
+                    int textured=0xff000000|(nr<<16)|(ng<<8)|nb;
+                    image.setRGB(x,y,blend(orig,textured,mask));
+                }
+            }
+        }
+        restoredBackground=true;
+    }
+
+    private int averagePatch(int cx,int cy,int rx,int ry) {
+        int w=image.getWidth(),h=image.getHeight();
+        int r=0,g=0,b=0,n=0;
+        for(int y=Math.max(0,cy-ry);y<=Math.min(h-1,cy+ry);y++) {
+            for(int x=Math.max(0,cx-rx);x<=Math.min(w-1,cx+rx);x++) {
+                int c=image.getRGB(x,y);
+                r+=(c>>16)&255; g+=(c>>8)&255; b+=c&255; n++;
+            }
+        }
+        if(n==0) return image.getRGB(Math.max(0,Math.min(w-1,cx)),Math.max(0,Math.min(h-1,cy)));
+        return 0xff000000|((r/n)<<16)|((g/n)<<8)|(b/n);
+    }
+
+    private void restoreFlagRegions(String mapId) {
+        int[][] boxes=STATIC_FLAGS.get(mapId);
+        if(boxes==null) return;
+        int w=image.getWidth(),h=image.getHeight();
+        for(int[] box:boxes) {
             int x1=Math.max(0,box[0]+2),y1=Math.max(2,box[1]-2);
             int x2=Math.min(w-1,box[2]+2),y2=Math.min(h-3,box[3]+2);
             int span=Math.max(1,y2-y1);
@@ -275,6 +387,7 @@ public final class MapRenderer {
     }
 
     public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
+        activate(map);
         g.drawImage(image,imageTransform(x,y,w,h),null);
     }
 

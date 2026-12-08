@@ -23,7 +23,7 @@ public final class EngineUI {
     private final BufferedImage pauseTitle=PaintedSkin.wood(360,70);
     private final BufferedImage settingsTitle=PaintedSkin.button(350,70,false);
     private final BufferedImage confirmTitle=PaintedSkin.wood(380,64);
-    private final BufferedImage difficultyPanel=PaintedSkin.panel(840,460);
+    private final BufferedImage difficultyPanel=PaintedSkin.panel(980,460);
     private final BufferedImage settingsPanel=PaintedSkin.panel(580,446);
     private final BufferedImage pausePanel=PaintedSkin.panel(620,440);
     private final BufferedImage confirmPanel=PaintedSkin.panel(580,300);
@@ -75,9 +75,10 @@ public final class EngineUI {
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,MAIN_BUTTON_X,416,MAIN_BUTTON_WIDTH,74,game::showSettings),
                 new MenuButton("Thoát",UiIcon.POWER,MAIN_BUTTON_X,514,MAIN_BUTTON_WIDTH,74,game::exit));
             case LEVEL_SELECT -> List.of(
-                new MenuButton("Dễ",null,270,215,230,270,()->game.startGame(Difficulty.EASY),true),
-                new MenuButton("Thường",null,525,215,230,270,()->game.startGame(Difficulty.NORMAL),true),
-                new MenuButton("Khó",null,780,215,230,270,()->game.startGame(Difficulty.HARD),true),
+                new MenuButton("Dễ",null,194,215,208,270,()->game.startGame(Difficulty.EASY),true),
+                new MenuButton("Thường",null,422,215,208,270,()->game.startGame(Difficulty.NORMAL),true),
+                new MenuButton("Khó",null,650,215,208,270,()->game.startGame(Difficulty.HARD),true),
+                new MenuButton("Màn cuối",null,878,215,208,270,()->game.startGame(Difficulty.CUSTOM),true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,525,270,56,game::showMainMenu));
             case SETTINGS -> throw new IllegalStateException("Settings buttons are dynamic");
             case PLAYING -> List.of(
@@ -92,7 +93,7 @@ public final class EngineUI {
                 new MenuButton("Về sảnh",UiIcon.HOME,655,420,205,64,game::showMainMenu));
         });
         if(game.getState()==GameState.LEVEL_SELECT) {
-            Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD};
+            Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD,Difficulty.CUSTOM};
             for(int i=0;i<difficulties.length;i++)
                 result.get(i).setEnabled(game.isDifficultyUnlocked(difficulties[i]));
         }
@@ -379,7 +380,7 @@ public final class EngineUI {
             switch(state) {
                 case LEVEL_SELECT -> {
                     veil(g,VEIL);
-                    g.drawImage(difficultyPanel,220,130,null);
+                    g.drawImage(difficultyPanel,150,130,null);
                     g.drawImage(titlePlate,420,93,null);
                 }
                 case SETTINGS -> {
