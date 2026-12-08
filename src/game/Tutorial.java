@@ -12,8 +12,6 @@ import java.util.prefs.Preferences;
  * Only activates in EASY difficulty and only on the player's very first Easy playthrough.
  */
 final class Tutorial {
-    private static final String FIRST_PLAY_KEY="easy-tutorial-started";
-
     enum Tip {
         WELCOME(true,"Chào chỉ huy!",
             "Địch sẽ tiến theo đường vào căn cứ. Mỗi tên lọt qua trừ 1 máu căn cứ.",
@@ -47,11 +45,9 @@ final class Tutorial {
         List<String> lines() { return lines; }
     }
 
-    private final Preferences preferences;
     private final Set<Tip> seen=EnumSet.noneOf(Tip.class);
     private final Deque<Tip> queue=new ArrayDeque<>();
     private Tip active;
-    private boolean firstPlayUsed;
     private boolean disabled=true;
     private boolean referenceOpen;
 
@@ -60,7 +56,6 @@ final class Tutorial {
     }
 
     Tutorial(Preferences preferences) {
-        this.preferences=preferences;
     }
 
     private static Preferences defaultPreferences() {
@@ -78,26 +73,6 @@ final class Tutorial {
         active=null;
         referenceOpen=false;
         disabled=difficulty!=Difficulty.EASY;
-    }
-
-    private boolean hasStartedFirstPlay() {
-        if(firstPlayUsed) return true;
-        if(preferences==null) return false;
-        try {
-            return preferences.getBoolean(FIRST_PLAY_KEY,false);
-        } catch(RuntimeException ignored) {
-            return false;
-        }
-    }
-
-    private void markFirstPlayStarted() {
-        firstPlayUsed=true;
-        if(preferences==null) return;
-        try {
-            preferences.putBoolean(FIRST_PLAY_KEY,true);
-        } catch(RuntimeException ignored) {
-            // Keep running cleanly even if Preferences storage is restricted.
-        }
     }
 
     void trigger(Tip tip) {
