@@ -42,6 +42,7 @@ public final class BattleHud {
     private final Rectangle right=new Rectangle(0,0,150,37);
     private final Rectangle sell=new Rectangle(0,0,121,65);
     private final Rectangle repair=new Rectangle(0,0,121,65);
+    private final Rectangle shieldButton=new Rectangle(18,88,256,56);
     private Action pressed=Action.NONE;
     private long pressedUntil;
     private final java.awt.image.BufferedImage parchment=PaintedSkin.panel(PANEL_WIDTH,PANEL_HEIGHT);
@@ -108,9 +109,32 @@ public final class BattleHud {
         pressedUntil=System.nanoTime()+150_000_000;
     }
 
+    public boolean shieldContains(Point2D pointer) {
+        return pointer!=null&&shieldButton.contains(pointer);
+    }
+
+    public void baseShieldButton(Graphics2D g,Point2D pointer,int gold,int cost,int shields) {
+        boolean active=shields>0;
+        boolean canBuy=!active&&gold>=cost;
+        boolean hot=shieldContains(pointer);
+        Color bg=active?new Color(24,46,56,236):(canBuy?(hot?TILE_OVER:DARK):new Color(22,25,22,225));
+        frame(g,shieldButton.x,shieldButton.y,shieldButton.width,shieldButton.height,bg);
+        if(active||hot&&canBuy) {
+            g.setColor(active?new Color(128,224,255):WHEAT);
+            g.drawRoundRect(shieldButton.x+1,shieldButton.y+1,shieldButton.width-2,shieldButton.height-2,14,14);
+        }
+        UiIcon.SHIELD.draw(g,shieldButton.x+26,shieldButton.y+28,24,
+            active?new Color(138,232,255):(canBuy?WHEAT:DIM));
+        String title=active?"Khiên căn cứ · Đang bật":"Khiên căn cứ";
+        text(g,title,shieldButton.x+48,shieldButton.y+25,HEAD.deriveFont(15f),
+            active?new Color(172,238,255):(canBuy?LIGHT:DIM));
+        String sub=active?"Chặn 1 lính / 1 phương tiện":cost+" vàng · Chặn 1 địch/xe [B]";
+        text(g,sub,shieldButton.x+48,shieldButton.y+44,SMALL,active?LIGHT:(canBuy?WHEAT:RUST));
+    }
+
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
-                       int spawned,int goal,int active,int kills) {
-        frame(g,18,17,750,62,DARK);
+                       int spawned,int goal,int active,int kills,boolean night) {
+        frame(g,18,17,888,62,DARK);
         g.setColor(WHEAT);
         g.fillOval(31,39,18,18);
         g.setColor(new Color(134,93,46));
@@ -133,10 +157,25 @@ public final class BattleHud {
 
         statistic(g,"Trên đường",active,525);
         statistic(g,"Đã hạ",kills,655);
+        separator(g,746);
+
+        if(night) {
+            g.setColor(new Color(164,198,255));
+            g.fillOval(766,38,16,16);
+            g.setColor(DARK);
+            g.fillOval(772,36,14,14);
+            text(g,"Ban đêm",790,51,HEAD,new Color(178,208,255));
+        } else {
+            g.setColor(WHEAT);
+            g.fillOval(766,38,16,16);
+            text(g,"Ban ngày",790,51,HEAD,WHEAT);
+        }
     }
 
     public void waveNotice(Graphics2D g,String heading,String detail,double progress,boolean urgent) {
-        int x=455,y=92,w=370,h=66;
+        int textW=Math.max(g.getFontMetrics(HEAD).stringWidth(heading),g.getFontMetrics(COPY).stringWidth(detail));
+        int w=Math.max(370,textW+74),h=66;
+        int x=(GameMap.WIDTH-w)/2,y=92;
         frame(g,x,y,w,h,INK);
         g.setColor(urgent?RUST:WHEAT);
         g.fillRoundRect(x+1,y+12,4,h-24,4,4);
@@ -193,7 +232,7 @@ public final class BattleHud {
                 String limit=quota.apply(type);
                 heading=type.getDisplayName()+(limit.isEmpty()?"":"  ·  "+limit);
                 if(reason!=null) detail=reason;
-                else if(type.targetsAir()) detail="Tên lửa đánh máy bay  ·  Tầm "+(int)type.getRange();
+                else if(type.targetsAir()) detail="Bắn máy bay · Soi tầm bắn ban đêm · Tầm "+(int)type.getRange();
                 else detail="Sát thương "+type.getDamage()+"  ·  Tầm "+(int)type.getRange()+"  ·  Xây "+type.getBuildSeconds()+" giây";
             }
         }

@@ -111,8 +111,11 @@ public final class Tower {
     }
 
     public Enemy targetInRange(List<Enemy> enemies,Point2D position) {
+        return targetInRange(enemies,position,getRange());
+    }
+
+    public Enemy targetInRange(List<Enemy> enemies,Point2D position,double range) {
         double minimum=type.getMinimumRange();
-        double range=getRange();
         Enemy target = null;
         double bestPriority=-1;
         boolean prefersJeep=type==TowerType.MORTAR_82;
