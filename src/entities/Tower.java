@@ -6,7 +6,6 @@ import map.TowerSlot;
 import map.GroundRange;
 
 public final class Tower {
-    public static final int BUILD_COST = TowerType.TRENCH_POST.getCost();
     private static final int MAX_LEVEL=3,UPGRADE_REFUND_PERCENT=35;
     private static final double REPAIR_COST_SHARE=.32;
 
@@ -16,10 +15,6 @@ public final class Tower {
     private double cooldown;
     private int hp;
     private int invested;
-
-    public Tower(TowerSlot slot) {
-        this(slot, TowerType.TRENCH_POST);
-    }
 
     public Tower(TowerSlot slot, TowerType type) {
         if (slot == null) {
@@ -102,7 +97,6 @@ public final class Tower {
         if (!Double.isFinite(deltaTime) || deltaTime < 0) {
             throw new IllegalArgumentException("Invalid tower update");
         }
-        if(type.isBarracks()) return null;
         cooldown = Math.max(0, cooldown - deltaTime);
         if (cooldown > 0||target==null) {
             return null;
@@ -117,8 +111,11 @@ public final class Tower {
     }
 
     public Enemy targetInRange(List<Enemy> enemies,Point2D position) {
+        return targetInRange(enemies,position,getRange());
+    }
+
+    public Enemy targetInRange(List<Enemy> enemies,Point2D position,double range) {
         double minimum=type.getMinimumRange();
-        double range=getRange();
         Enemy target = null;
         double bestPriority=-1;
         boolean prefersJeep=type==TowerType.MORTAR_82;

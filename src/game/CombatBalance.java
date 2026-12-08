@@ -21,8 +21,7 @@ final class CombatBalance {
             double difficultyDamage=settings.enemyDamage();
             if(difficultyHealth>1) difficultyHealth=1+(difficultyHealth-1)*advance;
             if(difficultyDamage>1) difficultyDamage=1+(difficultyDamage-1)*advance;
-            double waveSpeed=wave<=3?.85:.95;
-            return new Enemy.Modifiers(health*difficultyHealth,settings.enemySpeed()*waveSpeed,damage*difficultyDamage);
+            return new Enemy.Modifiers(health*difficultyHealth,settings.enemySpeed(),damage*difficultyDamage);
         }
 
         boolean includesAircraft() {
@@ -63,7 +62,6 @@ final class CombatBalance {
     static int towerLimit(Difficulty difficulty,TowerType type) {
         if(difficulty==Difficulty.EASY) return Integer.MAX_VALUE;
         return switch(type) {
-            case TRENCH_POST -> 4;
             case MACHINE_GUN -> 3;
             case MORTAR_82,RADAR -> difficulty==Difficulty.HARD?2:3;
             case ARTILLERY_105 -> difficulty==Difficulty.HARD?1:2;

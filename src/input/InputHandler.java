@@ -32,7 +32,7 @@ public final class InputHandler implements MouseListener,MouseMotionListener {
         bindKey(KeyEvent.VK_T);
         bindKey(KeyEvent.VK_U);
         bindKey(KeyEvent.VK_X);
-        bindKey(KeyEvent.VK_H);
+        bindKey(KeyEvent.VK_B);
         bindKey(KeyEvent.VK_1);
         bindKey(KeyEvent.VK_2);
         bindKey(KeyEvent.VK_3);

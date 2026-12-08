@@ -13,17 +13,10 @@ public final class EngineUI {
     private static final int MAIN_CENTER_X=930;
     private static final int MAIN_BUTTON_WIDTH=360;
     private static final int MAIN_BUTTON_X=MAIN_CENTER_X-MAIN_BUTTON_WIDTH/2;
-    private static final int LOGO_WIDTH=640;
     private static final Color INK=new Color(58,43,25);
-    private static final Color RECORD_MUTED=new Color(102,80,52);
-    private static final Color RECORD_GOLD=new Color(176,108,12);
-    private static final Color RECORD_BADGE=new Color(44,33,20,215);
-    private static final Color RECORD_LINE=new Color(181,143,72);
     private static final Color VEIL=new Color(12,22,17,132);
     private static final Color MODAL_VEIL=new Color(10,17,13,183);
     private static final Font MODAL_BODY=UiPaint.BODY.deriveFont(Font.BOLD,17f);
-    private static final Font RECORD_SCORE=UiPaint.LABEL.deriveFont(15f);
-    private static final Font RECORD_DETAIL=UiPaint.BODY.deriveFont(13f);
     private final EnumMap<GameState,List<MenuButton>> screens=new EnumMap<>(GameState.class);
     private final BufferedImage backdrop=PaintedSkin.background();
     private final BufferedImage titlePlate=PaintedSkin.wood(440,76);
@@ -63,8 +56,8 @@ public final class EngineUI {
         titles.put(GameState.LEVEL_SELECT,UiPaint.displayShape("CHỌN ĐỘ KHÓ",640,143,32));
         titles.put(GameState.SETTINGS,UiPaint.displayShape("CÀI ĐẶT",640,157,32));
         titles.put(GameState.PAUSED,UiPaint.displayShape("TẠM DỪNG",640,158,32));
-        titles.put(GameState.VICTORY,UiPaint.displayShape("VICTORY",640,241,33));
-        titles.put(GameState.GAME_OVER,UiPaint.displayShape("DEFEAT",640,241,33));
+        titles.put(GameState.VICTORY,UiPaint.displayShape("CHIẾN THẮNG",640,239,28));
+        titles.put(GameState.GAME_OVER,UiPaint.displayShape("THẤT BẠI",640,239,28));
     }
 
     private List<MenuButton> buttons(Game game) {
@@ -82,18 +75,17 @@ public final class EngineUI {
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,MAIN_BUTTON_X,416,MAIN_BUTTON_WIDTH,74,game::showSettings),
                 new MenuButton("Thoát",UiIcon.POWER,MAIN_BUTTON_X,514,MAIN_BUTTON_WIDTH,74,game::exit));
             case LEVEL_SELECT -> List.of(
-                new MenuButton("Dễ",null,270,200,230,256,()->game.startGame(Difficulty.EASY),true),
-                new MenuButton("Thường",null,525,200,230,256,()->game.startGame(Difficulty.NORMAL),true),
-                new MenuButton("Khó",null,780,200,230,256,()->game.startGame(Difficulty.HARD),true),
+                new MenuButton("Dễ",null,270,215,230,270,()->game.startGame(Difficulty.EASY),true),
+                new MenuButton("Thường",null,525,215,230,270,()->game.startGame(Difficulty.NORMAL),true),
+                new MenuButton("Khó",null,780,215,230,270,()->game.startGame(Difficulty.HARD),true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,525,270,56,game::showMainMenu));
             case SETTINGS -> throw new IllegalStateException("Settings buttons are dynamic");
             case PLAYING -> List.of(
                 new MenuButton("",UiIcon.MENU,1202,20,56,48,game::pause));
             case PAUSED -> List.of(
-                new MenuButton("Tiếp tục",UiIcon.PLAY,460,218,360,62,game::resume),
-                new MenuButton("Chơi lại",UiIcon.BACK,460,298,360,62,()->game.startGame(game.getDifficulty())),
-                new MenuButton("Cài đặt",UiIcon.SETTINGS,460,378,360,62,game::showSettings),
-                new MenuButton("Về sảnh",UiIcon.HOME,460,458,360,62,game::requestMainMenu));
+                new MenuButton("Tiếp tục",UiIcon.PLAY,460,235,360,70,game::resume),
+                new MenuButton("Cài đặt",UiIcon.SETTINGS,460,335,360,70,game::showSettings),
+                new MenuButton("Về sảnh",UiIcon.HOME,460,435,360,70,game::requestMainMenu));
             case VICTORY,GAME_OVER -> List.of(
                 new MenuButton("Chơi lại",UiIcon.PLAY,420,420,205,64,
                     ()->game.startGame(game.getDifficulty())),
@@ -383,7 +375,6 @@ public final class EngineUI {
                     veil(g,VEIL);
                     g.drawImage(difficultyPanel,220,130,null);
                     g.drawImage(titlePlate,420,93,null);
-                    drawDifficultyRecords(g,game.getRecords());
                 }
                 case SETTINGS -> {
                     veil(g,VEIL);
@@ -402,11 +393,10 @@ public final class EngineUI {
                     g.drawImage(confirmPanel,350,220,null);
                     g.drawImage(confirmTitle,450,195,null);
                     boolean victory=state==GameState.VICTORY;
-                    (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,295,54,
-                        victory?new Color(204,146,24):new Color(122,54,168));
+                    (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,316,68,
+                        victory?new Color(129,83,28):new Color(120,56,41));
                     UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
-                        640,348,MODAL_BODY,INK);
-                    drawEndScore(g,game);
+                        640,379,MODAL_BODY,INK);
                 }
                 case PLAYING -> {
                     if(buttons(game).get(0).contains(game.getPointer())) {
@@ -416,17 +406,7 @@ public final class EngineUI {
                 default -> {}
             }
             Shape title=titles.get(state);
-            if(title!=null) {
-                if(state==GameState.VICTORY) {
-                    UiPaint.paintBanner(g,title,new Color(255,204,48,90),new Color(74,38,6),
-                        new Color(255,246,184),new Color(255,206,40),new Color(200,122,8));
-                } else if(state==GameState.GAME_OVER) {
-                    UiPaint.paintBanner(g,title,new Color(172,92,255,95),new Color(40,12,66),
-                        new Color(240,200,255),new Color(180,85,245),new Color(99,24,158));
-                } else {
-                    UiPaint.paintDisplay(g,title);
-                }
-            }
+            if(title!=null) UiPaint.paintDisplay(g,title);
         }
         for(MenuButton button:buttons(game)) button.draw(g);
         g.dispose();
@@ -435,47 +415,6 @@ public final class EngineUI {
     private static float fade(double age) {
         float t=(float)Math.min(1,age/.18);
         return t*t*(3-2*t);
-    }
-
-    private static void drawDifficultyRecords(Graphics2D g,RecordStore records) {
-        Difficulty[] levels={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD};
-        int[] centers={385,640,895};
-        for(int i=0;i<levels.length;i++) {
-            RecordStore.Best best=records.getBest(levels[i]);
-            int x=centers[i]-110,y=464,w=220,h=48;
-            g.setColor(RECORD_BADGE);
-            g.fillRoundRect(x,y,w,h,12,12);
-            g.setColor(RECORD_LINE);
-            g.drawRoundRect(x,y,w,h,12,12);
-            if(best.hasRecord()) {
-                UiPaint.centered(g,"Kỷ lục: "+RecordStore.formatScore(best.score())+" điểm",
-                    centers[i],y+20,RECORD_SCORE,new Color(248,218,128));
-                String progress=best.cleared()?"Đã hoàn thành 8/8":"Đợt cao nhất: "+best.wave()+"/8";
-                UiPaint.centered(g,progress,centers[i],y+39,RECORD_DETAIL,new Color(216,214,192));
-            } else {
-                UiPaint.centered(g,"Chưa có kỷ lục",centers[i],y+29,RECORD_DETAIL,new Color(188,186,168));
-            }
-        }
-    }
-
-    private static void drawEndScore(Graphics2D g,Game game) {
-        RecordStore.RunResult run=game.getRecords().getLastRun();
-        if(run==null) {
-            RecordStore.Best best=game.getRecords().getBest(game.getDifficulty());
-            if(best.hasRecord()) {
-                UiPaint.centered(g,"Kỷ lục cao nhất: "+RecordStore.formatScore(best.score())+" điểm",
-                    640,382,RECORD_SCORE,RECORD_MUTED);
-            }
-            return;
-        }
-        String summary="Điểm: "+RecordStore.formatScore(run.score())
-            +"  ·  Kỷ lục: "+RecordStore.formatScore(run.best().score());
-        UiPaint.centered(g,summary,640,378,RECORD_SCORE,INK);
-        if(run.newRecord()) {
-            UiPaint.centered(g,"★ KỶ LỤC MỚI! ★",640,402,RECORD_SCORE,RECORD_GOLD);
-        } else {
-            UiPaint.centered(g,"Đợt đạt được: "+run.wave()+"/"+run.totalWaves(),640,402,RECORD_DETAIL,RECORD_MUTED);
-        }
     }
 
     private static void veil(Graphics2D g,Color color) {

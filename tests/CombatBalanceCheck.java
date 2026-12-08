@@ -30,7 +30,6 @@ public final class CombatBalanceCheck {
         checkUpgradeEconomy();
         checkAircraft();
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkWaveIncome);
-        SwingUtilities.invokeAndWait(CombatBalanceCheck::checkBarracks);
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkTowerGround);
         System.out.println("Combat roles, splash, economy, aircraft, squads and tower-slot artwork passed.");
     }
@@ -43,8 +42,6 @@ public final class CombatBalanceCheck {
         var group=List.of(jeep,infantry,tank,plane);
         var machineGun=new Tower(SLOT,TowerType.MACHINE_GUN);
         assert machineGun.targetInRange(List.of(tank,plane))==null;
-        assert TowerType.TRENCH_POST.damageAgainst(EnemyType.JEEP,10)==0;
-        assert TowerType.TRENCH_POST.damageAgainst(EnemyType.TANK,10)==0;
         assert EnemyType.JEEP.getAttackRange()==140;
         var strayBullet=new Projectile(250,100,tank,99,720,0,TowerType.MACHINE_GUN);
         assert strayBullet.update(1)&&tank.getHp()==tank.getMaxHp();
@@ -125,7 +122,7 @@ public final class CombatBalanceCheck {
         Game game=new Game(new MapManager());
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
-        start(game,combat);
+        game.startGame(Difficulty.NORMAL);
         try {
             Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
             spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
@@ -142,53 +139,6 @@ public final class CombatBalanceCheck {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private static void checkBarracks() {
-        Game game=new Game(new MapManager());
-        CombatModule combat=new CombatModule(game);
-        game.addModule(combat);
-        start(game,combat);
-        try {
-            field("firstWaveCountdown").setDouble(combat,600);
-            TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
-                .filter(candidate->candidate.getId().equals("A")).findFirst().orElseThrow();
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_1);
-            game.update(3.1);
-            var towers=(java.util.Map<String,Tower>)field("towers").get(combat);
-            Tower tower=towers.get(slot.getId());
-            var trench=(TrenchDefense)field("trenchDefense").get(combat);
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_U);
-            assert tower.getLevel()==2;
-            assert trench.roster(tower).stream().allMatch(soldier->soldier.hp()==48&&soldier.damage()==8);
-            assert trench.order(slot,trench.choices(slot).get(0));
-            for(int i=0;i<300;i++) game.update(1.0/60);
-            assert game.getSquads().getSquads().size()==4;
-            assert trench.recall(slot);
-            for(int i=0;i<300;i++) game.update(1.0/60);
-            assert game.getSquads().getSquads().isEmpty();
-            assert trench.alive(slot)==4&&!trench.canRecall(slot);
-            int gold=field("gold").getInt(combat);
-            combat.onSlotSelected(slot);
-            combat.onKeyPressed(KeyEvent.VK_X);
-            assert towers.isEmpty();
-            assert field("gold").getInt(combat)==gold+tower.getSellValue();
-        } catch(ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
-        }
-    }
-
-    /** Starts a Normal match with the beginner tips off, since an open tip holds the wave clock. */
-    private static void start(Game game,CombatModule combat) {
-        game.startGame(Difficulty.NORMAL);
-        try {
-            ((Tutorial)field("tutorial").get(combat)).disable();
-        } catch(ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
-        }
-    }
-
     private static Field field(String name) throws ReflectiveOperationException {
         Field field=CombatModule.class.getDeclaredField(name);
         field.setAccessible(true);
@@ -199,7 +149,7 @@ public final class CombatBalanceCheck {
         Game game=new Game(new MapManager());
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
-        start(game,combat);
+        game.startGame(Difficulty.NORMAL);
         TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
             .filter(candidate->candidate.getId().equals("T06")).findFirst().orElseThrow();
         Point2D center=game.getMapRenderer().getPaintedCenter(slot);
@@ -213,7 +163,7 @@ public final class CombatBalanceCheck {
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60));
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_4)&&slot.isOccupied();
+            assert combat.onKeyPressed(KeyEvent.VK_3)&&slot.isOccupied();
             combat.renderGround(g);
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60))
                 : "Construction should retain the map's painted slot";
@@ -224,7 +174,7 @@ public final class CombatBalanceCheck {
             assert Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60));
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_4);
+            assert combat.onKeyPressed(KeyEvent.VK_3);
             game.update(TowerType.ARTILLERY_105.getBuildSeconds()+.01);
             combat.renderGround(g);
             assert !Arrays.equals(empty,image.getRGB(x-30,y-16,60,32,null,0,60))
@@ -237,7 +187,7 @@ public final class CombatBalanceCheck {
                 : "Selling should reveal the original slot";
 
             combat.onSlotSelected(slot);
-            assert combat.onKeyPressed(KeyEvent.VK_2);
+            assert combat.onKeyPressed(KeyEvent.VK_1);
             game.update(TowerType.MACHINE_GUN.getBuildSeconds()+.01);
             @SuppressWarnings("unchecked")
             var towers=(java.util.Map<String,Tower>)field("towers").get(combat);

@@ -7,18 +7,15 @@ import java.awt.*;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
-import java.util.List;
 import java.util.function.Function;
 import map.GameMap;
 
 /** Renders the HUD and provides hit regions for the currently displayed tower panel. */
 public final class BattleHud {
-    public enum Action { NONE, CLOSE, UPGRADE, SELL, CANCEL_BUILD, RELOCATE, RECALL, REPAIR }
-    public record TroopRow(int hp,int maxHp,int damage,double reinforcement) {}
+    public enum Action { NONE, CLOSE, UPGRADE, SELL, CANCEL_BUILD, REPAIR }
 
     private static final TowerType[] TYPES=TowerType.values();
     private static final int PANEL_WIDTH=ReferenceTowerPopup.WIDTH,PANEL_HEIGHT=ReferenceTowerPopup.HEIGHT;
-    private static final int ROSTER_WIDTH=ReferenceTowerPopup.ROSTER_WIDTH;
     private static final Color INK=new Color(27,34,27,246);
     private static final Color DARK=new Color(20,26,21,231);
     private static final Color LINE=new Color(132,108,64);
@@ -40,51 +37,41 @@ public final class BattleHud {
     private static final Font SMALL=UiPaint.BODY.deriveFont(12f);
     private static final Font VALUE=UiPaint.LABEL.deriveFont(20f);
     private final Rectangle panel=new Rectangle(0,0,PANEL_WIDTH,PANEL_HEIGHT);
-    private final Rectangle roster=new Rectangle(0,0,ROSTER_WIDTH,ReferenceTowerPopup.ROSTER_HEIGHT);
     private final Rectangle close=new Rectangle(0,0,28,28);
     private final Rectangle left=new Rectangle(0,0,121,65);
     private final Rectangle right=new Rectangle(0,0,150,37);
     private final Rectangle sell=new Rectangle(0,0,121,65);
-    private final Rectangle relocate=new Rectangle(0,0,179,32);
-    private final Rectangle recall=new Rectangle(0,0,179,32);
     private final Rectangle repair=new Rectangle(0,0,121,65);
+    private final Rectangle shieldButton=new Rectangle(18,88,256,56);
     private Action pressed=Action.NONE;
     private long pressedUntil;
     private final java.awt.image.BufferedImage parchment=PaintedSkin.panel(PANEL_WIDTH,PANEL_HEIGHT);
     private final Ellipse2D.Double[] cards={new Ellipse2D.Double(),new Ellipse2D.Double(),
-        new Ellipse2D.Double(),new Ellipse2D.Double(),new Ellipse2D.Double()};
+        new Ellipse2D.Double(),new Ellipse2D.Double()};
     private final Ellipse2D.Double wheelClose=new Ellipse2D.Double(0,0,35,35);
     private final Rectangle caption=new Rectangle(0,0,328,51);
     private int wheelX,wheelY,slotX,slotY;
 
     public void anchor(Point2D point) {
-        anchor(point,false);
-    }
-
-    public void anchor(Point2D point,boolean hasRoster) {
         int px=(int)Math.round(point.getX()),py=(int)Math.round(point.getY());
         int gap=55;
-        int group=PANEL_WIDTH+(hasRoster?ROSTER_WIDTH+6:0);
-        int x=px+group+gap+12<=GameMap.WIDTH?px+gap:px-group-gap;
+        int x=px+PANEL_WIDTH+gap+12<=GameMap.WIDTH?px+gap:px-PANEL_WIDTH-gap;
         int y=Math.max(94,Math.min(GameMap.HEIGHT-PANEL_HEIGHT-35,py-PANEL_HEIGHT/2));
         panel.setLocation(x,y);
-        roster.setLocation(x+PANEL_WIDTH+6,y+3);
         close.setBounds(ReferenceTowerPopup.bounds(panel,484,40,74,77));
         left.setBounds(ReferenceTowerPopup.bounds(panel,62,322,148,123));
         repair.setBounds(ReferenceTowerPopup.bounds(panel,222,322,144,123));
         sell.setBounds(ReferenceTowerPopup.bounds(panel,379,322,147,123));
-        relocate.setBounds(ReferenceTowerPopup.bounds(panel,303,243,94,64));
-        recall.setBounds(ReferenceTowerPopup.bounds(panel,422,243,94,64));
         right.setLocation(x+(PANEL_WIDTH-right.width)/2,y+PANEL_HEIGHT-67);
         slotX=px;
         slotY=py;
-        int center=px<960?px+172:px-172;
-        wheelX=Math.max(206,Math.min(GameMap.WIDTH-206,center));
-        wheelY=Math.max(210,Math.min(GameMap.HEIGHT-192,py-13));
-        caption.setLocation(wheelX-164,wheelY+136);
+        int center=px<960?px+156:px-156;
+        wheelX=Math.max(177,Math.min(GameMap.WIDTH-177,center));
+        wheelY=Math.max(274,Math.min(GameMap.HEIGHT-148,py-13));
+        caption.setLocation(wheelX-164,wheelY+97);
         wheelClose.setFrame(wheelX-17.5,wheelY-17.5,35,35);
-        int[] cx={-82,82,-96,96,0};
-        int[] cy={-74,-74,24,24,92};
+        int[] cx={-64,64,-64,64};
+        int[] cy={-53,-53,53,53};
         for(int i=0;i<cards.length;i++) {
             cards[i].setFrame(wheelX+cx[i]-33,wheelY+cy[i]-33,66,66);
         }
@@ -101,7 +88,7 @@ public final class BattleHud {
         for(int i=0;i<cards.length;i++) {
             Ellipse2D card=cards[i];
             double dx=pointer.getX()-card.getCenterX(),dy=pointer.getY()-card.getCenterY();
-            if(card.contains(pointer)||Math.abs(dx)<=46&&dy>=-52&&dy<=38) return TYPES[i];
+            if(card.contains(pointer)||Math.abs(dx)<=24&&dy>=20&&dy<=38) return TYPES[i];
         }
         return null;
     }
@@ -110,8 +97,6 @@ public final class BattleHud {
         if(pointer==null) return Action.NONE;
         if(tower==null&&!constructing) return wheelClose.contains(pointer)?Action.CLOSE:Action.NONE;
         if(close.contains(pointer)) return Action.CLOSE;
-        if(tower!=null&&tower.getType().isBarracks()&&relocate.contains(pointer)) return Action.RELOCATE;
-        if(tower!=null&&tower.getType().isBarracks()&&recall.contains(pointer)) return Action.RECALL;
         if(tower!=null&&left.contains(pointer)) return Action.UPGRADE;
         if(tower!=null&&sell.contains(pointer)) return Action.SELL;
         if(tower!=null&&repair.contains(pointer)) return Action.REPAIR;
@@ -122,6 +107,29 @@ public final class BattleHud {
     public void press(Action action) {
         pressed=action;
         pressedUntil=System.nanoTime()+150_000_000;
+    }
+
+    public boolean shieldContains(Point2D pointer) {
+        return pointer!=null&&shieldButton.contains(pointer);
+    }
+
+    public void baseShieldButton(Graphics2D g,Point2D pointer,int gold,int cost,int shields) {
+        boolean active=shields>0;
+        boolean canBuy=!active&&gold>=cost;
+        boolean hot=shieldContains(pointer);
+        Color bg=active?new Color(24,46,56,236):(canBuy?(hot?TILE_OVER:DARK):new Color(22,25,22,225));
+        frame(g,shieldButton.x,shieldButton.y,shieldButton.width,shieldButton.height,bg);
+        if(active||hot&&canBuy) {
+            g.setColor(active?new Color(128,224,255):WHEAT);
+            g.drawRoundRect(shieldButton.x+1,shieldButton.y+1,shieldButton.width-2,shieldButton.height-2,14,14);
+        }
+        UiIcon.SHIELD.draw(g,shieldButton.x+26,shieldButton.y+28,24,
+            active?new Color(138,232,255):(canBuy?WHEAT:DIM));
+        String title=active?"Khiên căn cứ · Đang bật":"Khiên căn cứ";
+        text(g,title,shieldButton.x+48,shieldButton.y+25,HEAD.deriveFont(15f),
+            active?new Color(172,238,255):(canBuy?LIGHT:DIM));
+        String sub=active?"Chặn 1 lính / 1 phương tiện":cost+" vàng · Chặn 1 địch/xe [B]";
+        text(g,sub,shieldButton.x+48,shieldButton.y+44,SMALL,active?LIGHT:(canBuy?WHEAT:RUST));
     }
 
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
@@ -140,7 +148,7 @@ public final class BattleHud {
         bar(g,161,50,124,10,hp/(double)maxHp,hp*3<=maxHp?RUST:MOSS);
         separator(g,303);
 
-        text(g,"Đợt "+wave+" / "+total,320,39,HEAD,LIGHT);
+        text(g,"Đợt "+wave+" / "+total,320,39,HEAD.deriveFont(15f),LIGHT);
         String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; };
         text(g,mode,435,39,COPY,DIM);
         bar(g,320,50,109,8,spawned/(double)goal,WHEAT);
@@ -165,7 +173,9 @@ public final class BattleHud {
     }
 
     public void waveNotice(Graphics2D g,String heading,String detail,double progress,boolean urgent) {
-        int x=455,y=92,w=370,h=66;
+        int textW=Math.max(g.getFontMetrics(HEAD).stringWidth(heading),g.getFontMetrics(COPY).stringWidth(detail));
+        int w=Math.max(370,textW+74),h=66;
+        int x=(GameMap.WIDTH-w)/2,y=92;
         frame(g,x,y,w,h,INK);
         g.setColor(urgent?RUST:WHEAT);
         g.fillRoundRect(x+1,y+12,4,h-24,4,4);
@@ -186,7 +196,7 @@ public final class BattleHud {
     public void buildMenu(Graphics2D g,Point2D pointer,Function<TowerType,String> problem,
                           Function<TowerType,String> quota,String capacity) {
         TowerType hovered=towerAt(pointer);
-        String detail=capacity.isEmpty()?"Chọn bằng chuột hoặc phím 1–5.":capacity;
+        String detail=capacity.isEmpty()?"Chọn bằng chuột hoặc phím 1–4.":capacity;
         String heading="Xây công trình";
         g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND,10,new float[]{3,5},0));
         g.setColor(BRASS);
@@ -194,9 +204,9 @@ public final class BattleHud {
         g.drawLine(fromX,slotY,wheelX,wheelY);
         g.setStroke(new BasicStroke(1f));
         g.setColor(new Color(36,31,22,215));
-        g.fillOval(wheelX-122,wheelY-92,244,184);
+        g.fillOval(wheelX-106,wheelY-76,212,152);
         g.setColor(DARK_BRASS);
-        g.drawOval(wheelX-122,wheelY-92,244,184);
+        g.drawOval(wheelX-106,wheelY-76,212,152);
         for(int i=0;i<cards.length;i++) {
             TowerType type=TYPES[i];
             var b=cards[i];
@@ -209,15 +219,6 @@ public final class BattleHud {
                 g.setColor(new Color(25,27,22,104));
                 g.fillOval(x-28,y-28,56,56);
             }
-            String label=type.getDisplayName();
-            g.setFont(SMALL);
-            int labelW=Math.max(66,g.getFontMetrics().stringWidth(label)+14);
-            int labelY=y-51;
-            g.setColor(hot?new Color(62,52,32,245):DARK);
-            g.fillRoundRect(x-labelW/2,labelY,labelW,17,10,10);
-            g.setColor(hot?WHEAT:LINE);
-            g.drawRoundRect(x-labelW/2,labelY,labelW,17,10,10);
-            UiPaint.centered(g,label,x,labelY+13,SMALL,reason==null?(hot?WHEAT:LIGHT):DIM);
             g.setColor(LEATHER);
             g.fillRoundRect(x-24,y+20,48,18,13,13);
             g.setColor(hot?WHEAT:DARK_BRASS);
@@ -231,8 +232,7 @@ public final class BattleHud {
                 String limit=quota.apply(type);
                 heading=type.getDisplayName()+(limit.isEmpty()?"":"  ·  "+limit);
                 if(reason!=null) detail=reason;
-                else if(type.isBarracks()) detail="4 lính xuống hào  ·  Xây "+type.getBuildSeconds()+" giây";
-                else if(type.targetsAir()) detail="Phòng không bắn máy bay  ·  Tầm "+(int)type.getRange();
+                else if(type.targetsAir()) detail="Bắn máy bay · Soi tầm bắn ban đêm · Tầm "+(int)type.getRange();
                 else detail="Sát thương "+type.getDamage()+"  ·  Tầm "+(int)type.getRange()+"  ·  Xây "+type.getBuildSeconds()+" giây";
             }
         }
@@ -256,52 +256,6 @@ public final class BattleHud {
         g.drawOval(x-r,y-r,2*r,2*r);
         g.setColor(DARK_BRASS);
         g.drawOval(x-r+3,y-r+3,2*r-6,2*r-6);
-    }
-
-    public void trenchOrder(Graphics2D g) {
-        int x=410,y=635,w=460,h=45;
-        frame(g,x,y,w,h,LEATHER);
-        UiPaint.centered(g,"Bấm đoạn hào có đánh dấu để điều quân  ·  Esc để hủy",640,y+28,COPY,LIGHT);
-    }
-
-    public void barracksMenu(Graphics2D g,Tower tower,Point2D pointer,int gold,boolean canMove,
-                             boolean canRecall,int alive,List<TroopRow> troops) {
-        ReferenceTowerPopup.draw(g,panel,tower);
-        ReferenceTowerPopup.troops(g,panel,tower,alive,troops.size());
-        buttonState(g,relocate,pointer,Action.RELOCATE,canMove,"Chọn hào");
-        buttonState(g,recall,pointer,Action.RECALL,canRecall,"Thu quân");
-        towerActions(g,tower,pointer,gold);
-        drawRoster(g,troops);
-    }
-
-    public boolean rosterContains(Point2D point) { return point!=null&&roster.contains(point); }
-
-    private void drawRoster(Graphics2D g,List<TroopRow> troops) {
-        int x=roster.x,y=roster.y;
-        ReferenceTowerPopup.roster(g,roster);
-        if(!troops.isEmpty()) {
-            TroopRow soldier=troops.get(0);
-            ReferenceTowerPopup.value(g,Integer.toString(soldier.maxHp()),x+155,y+73);
-            ReferenceTowerPopup.value(g,Integer.toString(soldier.damage()),x+155,y+101);
-        }
-        for(int i=0;i<troops.size();i++) {
-            TroopRow row=troops.get(i);
-            boolean alive=row.hp()>0;
-            double fill=alive?row.hp()/(double)row.maxHp():row.reinforcement();
-            rosterBar(g,x+67,y+134+i*31,113,11,fill,!alive);
-        }
-    }
-
-    private static void rosterBar(Graphics2D g,int x,int y,int width,int height,double value,boolean reinforcement) {
-        g.setColor(new Color(21,23,12));
-        g.fillRoundRect(x,y,width,height,height,height);
-        int fill=(int)Math.round((width-4)*Math.max(0,Math.min(1,value)));
-        if(fill<=0) return;
-        Color light=reinforcement?new Color(246,210,125):new Color(174,227,81);
-        Color dark=reinforcement?new Color(155,111,48):new Color(82,143,31);
-        g.setPaint(new GradientPaint(0,y+1,light,0,y+height-1,dark));
-        int inset=height>5?2:1;
-        g.fillRoundRect(x+2,y+inset,fill,height-2*inset,height,height);
     }
 
     public void towerMenu(Graphics2D g,Tower tower,Point2D pointer,int gold) {
