@@ -134,6 +134,11 @@ public final class BattleHud {
 
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
                        int spawned,int goal,int active,int kills,boolean night) {
+        status(g,gold,hp,maxHp,wave,total,difficulty,0,spawned,goal,active,kills,night);
+    }
+
+    public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
+                       int riskScore,int spawned,int goal,int active,int kills,boolean night) {
         frame(g,18,17,888,62,DARK);
         g.setColor(WHEAT);
         g.fillOval(31,39,18,18);
@@ -149,8 +154,13 @@ public final class BattleHud {
         separator(g,303);
 
         text(g,"Đợt "+wave+" / "+total,320,39,HEAD.deriveFont(15f),LIGHT);
-        String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; case CUSTOM -> "Màn cuối"; };
-        text(g,mode,435,39,COPY,DIM);
+        String mode=switch(difficulty) {
+            case EASY -> "Dễ";
+            case NORMAL -> "Thường";
+            case HARD -> "Khó";
+            case CUSTOM -> riskScore>0?"Risk "+riskScore:"Màn cuối";
+        };
+        text(g,mode,435,39,COPY,difficulty==Difficulty.CUSTOM&&riskScore>=18?WHEAT:DIM);
         bar(g,320,50,109,8,spawned/(double)goal,WHEAT);
         text(g,spawned+" / "+goal,437,58,SMALL,DIM);
         separator(g,505);
@@ -195,6 +205,11 @@ public final class BattleHud {
 
     public void buildMenu(Graphics2D g,Point2D pointer,Function<TowerType,String> problem,
                           Function<TowerType,String> quota,String capacity) {
+        buildMenu(g,pointer,problem,quota,TowerType::getCost,capacity);
+    }
+
+    public void buildMenu(Graphics2D g,Point2D pointer,Function<TowerType,String> problem,
+                          Function<TowerType,String> quota,java.util.function.ToIntFunction<TowerType> costFn,String capacity) {
         TowerType hovered=towerAt(pointer);
         String detail=capacity.isEmpty()?"Chọn bằng chuột hoặc phím 1–4.":capacity;
         String heading="Xây công trình";
@@ -225,7 +240,7 @@ public final class BattleHud {
             g.drawRoundRect(x-24,y+20,48,18,13,13);
             g.setColor(reason==null?WHEAT:RUST);
             g.fillOval(x+12,y+25,6,6);
-            UiPaint.centered(g,Integer.toString(type.getCost()),x-4,y+33,SMALL,reason==null?WHEAT:RUST);
+            UiPaint.centered(g,Integer.toString(costFn.applyAsInt(type)),x-4,y+33,SMALL,reason==null?WHEAT:RUST);
             disc(g,x-24,y-23,10,false,true);
             UiPaint.centered(g,Integer.toString(i+1),x-24,y-19,SMALL,LIGHT);
             if(hovered==type) {
@@ -259,15 +274,20 @@ public final class BattleHud {
     }
 
     public void towerMenu(Graphics2D g,Tower tower,Point2D pointer,int gold) {
-        ReferenceTowerPopup.draw(g,panel,tower);
-        ReferenceTowerPopup.stats(g,panel,tower);
-        towerActions(g,tower,pointer,gold);
+        towerMenu(g,tower,pointer,gold,tower.getUpgradeCost(),false);
     }
 
-    private void towerActions(Graphics2D g,Tower tower,Point2D pointer,int gold) {
-        int upgrade=tower.getUpgradeCost(),cost=tower.getRepairCost();
-        boolean max=tower.isMaxLevel();
-        buttonState(g,left,pointer,Action.UPGRADE,!max&&gold>=upgrade,max?"Cấp tối đa":"Nâng cấp");
+    public void towerMenu(Graphics2D g,Tower tower,Point2D pointer,int gold,int upgradeCost,boolean cappedByContract) {
+        ReferenceTowerPopup.draw(g,panel,tower);
+        ReferenceTowerPopup.stats(g,panel,tower);
+        towerActions(g,tower,pointer,gold,upgradeCost,cappedByContract);
+    }
+
+    private void towerActions(Graphics2D g,Tower tower,Point2D pointer,int gold,int upgrade,boolean cappedByContract) {
+        int cost=tower.getRepairCost();
+        boolean max=tower.isMaxLevel()||cappedByContract;
+        String maxLabel=cappedByContract&&!tower.isMaxLevel()?"Khóa bởi Risk":"Cấp tối đa";
+        buttonState(g,left,pointer,Action.UPGRADE,!max&&gold>=upgrade,max?maxLabel:"Nâng cấp");
         buttonState(g,repair,pointer,Action.REPAIR,cost>0&&gold>=cost,cost==0?"Độ bền đầy":"Sửa tháp");
         buttonState(g,sell,pointer,Action.SELL,true,"Bán");
         ReferenceTowerPopup.price(g,panel,max?"—":Integer.toString(upgrade),0);
@@ -283,11 +303,15 @@ public final class BattleHud {
         }
     }
     public void constructionMenu(Graphics2D g,Tower tower,double remaining,double total,Point2D pointer) {
+        constructionMenu(g,tower,remaining,total,pointer,tower.getType().getCost());
+    }
+
+    public void constructionMenu(Graphics2D g,Tower tower,double remaining,double total,Point2D pointer,int refundCost) {
         panelHeading(g,"Đang xây "+tower.getType().getDisplayName(),pointer);
         BattlefieldArt.portrait(g,tower.getType(),panel.x+57,panel.y+101);
         text(g,"Còn "+(int)Math.ceil(remaining)+" giây",panel.x+108,panel.y+85,HEAD,PAPER_INK);
         bar(g,panel.x+108,panel.y+98,panel.width-145,10,1-remaining/total,WHEAT);
-        text(g,"Hoàn "+tower.getType().getCost()+" vàng khi hủy xây.",panel.x+38,panel.y+156,COPY,PAPER_INK);
+        text(g,"Hoàn "+refundCost+" vàng khi hủy xây.",panel.x+38,panel.y+156,COPY,PAPER_INK);
         action(g,right,pointer,"Hủy xây",true,true);
     }
 

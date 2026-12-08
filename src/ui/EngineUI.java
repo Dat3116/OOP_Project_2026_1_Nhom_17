@@ -28,6 +28,7 @@ public final class EngineUI {
     private final BufferedImage pausePanel=PaintedSkin.panel(620,440);
     private final BufferedImage confirmPanel=PaintedSkin.panel(580,300);
     private final VolumeSlider musicSlider,effectsSlider;
+    private final ContractMenu contractMenu=new ContractMenu();
     private final AudioSettings audio;
     private final EnumMap<Game.Confirmation,List<MenuButton>> confirmationButtons=new EnumMap<>(Game.Confirmation.class);
     private final MenuButton mute,unmute;
@@ -54,6 +55,7 @@ public final class EngineUI {
         mute=new MenuButton("Tắt tiếng",UiIcon.MUTE,518,408,244,48,()->audio.setMuted(true));
         unmute=new MenuButton("Bật tiếng",UiIcon.SOUND,518,408,244,48,()->audio.setMuted(false));
         titles.put(GameState.LEVEL_SELECT,UiPaint.displayShape("CHỌN ĐỘ KHÓ",640,143,32));
+        titles.put(GameState.CONTRACT_SELECT,UiPaint.displayShape("THỬ THÁCH TUỲ CHỈNH",640,102,28));
         titles.put(GameState.SETTINGS,UiPaint.displayShape("CÀI ĐẶT",640,157,32));
         titles.put(GameState.PAUSED,UiPaint.displayShape("TẠM DỪNG",640,158,32));
         titles.put(GameState.VICTORY,UiPaint.displayShape("CHIẾN THẮNG",640,239,28));
@@ -78,8 +80,11 @@ public final class EngineUI {
                 new MenuButton("Dễ",null,194,215,208,270,()->game.startGame(Difficulty.EASY),true),
                 new MenuButton("Thường",null,422,215,208,270,()->game.startGame(Difficulty.NORMAL),true),
                 new MenuButton("Khó",null,650,215,208,270,()->game.startGame(Difficulty.HARD),true),
-                new MenuButton("Màn cuối",null,878,215,208,270,()->game.startGame(Difficulty.CUSTOM),true),
+                new MenuButton("Màn cuối",null,878,215,208,270,game::showContractSelect,true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,525,270,56,game::showMainMenu));
+            case CONTRACT_SELECT -> List.of(
+                new MenuButton("Quay lại",UiIcon.BACK,355,574,250,54,game::showLevelSelect),
+                new MenuButton("Xuất kích",UiIcon.PLAY,675,574,250,54,()->game.startGame(Difficulty.CUSTOM)));
             case SETTINGS -> throw new IllegalStateException("Settings buttons are dynamic");
             case PLAYING -> List.of(
                 new MenuButton("",UiIcon.MENU,1202,20,56,48,game::pause));
@@ -147,6 +152,9 @@ public final class EngineUI {
             effectsSlider.updateHover(pointer);
             hovered|=musicSlider.contains(pointer)||effectsSlider.contains(pointer);
         }
+        if(game.getState()==GameState.CONTRACT_SELECT&&!game.isConfirming()) {
+            hovered|=contractMenu.updateHover(pointer);
+        }
         if(game.getState()==GameState.PLAYING)
             hovered|=game.getHoveredSlot()!=null;
     }
@@ -179,6 +187,10 @@ public final class EngineUI {
                 draggingSlider=hit;
                 hit.dragTo(point);
             }
+            return true;
+        }
+        if(game.getState()==GameState.CONTRACT_SELECT) {
+            if(contractMenu.click(game,point)) audio.getPlayback().play(Cue.CLICK);
             return true;
         }
         return game.getState()!=GameState.PLAYING;
@@ -383,6 +395,11 @@ public final class EngineUI {
                     g.drawImage(difficultyPanel,150,130,null);
                     g.drawImage(titlePlate,420,93,null);
                 }
+                case CONTRACT_SELECT -> {
+                    veil(g,VEIL);
+                    contractMenu.draw(g,game);
+                    g.drawImage(titlePlate,420,52,null);
+                }
                 case SETTINGS -> {
                     veil(g,VEIL);
                     g.drawImage(settingsPanel,350,140,null);
@@ -404,6 +421,12 @@ public final class EngineUI {
                         victory?new Color(129,83,28):new Color(120,56,41));
                     UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
                         640,379,MODAL_BODY,INK);
+                    if(game.getDifficulty()==Difficulty.CUSTOM) {
+                        String riskText="Màn cuối · Risk "+game.getActiveRiskScore()
+                            +(victory&&game.isNewRiskRecord()?" (Kỷ lục mới!)":"");
+                        UiPaint.centered(g,riskText,640,404,UiPaint.BODY,
+                            victory&&game.isNewRiskRecord()?new Color(146,84,22):INK);
+                    }
                 }
                 case PLAYING -> {
                     if(buttons(game).get(0).contains(game.getPointer())) {
@@ -416,15 +439,30 @@ public final class EngineUI {
             if(title!=null) UiPaint.paintDisplay(g,title);
         }
         for(MenuButton button:buttons(game)) button.draw(g);
-        if(state==GameState.LEVEL_SELECT) drawLockedDifficultyHints(g,game);
+        if(state==GameState.LEVEL_SELECT) {
+            drawLockedDifficultyHints(g,game);
+            drawCustomRiskRecord(g,game);
+        }
         g.dispose();
     }
 
+    private static void drawCustomRiskRecord(Graphics2D g,Game game) {
+        if(!game.isDifficultyUnlocked(Difficulty.CUSTOM)) return;
+        int best=game.getHighestCustomRisk();
+        String label=best<0?"Kỷ lục: Chưa vượt":"Kỷ lục: Risk "+best;
+        int cx=982;
+        g.setColor(new Color(14,22,16,210));
+        g.fillRoundRect(cx-86,495,172,30,10,10);
+        g.setColor(best>=18?new Color(224,166,78):new Color(128,142,102));
+        g.drawRoundRect(cx-86,495,172,30,10,10);
+        UiPaint.centered(g,label,cx,515,UiPaint.BODY,best>=0?UiPaint.TEXT:UiPaint.MUTED);
+    }
+
     private static void drawLockedDifficultyHints(Graphics2D g,Game game) {
-        Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD};
-        String[] requirements={"","Thắng Dễ để mở","Thắng Thường để mở"};
-        int[] centers={385,640,895};
-        for(int i=1;i<difficulties.length;i++) {
+        Difficulty[] difficulties={Difficulty.NORMAL,Difficulty.HARD,Difficulty.CUSTOM};
+        String[] requirements={"Thắng Dễ để mở","Thắng Thường để mở","Thắng Khó để mở"};
+        int[] centers={526,754,982};
+        for(int i=0;i<difficulties.length;i++) {
             if(game.isDifficultyUnlocked(difficulties[i])) continue;
             g.setColor(new Color(10,17,13,218));
             g.fillRoundRect(centers[i]-96,371,192,50,12,12);

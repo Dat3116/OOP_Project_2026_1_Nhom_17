@@ -32,10 +32,16 @@ public final class DifficultyProgressCheck {
                 game.startGame(Difficulty.NORMAL);
                 game.finishGame(GameState.VICTORY);
                 assert game.isDifficultyUnlocked(Difficulty.HARD);
+                assert !game.isDifficultyUnlocked(Difficulty.CUSTOM);
+
+                game.startGame(Difficulty.HARD);
+                game.finishGame(GameState.VICTORY);
+                assert game.isDifficultyUnlocked(Difficulty.CUSTOM);
 
                 DifficultyProgress reloadedProgress=new DifficultyProgress(preferences);
                 assert reloadedProgress.isUnlocked(Difficulty.NORMAL);
                 assert reloadedProgress.isUnlocked(Difficulty.HARD);
+                assert reloadedProgress.isUnlocked(Difficulty.CUSTOM);
             });
         } finally {
             preferences.removeNode();

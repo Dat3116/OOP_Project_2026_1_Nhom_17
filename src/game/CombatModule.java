@@ -26,6 +26,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import map.GameMap;
 import map.GroundRange;
 import map.Path;
@@ -93,6 +94,7 @@ public final class CombatModule implements GameModule {
     private double intermissionTimer;
     private boolean waveRewardPaid;
     private CombatBalance.Settings balance;
+    private Set<Risk> activeRisks=Set.of();
     private double firstWaveCountdown;
     private String message = "";
 
@@ -163,7 +165,10 @@ public final class CombatModule implements GameModule {
         shieldFlashAt=Double.NEGATIVE_INFINITY;
         baseSparks.clear();
         waveStartedAt=Double.NEGATIVE_INFINITY;
-        balance=CombatBalance.settings(game.getDifficulty());
+        activeRisks=game.getDifficulty()==Difficulty.CUSTOM
+            ?Set.copyOf(game.getSelectedRisks())
+            :Set.of();
+        balance=CombatBalance.settings(game.getDifficulty(),activeRisks);
         gold=balance.gold();
         baseHealth=balance.baseHp();
         baseShields=0;
@@ -211,6 +216,7 @@ public final class CombatModule implements GameModule {
         aims.clear();
         flights.clear();
         trenchDefense.reset();
+        activeRisks=Set.of();
         selectedTower = null;
         menuSlot=null;
         map = null;
@@ -367,7 +373,7 @@ public final class CombatModule implements GameModule {
         while (enemyIterator.hasNext()) {
             Enemy enemy = enemyIterator.next();
             if (enemy.isDead()) {
-                gold += enemy.getReward();
+                gold += rewardGold(enemy.getReward());
                 kills++;
                 headings.remove(enemy);
                 hitAt.remove(enemy);
@@ -385,7 +391,7 @@ public final class CombatModule implements GameModule {
         }
         if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!trenchDefense.hasIncomingBombs()) {
             if(!waveRewardPaid) {
-                gold+=lineup.clearGold();
+                gold+=rewardGold(lineup.clearGold());
                 waveRewardPaid=true;
                 if(wave==1) {
                     message="Đợt 2 là Ban đêm: tầm bắn giảm 50%! Xây Radar phòng không để khôi phục tầm bắn.";
@@ -449,12 +455,30 @@ public final class CombatModule implements GameModule {
         return CombatBalance.wave(game.getDifficulty(),wave).spawns().size();
     }
 
+    private int towerCost(TowerType type) {
+        return (int)Math.round(type.getCost()*Risk.costMultiplier(activeRisks));
+    }
+
+    private int upgradeCost(Tower tower) {
+        return (int)Math.round(tower.getUpgradeCost()*Risk.costMultiplier(activeRisks));
+    }
+
+    private int maxTowerLevel() {
+        return Risk.maxTowerLevel(activeRisks);
+    }
+
+    private int rewardGold(int baseReward) {
+        if(baseReward<=0) return 0;
+        return (int)Math.max(1,Math.round(baseReward*Risk.bountyMultiplier(activeRisks)));
+    }
+
     private String getTowerLimitMessage(TowerType type) {
-        if (game.getDifficulty() == Difficulty.HARD) {
-            if (getCurrentTowerCount() >= CombatBalance.HARD_TOWER_LIMIT) {
-                return "Chế độ Khó chỉ cho phép tối đa " + CombatBalance.HARD_TOWER_LIMIT
-                    + " tháp tổng cộng.";
-            }
+        int totalCap=game.getDifficulty()==Difficulty.HARD
+            ?CombatBalance.HARD_TOWER_LIMIT
+            :Risk.totalTowerCap(activeRisks);
+        if (totalCap < Integer.MAX_VALUE && getCurrentTowerCount() >= totalCap) {
+            String mode=game.getDifficulty()==Difficulty.HARD?"Chế độ Khó":"Hợp đồng rủi ro";
+            return mode + " chỉ cho phép tối đa " + totalCap + " tháp tổng cộng.";
         }
         if (game.getDifficulty() == Difficulty.EASY) {
             return null;
@@ -464,7 +488,7 @@ public final class CombatModule implements GameModule {
         if (getTowerCount(type) >= limit) {
             String difficultyName = switch(game.getDifficulty()) {
                 case HARD -> "Khó";
-                case CUSTOM -> "Tùy chỉnh";
+                case CUSTOM -> "Màn cuối";
                 default -> "Thường";
             };
             return "Chế độ " + difficultyName + " giới hạn " + type.getDisplayName() + " ở "
@@ -546,7 +570,8 @@ public final class CombatModule implements GameModule {
         if (towerLimitMessage != null) {
             return towerLimitMessage;
         }
-        if (gold < type.getCost()) return "Cần thêm " + (type.getCost()-gold) + " vàng.";
+        int cost=towerCost(type);
+        if (gold < cost) return "Cần thêm " + (cost-gold) + " vàng.";
         return null;
     }
 
@@ -564,7 +589,7 @@ public final class CombatModule implements GameModule {
         }
         Tower tower = new Tower(slot,type);
         constructions.put(slot.getId(), new Construction(tower));
-        gold -= type.getCost();
+        gold -= towerCost(type);
         tutorial.complete(Tutorial.Tip.WELCOME);
         message = "Đang xây " + type.getDisplayName() + ".";
         closeMenu();
@@ -654,7 +679,7 @@ public final class CombatModule implements GameModule {
         Construction construction = constructions.remove(slot.getId());
         if (construction != null) {
             slot.release();
-            gold += construction.tower.getType().getCost();
+            gold += towerCost(construction.tower.getType());
             if(menuSlot==slot) closeMenu();
             message = "Đã hủy xây tháp, hoàn lại toàn bộ vàng.";
             play(Cue.CLICK);
@@ -723,7 +748,11 @@ public final class CombatModule implements GameModule {
             message="Tháp đã đạt cấp tối đa.";
             return;
         }
-        int cost=selectedTower.getUpgradeCost();
+        if(selectedTower.getLevel()>=maxTowerLevel()) {
+            message="Hợp đồng rủi ro giới hạn tháp tối đa Cấp "+maxTowerLevel()+".";
+            return;
+        }
+        int cost=upgradeCost(selectedTower);
         if(gold<cost) {
             message="Không đủ vàng nâng cấp.";
         } else if(selectedTower.upgrade()) {
@@ -1184,7 +1213,7 @@ public final class CombatModule implements GameModule {
     @Override
     public void renderOverlay(Graphics2D g) {
         hud.status(g,gold,baseHealth,balance.baseHp(),wave,TOTAL_WAVES,game.getDifficulty(),
-            spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
+            game.getActiveRiskScore(),spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
         if(game.getState()!=GameState.PLAYING) return;
         hud.baseShieldButton(g,game.getPointer(),gold,BASE_SHIELD_COST,baseShields);
         drawWaveNotice(g);
@@ -1200,13 +1229,17 @@ public final class CombatModule implements GameModule {
         Point2D pointer=game.getPointer();
         Construction construction=constructions.get(menuSlot.getId());
         if(selectedTower!=null) {
-            hud.towerMenu(g,selectedTower,pointer,gold);
+            hud.towerMenu(g,selectedTower,pointer,gold,upgradeCost(selectedTower),selectedTower.getLevel()>=maxTowerLevel());
         } else if(construction!=null) {
-            hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,pointer);
+            hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,
+                pointer,towerCost(construction.tower.getType()));
         } else {
-            String capacity=game.getDifficulty()==Difficulty.HARD
-                ?"Tổng số tháp  "+getCurrentTowerCount()+"/"+CombatBalance.HARD_TOWER_LIMIT:"";
-            hud.buildMenu(g,pointer,type->buildProblem(menuSlot,type),this::getTypeQuota,capacity);
+            int totalCap=game.getDifficulty()==Difficulty.HARD
+                ?CombatBalance.HARD_TOWER_LIMIT
+                :Risk.totalTowerCap(activeRisks);
+            String capacity=totalCap<Integer.MAX_VALUE
+                ?"Tổng số tháp  "+getCurrentTowerCount()+"/"+totalCap:"";
+            hud.buildMenu(g,pointer,type->buildProblem(menuSlot,type),this::getTypeQuota,this::towerCost,capacity);
         }
     }
 

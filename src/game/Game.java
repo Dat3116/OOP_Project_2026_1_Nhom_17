@@ -8,7 +8,10 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import map.AmbientEffects;
@@ -65,6 +68,9 @@ public final class Game {
     private Point2D.Double pointer;
     private boolean debug;
     private Difficulty difficulty=Difficulty.NORMAL;
+    private final EnumSet<Risk> selectedRisks=EnumSet.noneOf(Risk.class);
+    private int activeRiskScore;
+    private boolean newRiskRecord;
     private SquadController squads;
     private JFrame window;
     private GamePanel panel;
@@ -138,6 +144,25 @@ public final class Game {
     public boolean isDifficultyUnlocked(Difficulty difficulty) {
         return difficultyProgress.isUnlocked(java.util.Objects.requireNonNull(difficulty));
     }
+    public Set<Risk> getSelectedRisks() { return Collections.unmodifiableSet(selectedRisks); }
+    public int getSelectedRiskScore() { return Risk.totalRisk(selectedRisks); }
+    public int getActiveRiskScore() { return activeRiskScore; }
+    public int getHighestCustomRisk() { return difficultyProgress.getHighestCustomRisk(); }
+    public boolean isNewRiskRecord() { return newRiskRecord; }
+    public void toggleRisk(Risk risk) {
+        requireEdt();
+        Risk.toggle(selectedRisks,java.util.Objects.requireNonNull(risk));
+    }
+    public void clearRisks() {
+        requireEdt();
+        selectedRisks.clear();
+    }
+    public void showContractSelect() {
+        requireEdt();
+        if(!isDifficultyUnlocked(Difficulty.CUSTOM)) return;
+        endSession();
+        state=GameState.CONTRACT_SELECT;
+    }
     public SquadController getSquads() { return squads; }
     public Point2D.Double getPointer() { return pointer==null?null:new Point2D.Double(pointer.x,pointer.y); }
 
@@ -155,6 +180,8 @@ public final class Game {
             throw new IllegalStateException("Difficulty is locked: "+difficulty);
         GameMap map=mapManager.forDifficulty(difficulty);
         this.difficulty=difficulty;
+        this.activeRiskScore=difficulty==Difficulty.CUSTOM?Risk.totalRisk(selectedRisks):0;
+        this.newRiskRecord=false;
         endSession();
         currentMap=map;
         mapRenderer.activate(map);
@@ -171,7 +198,7 @@ public final class Game {
             throw new IllegalArgumentException("Invalid end-game state");
         if(state==GameState.PLAYING) {
             state=result;
-            if(result==GameState.VICTORY) difficultyProgress.recordVictory(difficulty);
+            if(result==GameState.VICTORY) newRiskRecord=difficultyProgress.recordVictory(difficulty,activeRiskScore);
             hoveredSlot=null;
         }
     }
@@ -305,6 +332,7 @@ public final class Game {
             if(state==GameState.PLAYING) pause();
             else if(state==GameState.PAUSED) resume();
             else if(state==GameState.LEVEL_SELECT) showMainMenu();
+            else if(state==GameState.CONTRACT_SELECT) showLevelSelect();
             else if(state==GameState.SETTINGS) closeSettings();
             return;
         }

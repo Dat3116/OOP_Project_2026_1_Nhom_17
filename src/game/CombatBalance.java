@@ -5,6 +5,7 @@ import entities.EnemyType;
 import entities.TowerType;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 final class CombatBalance {
     static final int CONSTRUCTION_LIMIT=3,HARD_TOWER_LIMIT=10;
@@ -81,6 +82,20 @@ final class CombatBalance {
             case HARD -> HARD;
             case CUSTOM -> CUSTOM;
         };
+    }
+
+    static Settings settings(Difficulty difficulty,Set<Risk> risks) {
+        Settings base=settings(difficulty);
+        if(difficulty!=Difficulty.CUSTOM||risks==null||risks.isEmpty()) return base;
+        int gold=(int)Math.max(1,Math.round(base.gold()*Risk.goldMultiplier(risks)));
+        int baseHp=Risk.baseHpOverride(risks,base.baseHp());
+        double spawnPace=base.spawnPace()*Risk.spawnPaceMultiplier(risks);
+        double enemyHealth=base.enemyHealth()*Risk.enemyHealthMultiplier(risks);
+        double enemySpeed=base.enemySpeed()*Risk.enemySpeedMultiplier(risks);
+        double enemyDamage=base.enemyDamage()*Risk.enemyDamageMultiplier(risks);
+        int airPasses=Risk.airPassesOverride(risks,base.airPasses());
+        return new Settings(gold,baseHp,base.firstWaveDelay(),base.intermission(),
+            spawnPace,enemyHealth,enemySpeed,enemyDamage,airPasses,base.tankRange());
     }
 
     static int waveCount() { return WAVES.size(); }
