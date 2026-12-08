@@ -14,6 +14,8 @@ import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 import map.GroundRange;
 import map.MapManager;
 import map.TowerSlot;
@@ -119,23 +121,29 @@ public final class CombatBalanceCheck {
     }
 
     private static void checkWaveIncome() {
-        Game game=new Game(new MapManager());
-        CombatModule combat=new CombatModule(game);
-        game.addModule(combat);
-        game.startGame(Difficulty.NORMAL);
+        Preferences preferences=testPreferences();
         try {
-            Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
-            spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
-            int expected=gold.getInt(combat)+CombatBalance.wave(1).clearGold();
-            game.update(0);
-            game.update(0);
-            assert gold.getInt(combat)==expected;
-            game.update(CombatBalance.settings(Difficulty.NORMAL).intermission());
-            assert wave.getInt(combat)==2&&gold.getInt(combat)==expected;
-            assert CombatBalance.wave(1).spawns().stream().noneMatch(s->s.type()==EnemyType.TANK);
-            assert !CombatBalance.wave(2).includesAircraft()&&CombatBalance.wave(3).includesAircraft();
-        } catch(ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
+            Game game=new Game(new MapManager(),new DifficultyProgress(preferences));
+            CombatModule combat=new CombatModule(game);
+            game.addModule(combat);
+            unlockNormal(game);
+            game.startGame(Difficulty.NORMAL);
+            try {
+                Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
+                spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
+                int expected=gold.getInt(combat)+CombatBalance.wave(1).clearGold();
+                game.update(0);
+                game.update(0);
+                assert gold.getInt(combat)==expected;
+                game.update(CombatBalance.settings(Difficulty.NORMAL).intermission());
+                assert wave.getInt(combat)==2&&gold.getInt(combat)==expected;
+                assert CombatBalance.wave(1).spawns().stream().noneMatch(s->s.type()==EnemyType.TANK);
+                assert !CombatBalance.wave(2).includesAircraft()&&CombatBalance.wave(3).includesAircraft();
+            } catch(ReflectiveOperationException failure) {
+                throw new AssertionError(failure);
+            }
+        } finally {
+            removeTestPreferences(preferences);
         }
     }
 
@@ -146,9 +154,11 @@ public final class CombatBalanceCheck {
     }
 
     private static void checkTowerGround() {
-        Game game=new Game(new MapManager());
+        Preferences preferences=testPreferences();
+        Game game=new Game(new MapManager(),new DifficultyProgress(preferences));
         CombatModule combat=new CombatModule(game);
         game.addModule(combat);
+        unlockNormal(game);
         game.startGame(Difficulty.NORMAL);
         TowerSlot slot=game.getCurrentMap().getTowerSlots().stream()
             .filter(candidate->candidate.getId().equals("T06")).findFirst().orElseThrow();
@@ -204,6 +214,25 @@ public final class CombatBalanceCheck {
             throw new AssertionError(failure);
         } finally {
             g.dispose();
+            removeTestPreferences(preferences);
         }
+    }
+
+    private static Preferences testPreferences() {
+        return Preferences.userRoot().node("oop-project-tests/"+java.util.UUID.randomUUID());
+    }
+
+    private static void removeTestPreferences(Preferences preferences) {
+        try {
+            preferences.removeNode();
+            Preferences.userRoot().flush();
+        } catch(BackingStoreException failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private static void unlockNormal(Game game) {
+        game.startGame(Difficulty.EASY);
+        game.finishGame(GameState.VICTORY);
     }
 }

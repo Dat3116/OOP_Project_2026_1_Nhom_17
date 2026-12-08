@@ -239,7 +239,6 @@ public final class AmbientEffects {
             botY[i]=py+h+flutter*(1+.08*t);
         }
         for(int i=0;i<slices;i++) {
-            double t=(i+.5)/slices;
             double slope=(topY[i+1]-topY[i])/Math.max(.5,sw);
             double shade=Math.max(-1,Math.min(1,-slope*1.9));
             int r=(int)Math.round(198+shade*28);

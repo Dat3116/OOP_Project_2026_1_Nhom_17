@@ -66,6 +66,8 @@ public final class CombatModule implements GameModule {
     private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
     private final TrenchDefense trenchDefense;
+    private final Tutorial tutorial=new Tutorial();
+    private final ui.TutorialPanel tutorialPanel=new ui.TutorialPanel();
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
     private final Map<Projectile,ProjectileFlight> flights=new IdentityHashMap<>();
     private final Map<Enemy,Double> headings=new IdentityHashMap<>();
@@ -174,7 +176,9 @@ public final class CombatModule implements GameModule {
         intermissionTimer = 0;
         firstWaveCountdown=balance.firstWaveDelay();
         waveRewardPaid=false;
-        message = "Bấm vào bệ trống để mở danh sách tháp.";
+        message = "Bấm vào bệ trống để mở danh sách tháp. Nhấn H để xem hướng dẫn nhanh.";
+        tutorial.startMatch(game.getDifficulty());
+        tutorial.trigger(Tutorial.Tip.WELCOME);
     }
 
     @Override
@@ -220,9 +224,10 @@ public final class CombatModule implements GameModule {
             game.finishGame(GameState.GAME_OVER);
             return;
         }
+        if(tutorial.isReferenceOpen()||tutorial.active()!=null) return;
 
         visualTime+=deltaSeconds;
-        double targetNight=(wave%2==0)?1.0:0.0;
+        double targetNight=isNightForWave(wave)?1.0:0.0;
         if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
         else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
         while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
@@ -278,6 +283,7 @@ public final class CombatModule implements GameModule {
                     baseHitAt=visualTime;
                     spawnBaseSparks(26,false);
                     play(Cue.IMPACT_ARTILLERY);
+                    tutorial.trigger(Tutorial.Tip.LEAK);
                     message="Địch đã lọt vào nhà chính! ("+baseHealth+"/"+balance.baseHp()+" HP)";
                 }
                 headings.remove(enemy);
@@ -325,6 +331,7 @@ public final class CombatModule implements GameModule {
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
+            if(tower.getHp()<tower.getMaxHp()) tutorial.trigger(Tutorial.Tip.DAMAGED);
             if(tower.getHp()>0) continue;
             damaged.remove();
             aims.remove(tower);
@@ -373,7 +380,9 @@ public final class CombatModule implements GameModule {
                 waveRewardPaid=true;
                 if(wave==1) {
                     message="Đợt 2 là Ban đêm: tầm bắn giảm 50%! Xây Radar phòng không để khôi phục tầm bắn.";
+                    tutorial.trigger(Tutorial.Tip.WAVE_2);
                 }
+                if(wave==2) tutorial.trigger(Tutorial.Tip.WAVE_3);
             }
             if (wave == TOTAL_WAVES) {
                 game.finishGame(GameState.VICTORY);
@@ -542,6 +551,7 @@ public final class CombatModule implements GameModule {
         Tower tower = new Tower(slot,type);
         constructions.put(slot.getId(), new Construction(tower));
         gold -= type.getCost();
+        tutorial.complete(Tutorial.Tip.WELCOME);
         message = "Đang xây " + type.getDisplayName() + ".";
         closeMenu();
     }
@@ -549,6 +559,22 @@ public final class CombatModule implements GameModule {
     @Override
     public boolean onPointerPressed(Point2D.Double point, int button) {
         if(map==null) return false;
+        if(tutorial.isReferenceOpen()) {
+            tutorial.closeReference();
+            return true;
+        }
+        if(tutorial.active()!=null) {
+            switch(tutorialPanel.tipAt(point)) {
+                case NEXT -> { tutorial.dismiss(); play(Cue.CLICK); return true; }
+                case SKIP -> {
+                    tutorial.disable();
+                    message="Đã tắt hướng dẫn. Nhấn H bất cứ lúc nào để xem bảng tra cứu.";
+                    play(Cue.CLICK);
+                    return true;
+                }
+                case PANEL,NONE -> { return true; }
+            }
+        }
         if(button==MouseEvent.BUTTON1&&hud.shieldContains(point)) {
             buyBaseShield();
             return true;
@@ -643,6 +669,18 @@ public final class CombatModule implements GameModule {
 
     @Override
     public boolean onKeyPressed(int keyCode) {
+        if(keyCode==KeyEvent.VK_H) {
+            tutorial.toggleReference();
+            return true;
+        }
+        if(tutorial.isReferenceOpen()) {
+            if(keyCode==KeyEvent.VK_ESCAPE) tutorial.closeReference();
+            return true;
+        }
+        if(tutorial.active()!=null) {
+            if(keyCode==KeyEvent.VK_ESCAPE) tutorial.dismiss();
+            return true;
+        }
         if (keyCode == KeyEvent.VK_B) {
             buyBaseShield();
             return true;
@@ -691,6 +729,7 @@ public final class CombatModule implements GameModule {
         }
         gold-=cost;
         selectedTower.repair();
+        tutorial.complete(Tutorial.Tip.DAMAGED);
         actionEffects.add(BattleHud.Action.REPAIR,game.getMapRenderer().getPaintedCenter(selectedTower.getSlot()),visualTime);
         message="Đã sửa "+selectedTower.getType().getDisplayName()+".";
         play(Cue.UPGRADE);
@@ -848,6 +887,10 @@ public final class CombatModule implements GameModule {
             fx.fillOval((int)s.x-2,(int)s.y-2,4,4);
         }
         fx.dispose();
+    }
+
+    private static boolean isNightForWave(int waveNumber) {
+        return ((waveNumber-1)/2)%2==1;
     }
 
     private boolean isNight() {
@@ -1132,6 +1175,13 @@ public final class CombatModule implements GameModule {
         hud.baseShieldButton(g,game.getPointer(),gold,BASE_SHIELD_COST,baseShields);
         drawWaveNotice(g);
         if(!game.isDebug()) hud.message(g,message);
+        drawMenus(g);
+        Tutorial.Tip tip=tutorial.active();
+        if(tip!=null) tutorialPanel.tip(g,tip.title(),tip.lines(),tutorial.holdsClock(),game.getPointer());
+        if(tutorial.isReferenceOpen()) tutorialPanel.reference(g);
+    }
+
+    private void drawMenus(Graphics2D g) {
         if(menuSlot==null) return;
         Point2D pointer=game.getPointer();
         Construction construction=constructions.get(menuSlot.getId());
@@ -1153,13 +1203,14 @@ public final class CombatModule implements GameModule {
                 firstWaveCountdown/balance.firstWaveDelay(),false);
         } else if(intermissionTimer>0) {
             double remaining=balance.intermission()-intermissionTimer;
-            hud.waveNotice(g,wave==1?"Đợt 1 đã bị đẩy lùi · Sắp vào Ban đêm":"Đợt "+wave+" đã bị đẩy lùi",
-                wave==1
+            boolean firstNight=wave==2;
+            hud.waveNotice(g,firstNight?"Đợt 2 đã bị đẩy lùi · Sắp vào Ban đêm":"Đợt "+wave+" đã bị đẩy lùi",
+                firstNight
                     ?"Tầm bắn giảm 50% · Xây Radar để khôi phục ("+(int)Math.ceil(remaining)+" giây)"
                 :!CombatBalance.wave(wave).includesAircraft()&&CombatBalance.wave(wave+1).includesAircraft()
                     ?"Đợt "+(wave+1)+" có máy bay · Chuẩn bị radar"
                     :"Đợt "+(wave+1)+" bắt đầu sau "+(int)Math.ceil(remaining)+" giây",
-                remaining/balance.intermission(),wave==1);
+                remaining/balance.intermission(),firstNight);
         } else {
             double age=visualTime-waveStartedAt;
             if(age<WAVE_NOTICE_SECONDS) {

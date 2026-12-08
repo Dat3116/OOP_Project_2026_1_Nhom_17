@@ -16,6 +16,8 @@ java -jar target/oop-project-2026-1-1.0.0.jar
 
 Mỗi trận có 8 đợt. Hạ hết địch trong đợt cuối để thắng. Khi căn cứ hết máu, trận kết thúc với kết quả thất bại. Bạn có thể chơi lại hoặc về sảnh từ màn hình kết quả.
 
+Độ khó được mở khóa theo tiến trình: cần thắng ở mức **Dễ** để mở **Thường**, và thắng **Thường** để mở **Khó**. Tiến trình mở khóa được lưu giữa các lần chơi.
+
 ## Điều khiển
 
 - Bấm vào bệ trống để mở danh sách tháp, rồi bấm tháp muốn xây hoặc nhấn phím `1`–`5`.
