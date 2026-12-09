@@ -78,11 +78,34 @@ public final class SeasonalArtCheck {
             assert Arrays.stream(expired.getRGB(0, 0, 170, 170, null, 0, 170)).allMatch(pixel -> pixel == 0);
         }
         if (theme == SkinTheme.HALLOWEEN) {
+            var mortar = SeasonalModels.tower(theme, TowerType.MORTAR_82);
+            assert mortar.frameIndex(0) == 0 && mortar.frameIndex(Math.PI / 2) == 4;
+            assert mortar.frameIndex(Math.PI) == 7 && mortar.frameIndex(-Math.PI / 2) == 10;
+            assert mortar.muzzle(0).x > 30 && mortar.muzzle(Math.PI).x < -20;
+            assert Math.abs(mortar.muzzle(-Math.PI / 2).x) < 10 : "Rear aim selected a right-facing muzzle";
+
+            double right = BattlefieldArt.projectileLaunchHeading(TowerType.ARTILLERY_105, 0);
+            double left = BattlefieldArt.projectileLaunchHeading(TowerType.ARTILLERY_105, Math.PI);
+            assert right < 0 && Math.cos(right) > .9;
+            assert left < -Math.PI / 2 && Math.cos(left) < -.9;
+            var coffin = render(g -> SkinOverlayArt.drawThemedProjectile(g, theme, TowerType.ARTILLERY_105, 85, 85, 0));
+            int minX = 170, maxX = 0;
+            for (int y = 0; y < 170; y++) {
+                for (int x = 0; x < 170; x++) {
+                    if ((coffin.getRGB(x, y) >>> 24) >= 32) {
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x);
+                    }
+                }
+            }
+            assert maxX - minX + 1 == 42 : "Unexpected visible coffin width";
+
             var east = render(g -> BattlefieldArt.tower(g, TowerType.MACHINE_GUN, 0, 85, 129, 0, 0));
             var west = render(g -> BattlefieldArt.tower(g, TowerType.MACHINE_GUN, 0, 85, 129, Math.PI, 0));
-            int[] base = east.getRGB(55, 118, 60, 12, null, 0, 60);
+            // Sample the visible feet in front of the slot center, below the rotating upper assembly.
+            int[] base = east.getRGB(55, 130, 60, 14, null, 0, 60);
             assert Arrays.stream(base).anyMatch(pixel -> (pixel >>> 24) > 0);
-            assert Arrays.equals(base, west.getRGB(55, 118, 60, 12, null, 0, 60)) : "Machine-gun base moved";
+            assert Arrays.equals(base, west.getRGB(55, 130, 60, 14, null, 0, 60)) : "Machine-gun base moved";
         }
         return rounds;
     }

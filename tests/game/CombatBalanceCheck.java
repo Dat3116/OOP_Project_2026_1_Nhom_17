@@ -136,6 +136,11 @@ public final class CombatBalanceCheck {
             assert (image.getRGB(100,65)>>>24)>0 : "Themed shell did not start at the muzzle";
             assert (image.getRGB(80,125)>>>24)==0 : "Themed shell started on the simulation plane";
         }
+        var leftward=new ProjectileFlight(projectile,origin,muzzle,-2.85);
+        double tangent=3.10;
+        assert Math.abs(Math.IEEEremainder(leftward.themedHeading(tangent,0)+2.85,2*Math.PI))<1e-9;
+        assert Math.cos(leftward.themedHeading(tangent,.1))<-.9 : "Launch blend reversed the shell";
+        assert leftward.themedHeading(tangent,.20)==tangent;
     }
 
     private static void checkWaveIncome() {

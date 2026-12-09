@@ -5,6 +5,8 @@ import game.SkinTheme;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.util.EnumMap;
 import java.util.Locale;
@@ -21,37 +23,69 @@ final class SeasonalModels {
         private static final EnumMap<TowerType, TowerModel> TOWERS = load("halloween", "anti-air-witch");
     }
 
-    record TowerModel(BufferedImage[] frames, BufferedImage base, Point anchor, Point[] muzzles, double scale) {
+    private record Placement(AffineTransform imageToSlot, Point muzzle, double railHeading) {
+        static Placement from(Point ground, Point tip, Point railStart, double scale) {
+            AffineTransform imageToSlot = transform(ground, scale);
+            Point2D muzzle = imageToSlot.transform(tip, null);
+            double heading = railStart == null ? Double.NaN
+                : Math.atan2(tip.y - railStart.y, tip.x - railStart.x);
+            return new Placement(imageToSlot, new Point((int) Math.round(muzzle.getX()), (int) Math.round(muzzle.getY())),
+                heading);
+        }
+    }
+
+    record TowerModel(BufferedImage[] frames, BufferedImage base, Point portraitAnchor, Placement[] placements,
+                      int[] frameOrder) {
+        int frameIndex(double heading) {
+            return frameOrder[ReviewedArt.direction(heading, frameOrder.length)];
+        }
+
         void draw(Graphics2D graphics, int x, int y, double heading, double recoil, TowerType type) {
-            int frame = ReviewedArt.direction(heading, frames.length);
-            drawFrame(graphics, x, y, frame, scale);
+            int frame = frameIndex(heading);
+            Placement pose = placements[frame];
+            drawFrame(graphics, x, y, frame, pose.imageToSlot());
             if (recoil > .62) {
-                Point tip = muzzle(heading);
-                EmplacementArt.flash(graphics, x + tip.x, y + tip.y, type.usesShell() ? 9 : 5);
+                Point tip = pose.muzzle();
+                if (Double.isFinite(pose.railHeading())) {
+                    Graphics2D flash = (Graphics2D) graphics.create();
+                    flash.translate(x + tip.x, y + tip.y);
+                    flash.rotate(pose.railHeading());
+                    EmplacementArt.flash(flash, 0, 0, 5);
+                    flash.dispose();
+                } else {
+                    EmplacementArt.flash(graphics, x + tip.x, y + tip.y, type.usesShell() ? 9 : 5);
+                }
             }
         }
 
         void portrait(Graphics2D g, int x, int y, int size) {
             BufferedImage frame = frames[0];
-            double portraitScale = Math.min(size / (double) frame.getWidth(), size / (double) anchor.y);
-            drawFrame(g, x, y, 0, portraitScale);
+            double portraitScale = Math.min(size / (double) frame.getWidth(), size / (double) portraitAnchor.y);
+            drawFrame(g, x, y, 0, transform(portraitAnchor, portraitScale));
         }
 
-        private void drawFrame(Graphics2D graphics, int x, int y, int frame, double zoom) {
+        private void drawFrame(Graphics2D graphics, int x, int y, int frame, AffineTransform placement) {
             Graphics2D g = (Graphics2D) graphics.create();
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             g.translate(x, y);
-            g.scale(zoom, zoom);
-            if (base != null) g.drawImage(base, -anchor.x, -anchor.y, null);
-            g.drawImage(frames[frame], -anchor.x, -anchor.y, null);
+            if (base != null) g.drawImage(base, placement, null);
+            g.drawImage(frames[frame], placement, null);
             g.dispose();
         }
 
         Point muzzle(double heading) {
-            Point tip = muzzles[ReviewedArt.direction(heading, frames.length)];
-            return new Point((int) Math.round((tip.x - anchor.x) * scale),
-                (int) Math.round((tip.y - anchor.y) * scale));
+            return new Point(placements[frameIndex(heading)].muzzle());
         }
+
+        double railHeading(double heading) {
+            return placements[frameIndex(heading)].railHeading();
+        }
+    }
+
+    // The seasonal frames already contain the oblique view. Align the painted footprint
+    // to the slot with a uniform scale and translation, without another camera projection.
+    private static AffineTransform transform(Point anchor, double scale) {
+        return new AffineTransform(scale, 0, 0, scale, -anchor.x * scale, -anchor.y * scale);
     }
 
     private SeasonalModels() {}
@@ -95,28 +129,60 @@ final class SeasonalModels {
             int count = Integer.parseInt(spec[0]);
             int width = Integer.parseInt(spec[1]);
             int height = Integer.parseInt(spec[2]);
-            Point anchor = new Point(Integer.parseInt(spec[3]), Integer.parseInt(spec[4]));
+            Point portraitAnchor = new Point(Integer.parseInt(spec[3]), Integer.parseInt(spec[4]));
             double scale = Double.parseDouble(spec[5]);
-            String[] marks = ReviewedArt.metadata(key + ".muzzles").split(";");
-            if ((count != 8 && count != 16) || marks.length != count || !(scale > 0 && scale <= 1)) return null;
+            Point[] muzzles = points(key + ".muzzles");
+            Point[] ground = points(key + ".ground");
+            Point[] railStarts = points(key + ".railStarts");
+            if ((count != 8 && count != 16) || muzzles.length != count || !(scale > 0 && scale <= 1)
+                || (ground.length != 1 && (layered || ground.length != count))
+                || (railStarts.length != 0 && railStarts.length != count)) return null;
+            int[] order = frameOrder(key, count);
+            if (order == null) return null;
 
             String folder = ROOT + theme + "/towers/" + model + "/";
             BufferedImage base = layered ? ReviewedArt.optionalImage(folder + "layers/base.png", width, height) : null;
             if (layered && base == null) return null;
             String frameName = layered ? "layers/top_%02d.png" : "sprites/frame_%02d.png";
             BufferedImage[] frames = new BufferedImage[count];
-            Point[] muzzles = new Point[count];
+            Placement[] placements = new Placement[count];
             for (int i = 0; i < count; i++) {
                 frames[i] = ReviewedArt.optionalImage(folder + String.format(Locale.ROOT, frameName, i), width, height);
                 if (frames[i] == null) return null;
-                String[] xy = marks[i].split(",");
-                if (xy.length != 2) return null;
-                muzzles[i] = new Point(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
+                Point anchor = ground[ground.length == 1 ? 0 : i];
+                if (anchor.x < 0 || anchor.x >= width || anchor.y < 0 || anchor.y >= height) return null;
+                placements[i] = Placement.from(anchor, muzzles[i], railStarts.length == 0 ? null : railStarts[i], scale);
             }
-            return new TowerModel(frames, base, anchor, muzzles, scale);
+            return new TowerModel(frames, base, portraitAnchor, placements, order);
         } catch (NumberFormatException ignored) {
             return null;
         }
     }
 
+    private static int[] frameOrder(String key, int count) {
+        String order = ReviewedArt.metadata(key + ".frameOrder");
+        int[] frames = new int[count];
+        if (order.isBlank()) {
+            for (int i = 0; i < count; i++) frames[i] = i;
+        } else {
+            String[] entries = order.split(",");
+            if (entries.length != count) return null;
+            for (int i = 0; i < count; i++) {
+                frames[i] = Integer.parseInt(entries[i]);
+                if (frames[i] < 0 || frames[i] >= count) return null;
+            }
+        }
+        return frames;
+    }
+
+    private static Point[] points(String key) {
+        String[] marks = ReviewedArt.metadata(key).split(";");
+        Point[] result = new Point[marks.length];
+        for (int i = 0; i < marks.length; i++) {
+            String[] xy = marks[i].split(",");
+            if (xy.length != 2) return new Point[0];
+            result[i] = new Point(Integer.parseInt(xy[0]), Integer.parseInt(xy[1]));
+        }
+        return result;
+    }
 }

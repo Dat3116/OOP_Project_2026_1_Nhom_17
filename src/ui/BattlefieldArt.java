@@ -101,6 +101,13 @@ public final class BattlefieldArt {
         return model==null?PaintedModels.firingMuzzle(type,angle):model.muzzle(angle);
     }
 
+    /** Screen-space launch rail direction, when the equipped projectile art uses one. */
+    public static double projectileLaunchHeading(TowerType type, double angle) {
+        if (getAllyWeaponSkin() != SkinTheme.HALLOWEEN || type != TowerType.ARTILLERY_105) return Double.NaN;
+        var model = SeasonalModels.tower(effectiveAllySkin(), type);
+        return model == null ? Double.NaN : model.railHeading(angle);
+    }
+
     /** The launch point used by homing physics for every skin. */
     public static Point missileOrigin(double angle) {
         return PaintedModels.muzzle(TowerType.RADAR,angle);

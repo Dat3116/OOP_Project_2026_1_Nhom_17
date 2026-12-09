@@ -393,7 +393,8 @@ public final class CombatModule implements GameModule {
                 Point steamMuzzle=tower.getType()==TowerType.MACHINE_GUN
                     ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
                 winter.onTowerFired(tower,origin.getX()+steamMuzzle.x,origin.getY()+steamMuzzle.y);
-                flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle));
+                flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle,
+                    BattlefieldArt.projectileLaunchHeading(tower.getType(),aim.angle)));
                 if(tower.getType().usesShell()) {
                     play(tower.getType()==TowerType.MORTAR_82?Cue.FIRE_MORTAR:Cue.FIRE_ARTILLERY);
                 }

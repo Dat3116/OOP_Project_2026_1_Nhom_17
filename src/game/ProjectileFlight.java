@@ -14,16 +14,22 @@ final class ProjectileFlight {
     private static final double MISSILE_BLEND_DISTANCE=56;
     private final double startX,startY,baseX,baseY,arc;
     private final double launchOffsetX,launchOffsetY;
+    private final double railHeading;
     private final boolean shell;
     private double distanceTraveled;
 
     ProjectileFlight(Projectile projectile,Point2D origin,Point muzzle) {
+        this(projectile,origin,muzzle,Double.NaN);
+    }
+
+    ProjectileFlight(Projectile projectile,Point2D origin,Point muzzle,double railHeading) {
         baseX=origin.getX()+muzzle.x;
         baseY=origin.getY();
         startX=baseX;
         startY=baseY+muzzle.y;
         launchOffsetX=startX-projectile.getX();
         launchOffsetY=startY-projectile.getY();
+        this.railHeading=railHeading;
         boolean mortar=projectile.getType()==TowerType.MORTAR_82;
         shell=projectile.getType().usesShell();
         double distance=Point2D.distance(projectile.getX(),projectile.getY(),
@@ -60,11 +66,20 @@ final class ProjectileFlight {
         }
         double vy=endY-startY-4*arc*(1-2*t);
         double heading=Math.atan2(vy,endX-startX);
-        if(!SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading)) {
+        double spriteHeading=themedHeading(heading,t);
+        if(!SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,spriteHeading)) {
             double trail=shell?Double.POSITIVE_INFINITY:Math.hypot(x-startX,y-startY)+1;
             ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,heading,trail);
         }
         g.dispose();
+    }
+
+    double themedHeading(double tangent, double progress) {
+        if (!Double.isFinite(railHeading)) return tangent;
+        // Settle from the drawn rail to the existing flight tangent over the first fifth of travel.
+        double t=Math.min(1,progress/.20);
+        double blend=t*t*(3-2*t);
+        return tangent+Math.IEEEremainder(railHeading-tangent,2*Math.PI)*(1-blend);
     }
 
     private double yAt(double endY,double t) {
