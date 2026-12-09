@@ -48,10 +48,6 @@ public final class AmbientEffects {
         {575,672,1.0,0.8},{945,672,1.1,1.7},{1235,515,1.15,2.6},{1240,285,1.1,1.1},
         {640,340,0.9,2.0},{832,330,0.95,2.9},{760,468,0.95,0.5},{1048,430,0.95,1.8}
     };
-    // Flowing creek segments on custom map: {x1,y1, x2,y2}
-    private static final double[][] CUSTOM_STREAM={
-        {812,248,778,298},{778,298,748,348},{712,412,684,452},{684,452,654,492}
-    };
     private static final double[][] GRASS={
         {62,212,1.1,0.2},{154,242,1.0,1.1},{298,216,0.9,2.0},{438,225,1.0,2.8},
         {520,336,0.95,0.7},{762,258,0.9,1.9},{845,355,1.0,3.1},{615,436,0.85,4.2},
@@ -431,7 +427,6 @@ public final class AmbientEffects {
             }
             case "custom" -> {
                 // Flowing creek under wooden bridge + shimmering puddles
-                drawFlowingStream(g,CUSTOM_STREAM);
                 drawWaterShimmer(g,85,545,18,6,0.6);
                 drawWaterShimmer(g,860,702,24,6,2.1);
                 // Horizon wildfire & smoke plume
@@ -526,10 +521,6 @@ public final class AmbientEffects {
             g.setColor(new Color(214,236,244,alpha));
             g.drawLine((int)(x-5),(int)y,(int)(x+5),(int)y);
         }
-    }
-
-    private void drawFlowingStream(Graphics2D g,double[][] segments) {
-        // River fish removed for final map
     }
 
     private void drawSmoke(Graphics2D g) {
