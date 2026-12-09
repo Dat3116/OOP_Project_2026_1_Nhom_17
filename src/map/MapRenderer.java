@@ -9,11 +9,11 @@ import java.awt.image.BufferedImage;
 import java.io.*;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.imageio.ImageIO;
 
 public final class MapRenderer {
-    private BufferedImage image;
-    private boolean restoredBackground;
+    private MapFlags flags;
     private static final double FADE_IN_SECONDS=0.15;
     private static final double FADE_OUT_SECONDS=0.19;
     private static final double STYLE_SECONDS=0.18;
@@ -27,12 +27,12 @@ public final class MapRenderer {
         new Point(316,263),new Point(446,263),new Point(118,280),new Point(241,740)
     };
 
-    private final Map<GameMap,PreparedMap> preparedMaps=new HashMap<>();
-    private Map<TowerSlot,SlotEffect> effects=new HashMap<>();
+    private final Map<GameMap,PreparedMap> preparedMaps=new ConcurrentHashMap<>();
+    private Map<TowerSlot,SlotEffect> effects=Map.of();
 
     private record PaintedRim(double left,double top,double right,double bottom) {}
     private record GroundPatch(BufferedImage image,AffineTransform placement) {}
-    private record PreparedMap(BufferedImage image,boolean restored,Map<TowerSlot,SlotEffect> effects) {}
+    private record PreparedMap(BufferedImage image,MapFlags flags,Map<TowerSlot,SlotEffect> effects) {}
 
     // Bounds of the painted rims in the original 1672×941 map, excluding each twig.
     private static final Map<String,PaintedRim> DIEN_BIEN_RIMS=Map.ofEntries(
@@ -51,25 +51,36 @@ public final class MapRenderer {
         Map.entry("T09",new PaintedRim(528,687.5,628.5,740)));
 
     private static final class SlotEffect {
-        private final Shape[] ornaments=new Shape[STYLE_STEPS+1];
+        private final Shape[] ornaments;
         private final double centerX,centerY;
         private final GroundPatch ground;
+        private double visibility,selection;
+
+        private SlotEffect(Shape[] ornaments,double centerX,double centerY,GroundPatch ground) {
+            this.ornaments=ornaments;
+            this.centerX=centerX;
+            this.centerY=centerY;
+            this.ground=ground;
+        }
+    }
+
+    private static final class SlotOrnaments {
         private final Shape[] diamonds;
         private final Point2D.Double[] points,normals;
         private final int pointsPerArc;
-        private double visibility,selection;
 
-        private SlotEffect(Shape[] diamonds,Point2D.Double[] points,Point2D.Double[] normals,
-                           double centerX,double centerY,GroundPatch ground) {
+        private SlotOrnaments(Shape[] diamonds,Point2D.Double[] points,Point2D.Double[] normals) {
             this.diamonds=diamonds;
             this.points=points;
             this.normals=normals;
             pointsPerArc=points.length/diamonds.length;
-            this.centerX=centerX;
-            this.centerY=centerY;
-            this.ground=ground;
+        }
+
+        Shape[] frames() {
+            Shape[] ornaments=new Shape[STYLE_STEPS+1];
             ornaments[0]=makeBands(HOVER_WIDTH);
             for(int i=1;i<=STYLE_STEPS;i++) ornaments[i]=makeOrnament(i/(float)STYLE_STEPS);
+            return ornaments;
         }
 
         private Shape makeBands(float width) {
@@ -135,14 +146,18 @@ public final class MapRenderer {
         }
     }
 
-    public void resetEffects() {
+    public void deactivate() {
         for(SlotEffect effect:effects.values()) {
             effect.visibility=0;
             effect.selection=0;
         }
+        effects=Map.of();
+        flags=null;
     }
 
-    public boolean hasRestoredBackground() { return restoredBackground; }
+    public void drawFlags(Graphics2D g,double seconds) {
+        if(flags!=null) flags.draw(g,seconds);
+    }
 
     /** Center of the painted platform, in the same coordinates as the viewport. */
     public Point2D.Double getPaintedCenter(TowerSlot slot) {
@@ -151,43 +166,38 @@ public final class MapRenderer {
     }
 
     public void activate(GameMap map) {
-        PreparedMap ready=preparedMaps.get(map);
-        if(ready==null) {
-            prepare(map);
-            ready=preparedMaps.get(map);
-        }
-        if(ready!=null) {
-            image=ready.image;
-            restoredBackground=ready.restored;
-            effects=ready.effects;
-        }
+        PreparedMap ready=prepared(map);
+        flags=ready.flags;
+        effects=ready.effects;
     }
 
     public void prepare(GameMap map) {
-        if(preparedMaps.containsKey(map)) {
-            activate(map);
-            return;
-        }
+        prepared(map);
+    }
+
+    public boolean isPrepared(GameMap map) { return preparedMaps.containsKey(map); }
+
+    private PreparedMap prepared(GameMap map) {
+        return preparedMaps.computeIfAbsent(map,this::loadMap);
+    }
+
+    private PreparedMap loadMap(GameMap map) {
         String resource=map.getBackgroundResource();
         try(InputStream stream=open(resource)) {
-            image=ImageIO.read(stream);
+            BufferedImage image=ImageIO.read(stream);
             if(image==null) throw new IOException("Invalid PNG");
-            restoredBackground=false;
-            if(map.getId().equals("dien-bien")&&AmbientEffects.ENABLE_AMBIENT_EFFECTS) {
-                restoreSmokeRegion();
-                restoreFlagRegions(map.getId());
-            } else if(!map.getId().equals("dien-bien")) {
-                if(AmbientEffects.ENABLE_AMBIENT_EFFECTS) {
-                    restoreFlagRegions(map.getId());
-                    if(map.getId().equals("easy")) restoreEasyJeepSmoke();
-                }
-                paintPlatformRings(map);
-            }
+            AmbientScene scene=map.getAmbientScene();
+            if(AmbientEffects.ENABLE_AMBIENT_EFFECTS||scene==AmbientScene.WINTER)
+                restorePaintedEffects(image,scene.restoration);
+            image=ui.SkinTint.themeMap(image,scene.getSkin());
+            var view=imageTransform(image,0,0,GameMap.WIDTH,GameMap.HEIGHT);
+            MapFlags mapFlags=scene==AmbientScene.NORMAL&&AmbientEffects.ENABLE_AMBIENT_EFFECTS
+                ?new MapFlags(image,view):null;
             Map<TowerSlot,SlotEffect> mapEffects=new HashMap<>();
             for(TowerSlot slot:map.getTowerSlots())
-                mapEffects.put(slot,makeEffect(map,slot));
-            effects=mapEffects;
-            preparedMaps.put(map,new PreparedMap(image,restoredBackground,mapEffects));
+                mapEffects.put(slot,makeEffect(image,view,scene,slot));
+            if(scene!=AmbientScene.NORMAL) placePlatforms(image,view,map);
+            return new PreparedMap(image,mapFlags,mapEffects);
         } catch(IOException e) {
             throw new IllegalStateException("Không mở được ảnh bản đồ "+resource,e);
         }
@@ -201,7 +211,7 @@ public final class MapRenderer {
         }
     }
 
-    private GroundPatch paintBareSoil(PaintedRim rim,int seed) {
+    private GroundPatch paintBareSoil(BufferedImage image,AffineTransform view,PaintedRim rim,int seed) {
         double cx=(rim.left+rim.right)/2,cy=(rim.top+rim.bottom)/2;
         double rx=(rim.right-rim.left)/2,ry=(rim.bottom-rim.top)/2;
         int left=Math.max(0,(int)Math.floor(cx-rx-12)),top=Math.max(0,(int)Math.floor(cy-43));
@@ -236,7 +246,7 @@ public final class MapRenderer {
                 if(under!=original) patch.setRGB(x-left,y-top,under);
             }
         }
-        AffineTransform placement=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
+        var placement=new AffineTransform(view);
         placement.translate(left,top);
         return new GroundPatch(patch,placement);
     }
@@ -260,138 +270,76 @@ public final class MapRenderer {
 
     private static double clamp(double value) { return Math.max(0,Math.min(1,value)); }
 
-    private void restoreSmokeRegion() {
-        try(InputStream stream=open("/resources/ambient/smoke-restoration.png")) {
+    private void restorePaintedEffects(BufferedImage image,AmbientScene.Restoration restoration) throws IOException {
+        if(restoration==null) return;
+        try(InputStream stream=open(restoration.resource())) {
             BufferedImage patch=ImageIO.read(stream);
-            if(patch==null||patch.getWidth()!=294||patch.getHeight()!=163) return;
+            if(patch==null||restoration.x()+patch.getWidth()>image.getWidth()
+                ||restoration.y()+patch.getHeight()>image.getHeight())
+                throw new IOException("Invalid ambient restoration "+restoration.resource());
             Graphics2D g=image.createGraphics();
             try {
-                g.drawImage(patch,264,0,null);
+                g.drawImage(patch,restoration.x(),restoration.y(),null);
             } finally {
                 g.dispose();
             }
-            restoredBackground=true;
-        } catch(IOException e) {
-            System.err.println("Không tải được vùng xóa khói: "+e.getMessage());
         }
     }
 
-    private static final Map<String,int[][]> STATIC_FLAGS=Map.of(
-        "dien-bien",new int[][]{{1399,58,1440,85},{1273,199,1298,219},{1622,213,1644,232},{1445,282,1473,302},{1376,786,1406,806}},
-        "easy",new int[][]{{1395,54,1440,89},{115,722,127,739}},
-        "hard",new int[][]{{1483,246,1531,293}},
-        "custom",new int[][]{{1507,62,1539,87}}
-    );
+    private static final class PlatformArt {
+        private static final BufferedImage IMAGE=load();
+        private static final double RADIUS=48*GameMap.HEIGHT/941.0;
+        private static final Shape[] ORNAMENTS=makeOrnaments(RADIUS,RADIUS*.53);
 
-    private void paintPlatformRings(GameMap map) {
-        Graphics2D g=image.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        double scaleX=image.getWidth()/(double)GameMap.WIDTH;
-        double scaleY=image.getHeight()/(double)GameMap.HEIGHT;
-        for(TowerSlot slot:map.getTowerSlots()) {
-            double cx=slot.getPosition().getX()*scaleX;
-            double cy=slot.getPosition().getY()*scaleY;
-            double rx=slot.getRadius()*scaleX*.88;
-            double ry=rx*.54;
-            g.setColor(new Color(42,32,20,105));
-            g.fillOval((int)(cx-rx-2),(int)(cy-ry+2),(int)(rx*2+4),(int)(ry*2+2));
-            g.setColor(new Color(188,162,114,225));
-            g.fillOval((int)(cx-rx),(int)(cy-ry),(int)(rx*2),(int)(ry*2));
-            g.setColor(new Color(148,118,74,215));
-            g.fillOval((int)(cx-rx*.82),(int)(cy-ry*.82),(int)(rx*1.64),(int)(ry*1.64));
-            g.setColor(new Color(64,46,26,225));
-            g.setStroke(new BasicStroke(2.2f));
-            g.drawOval((int)(cx-rx),(int)(cy-ry),(int)(rx*2),(int)(ry*2));
-            // Small wooden build marker peg in the center
-            g.setColor(new Color(86,58,30));
-            g.setStroke(new BasicStroke(2.6f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.drawLine((int)cx,(int)cy,(int)cx,(int)(cy-12));
-            g.drawLine((int)cx,(int)(cy-7),(int)(cx-5),(int)(cy-13));
-            g.drawLine((int)cx,(int)(cy-7),(int)(cx+5),(int)(cy-13));
+        private static BufferedImage load() {
+            try(InputStream stream=MapRenderer.class.getResourceAsStream("/resources/maps/platform.png")) {
+                if(stream==null) throw new IOException("Missing platform artwork");
+                BufferedImage art=ImageIO.read(stream);
+                if(art==null) throw new IOException("Invalid platform artwork");
+                return art;
+            } catch(IOException e) {
+                throw new UncheckedIOException(e);
+            }
         }
+    }
+
+    private AffineTransform platformPlacement(AffineTransform view,TowerSlot slot) {
+        Point2D point=slot.getPosition();
+        double x=(point.getX()-view.getTranslateX())/view.getScaleX();
+        double y=(point.getY()-view.getTranslateY())/view.getScaleY();
+        return AffineTransform.getTranslateInstance(x-52,y-44);
+    }
+
+    private void placePlatforms(BufferedImage image,AffineTransform view,GameMap map) {
+        Graphics2D g=image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        var art=ui.SkinTint.tintSprite(PlatformArt.IMAGE,map.getAmbientScene().getSkin());
+        for(TowerSlot slot:map.getTowerSlots())
+            g.drawImage(art,platformPlacement(view,slot),null);
         g.dispose();
     }
 
-    private void restoreEasyJeepSmoke() {
-        int w=image.getWidth(),h=image.getHeight();
-        int yTop=600,yBot=816;
-        if(w<450||h<820) return;
-        for(int y=yTop;y<=yBot;y++) {
-            double rise=yBot-y;
-            double cx=278+rise*0.33;
-            double hw=38+rise*0.24;
-            int left=Math.max(12,(int)Math.floor(cx-hw));
-            int right=Math.min(w-13,(int)Math.ceil(cx+hw));
-            int sampleL=averagePatch(left-10,y,3,6);
-            int sampleR=averagePatch(right+10,y,3,6);
-            int span=Math.max(1,right-left);
-            for(int x=left;x<=right;x++) {
-                int orig=image.getRGB(x,y);
-                int r=(orig>>16)&255,g=(orig>>8)&255,b=orig&255;
-                int bg=blend(sampleL,sampleR,(x-left)/(double)span);
-                int br=(bg>>16)&255,bgc=(bg>>8)&255,bb=bg&255;
-                int lum=(r+g+b)/3,bgLum=(br+bgc+bb)/3;
-                int sat=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
-                double darkness=clamp((bgLum-lum+10)/38.0);
-                double grayness=clamp((36-sat)/26.0);
-                double edgeDist=1.0-Math.abs((x-cx)/hw);
-                double mask=clamp(edgeDist*2.6)*clamp(Math.max(darkness,darkness*0.6+grayness*0.55));
-                if(mask>0.04) {
-                    int grain=(int)(4.0*Math.sin(x*0.43+y*0.61)+3.0*Math.cos(x*0.21-y*0.37));
-                    int nr=Math.max(0,Math.min(255,br+grain));
-                    int ng=Math.max(0,Math.min(255,bgc+grain));
-                    int nb=Math.max(0,Math.min(255,bb+grain));
-                    int textured=0xff000000|(nr<<16)|(ng<<8)|nb;
-                    image.setRGB(x,y,blend(orig,textured,mask));
-                }
-            }
+    private GroundPatch cleanPlatformGround(BufferedImage image,AffineTransform view,TowerSlot slot) {
+        var platform=PlatformArt.IMAGE;
+        var platformTransform=platformPlacement(view,slot);
+        Rectangle bounds=platformTransform.createTransformedShape(
+            new Rectangle(0,0,platform.getWidth(),platform.getHeight())).getBounds();
+        // Include the sampling margin so the edge blends into the cached background.
+        bounds.grow(2,2);
+        bounds=bounds.intersection(new Rectangle(0,0,image.getWidth(),image.getHeight()));
+        var patch=new BufferedImage(bounds.width,bounds.height,BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g=patch.createGraphics();
+        g.translate(-bounds.x,-bounds.y);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        g.drawImage(platform,platformTransform,null);
+        g.dispose();
+        // Restore only pixels covered by this platform, even where two patch bounds intersect.
+        for(int y=0;y<bounds.height;y++) for(int x=0;x<bounds.width;x++) {
+            if((patch.getRGB(x,y)>>>24)>0) patch.setRGB(x,y,image.getRGB(x+bounds.x,y+bounds.y));
         }
-        restoredBackground=true;
-    }
-
-    private int averagePatch(int cx,int cy,int rx,int ry) {
-        int w=image.getWidth(),h=image.getHeight();
-        int r=0,g=0,b=0,n=0;
-        for(int y=Math.max(0,cy-ry);y<=Math.min(h-1,cy+ry);y++) {
-            for(int x=Math.max(0,cx-rx);x<=Math.min(w-1,cx+rx);x++) {
-                int c=image.getRGB(x,y);
-                r+=(c>>16)&255; g+=(c>>8)&255; b+=c&255; n++;
-            }
-        }
-        if(n==0) return image.getRGB(Math.max(0,Math.min(w-1,cx)),Math.max(0,Math.min(h-1,cy)));
-        return 0xff000000|((r/n)<<16)|((g/n)<<8)|(b/n);
-    }
-
-    private void restoreFlagRegions(String mapId) {
-        int[][] boxes=STATIC_FLAGS.get(mapId);
-        if(boxes==null) return;
-        int w=image.getWidth(),h=image.getHeight();
-        for(int[] box:boxes) {
-            // 1. Erase static flag cloth
-            int x1=Math.max(0,box[0]-5),y1=Math.max(2,box[1]-6);
-            int x2=Math.min(w-1,box[2]+5),y2=Math.min(h-3,box[3]+5);
-            int span=Math.max(1,y2-y1);
-            for(int x=x1;x<=x2;x++) {
-                int top=image.getRGB(x,Math.max(0,y1-4));
-                int bot=image.getRGB(x,Math.min(h-1,y2+4));
-                for(int y=y1;y<=y2;y++) {
-                    image.setRGB(x,y,blend(top,bot,(y-y1)/(double)span));
-                }
-            }
-            // 2. Erase the vertical flagpole shaft (cán cờ) below the flag using horizontal blend
-            int flagH=box[3]-box[1];
-            int poleExtra=flagH>=22?76:46;
-            int px1=Math.max(4,box[0]-7),px2=Math.min(w-5,box[0]+7);
-            int py1=Math.max(0,box[1]-10),py2=Math.min(h-1,box[3]+poleExtra);
-            int pSpan=Math.max(1,px2-px1);
-            for(int y=py1;y<=py2;y++) {
-                int leftRgb=image.getRGB(Math.max(0,px1-3),y);
-                int rightRgb=image.getRGB(Math.min(w-1,px2+3),y);
-                for(int x=px1;x<=px2;x++) {
-                    image.setRGB(x,y,blend(leftRgb,rightRgb,(x-px1)/(double)pSpan));
-                }
-            }
-        }
+        var placement=new AffineTransform(view);
+        placement.translate(bounds.x,bounds.y);
+        return new GroundPatch(patch,placement);
     }
 
     private InputStream open(String resource) throws IOException {
@@ -401,12 +349,11 @@ public final class MapRenderer {
     }
 
     public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
-        activate(map);
-        BufferedImage themed=ui.SkinTint.themeMap(image,map.getId(),ui.BattlefieldArt.getActiveSkin());
-        g.drawImage(themed,imageTransform(x,y,w,h),null);
+        BufferedImage image=prepared(map).image;
+        g.drawImage(image,imageTransform(image,x,y,w,h),null);
     }
 
-    private AffineTransform imageTransform(int x,int y,int w,int h) {
+    private static AffineTransform imageTransform(BufferedImage image,int x,int y,int w,int h) {
         double scale=Math.min(w/(double)image.getWidth(),h/(double)image.getHeight());
         AffineTransform transform=AffineTransform.getTranslateInstance(
             x+(w-image.getWidth()*scale)/2,y+(h-image.getHeight()*scale)/2);
@@ -415,6 +362,7 @@ public final class MapRenderer {
     }
 
     public void draw(Graphics2D g,GameMap map,TowerSlot hovered,TowerSlot selected,boolean debug) {
+        activate(map);
         drawPreview(g,map,0,0,GameMap.WIDTH,GameMap.HEIGHT);
         drawOverlay(g,map,debug);
     }
@@ -436,20 +384,19 @@ public final class MapRenderer {
         if(layer!=null) layer.dispose();
     }
 
-    private SlotEffect makeEffect(GameMap map,TowerSlot slot) {
+    private SlotEffect makeEffect(BufferedImage image,AffineTransform view,AmbientScene scene,TowerSlot slot) {
         Point2D.Double center=slot.getPosition();
-        double rx=slot.getRadius();
-        double ry=rx*0.53;
-        PaintedRim rim=map.getId().equals("dien-bien")?DIEN_BIEN_RIMS.get(slot.getId()):null;
-        if(rim!=null) {
-            var transform=imageTransform(0,0,GameMap.WIDTH,GameMap.HEIGHT);
-            double scale=transform.getScaleX();
-            center.setLocation((rim.left+rim.right)/2,(rim.top+rim.bottom)/2);
-            transform.transform(center,center);
-            rx=(rim.right-rim.left)*scale/2;
-            ry=(rim.bottom-rim.top)*scale/2;
-        }
+        PaintedRim rim=scene==AmbientScene.NORMAL?DIEN_BIEN_RIMS.get(slot.getId()):null;
+        if(rim==null) return new SlotEffect(PlatformArt.ORNAMENTS,center.x,center.y,cleanPlatformGround(image,view,slot));
 
+        double scale=view.getScaleX();
+        center.setLocation((rim.left+rim.right)/2,(rim.top+rim.bottom)/2);
+        view.transform(center,center);
+        Shape[] ornaments=makeOrnaments((rim.right-rim.left)*scale/2,(rim.bottom-rim.top)*scale/2);
+        return new SlotEffect(ornaments,center.x,center.y,paintBareSoil(image,view,rim,slot.getId().hashCode()));
+    }
+
+    private static Shape[] makeOrnaments(double rx,double ry) {
         Shape[] diamonds=new Shape[4];
         Point2D.Double[] points=new Point2D.Double[4*25];
         Point2D.Double[] normals=new Point2D.Double[points.length];
@@ -460,15 +407,13 @@ public final class MapRenderer {
                 double c=Math.cos(angle),s=Math.sin(angle);
                 double nx=c/rx,ny=s/ry,length=Math.hypot(nx,ny);
                 Point2D.Double normal=new Point2D.Double(nx/length,ny/length);
-                Point2D.Double point=new Point2D.Double(center.x+rx*c+RIM_GAP*normal.x,
-                    center.y+ry*s+RIM_GAP*normal.y);
+                Point2D.Double point=new Point2D.Double(rx*c+RIM_GAP*normal.x,ry*s+RIM_GAP*normal.y);
                 points[index]=point;
                 normals[index++]=normal;
                 if(degree==quadrant+45) diamonds[quadrant/90]=makeDiamond(point,angle,ry/rx);
             }
         }
-        GroundPatch ground=rim==null?null:paintBareSoil(rim,slot.getId().hashCode());
-        return new SlotEffect(diamonds,points,normals,center.x,center.y,ground);
+        return new SlotOrnaments(diamonds,points,normals).frames();
     }
 
     private static Shape makeDiamond(Point2D.Double p,double angle,double squash) {
@@ -492,6 +437,7 @@ public final class MapRenderer {
         float selection=ease(effect.selection);
         Shape ornament=effect.ornaments[Math.round(selection*STYLE_STEPS)];
 
+        g.translate(effect.centerX,effect.centerY);
         g.setComposite(AlphaComposite.SrcOver.derive(alpha));
         g.setColor(GOLD_FILL);
         g.fill(ornament);
@@ -500,6 +446,7 @@ public final class MapRenderer {
         g.setStroke(roundStroke(0.35f+0.30f*selection));
         g.setColor(GOLD_EDGE);
         g.draw(ornament);
+        g.translate(-effect.centerX,-effect.centerY);
     }
 
     private static float ease(double value) {

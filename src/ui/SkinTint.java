@@ -4,8 +4,6 @@ import game.SkinTheme;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
@@ -15,7 +13,6 @@ import java.util.WeakHashMap;
 public final class SkinTint {
     private static final EnumMap<SkinTheme, WeakHashMap<BufferedImage, BufferedImage>> SPRITE_CACHE =
         new EnumMap<>(SkinTheme.class);
-    private static final Map<String, BufferedImage> MAP_CACHE = new HashMap<>();
 
     static {
         for (SkinTheme t : SkinTheme.values()) SPRITE_CACHE.put(t, new WeakHashMap<>());
@@ -27,7 +24,7 @@ public final class SkinTint {
      * Studio-grade luminance-preserving recoloring + silhouette-accurate frost dusting.
      * Preserves all dark ink outlines, shading depth, and micro-details without any rough overlays.
      */
-    public static BufferedImage tintSprite(BufferedImage src, SkinTheme theme) {
+    public static synchronized BufferedImage tintSprite(BufferedImage src, SkinTheme theme) {
         if (src == null || theme == null || theme == SkinTheme.DEFAULT) return src;
         WeakHashMap<BufferedImage, BufferedImage> cache = SPRITE_CACHE.get(theme);
         BufferedImage cached = cache.get(src);
@@ -161,12 +158,9 @@ public final class SkinTint {
         return out;
     }
 
-    /** Transforms an entire map background into the seasonal skin concept and caches it. */
-    public static BufferedImage themeMap(BufferedImage base, String mapId, SkinTheme theme) {
+    /** Applies seasonal terrain colors once during map preparation. */
+    public static BufferedImage themeMap(BufferedImage base, SkinTheme theme) {
         if (base == null || theme == null || theme == SkinTheme.DEFAULT) return base;
-        String key = mapId + ":" + theme.name();
-        BufferedImage cached = MAP_CACHE.get(key);
-        if (cached != null) return cached;
 
         int w = base.getWidth(), h = base.getHeight();
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
@@ -256,7 +250,6 @@ public final class SkinTint {
         paintMapProps(g, w, h, theme);
         g.dispose();
 
-        MAP_CACHE.put(key, out);
         return out;
     }
 

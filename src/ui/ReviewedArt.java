@@ -100,7 +100,8 @@ public final class ReviewedArt {
                                                     int cellWidth,int cellHeight) {
             var p=values.split(",");
             var camera=new TowerGroundArt.Camera(Double.parseDouble(p[0]),Double.parseDouble(p[1]),
-                Double.parseDouble(p[2]),p.length>3?Double.parseDouble(p[3]):0,p.length>4?Double.parseDouble(p[4]):0);
+                Double.parseDouble(p[2]),p.length>3?Double.parseDouble(p[3]):0,p.length>4?Double.parseDouble(p[4]):0,
+                Double.parseDouble(DATA.getProperty(descriptor+".projectionStrength","1")));
             var material=DATA.getProperty(descriptor+".finish","1,0").split(",");
             var finish=new TowerGroundArt.Finish(Double.parseDouble(material[0]),Double.parseDouble(material[1]));
             String barrelData=DATA.getProperty(descriptor+".barrels");

@@ -36,6 +36,18 @@ public final class TowerArtResourceCheck {
                             : "Muzzle outside the reprojected sprite for "+type+" direction "+index;
                         int[] frame=image.getRGB(60,60,136,114,null,0,136);
                         assert uniqueFrames.add(Arrays.hashCode(frame)) : "Repeated frame for "+type+" direction "+index;
+                        if(type==TowerType.ARTILLERY_105) {
+                            assert BattlefieldArt.firingMuzzle(type,heading).equals(muzzle);
+                            int tipColor=image.getRGB(128+muzzle.x,145+muzzle.y);
+                            BattlefieldArt.tower(g,type,0,128,145,heading,1);
+                            assert image.getRGB(128+muzzle.x,145+muzzle.y)!=tipColor : "Flash missed the barrel";
+                            g.setComposite(AlphaComposite.Clear);
+                            g.fillRect(0,0,image.getWidth(),image.getHeight());
+                            g.setComposite(AlphaComposite.SrcOver);
+                            BattlefieldArt.towerShadow(g,type,128,145,heading);
+                            assert Arrays.stream(image.getRGB(45,120,166,69,null,0,166))
+                                .anyMatch(pixel->(pixel>>>24)>0) : "Missing ground shadow";
+                        }
                     }
                 }
                 BattlefieldArt.portrait(g,type,128,145);

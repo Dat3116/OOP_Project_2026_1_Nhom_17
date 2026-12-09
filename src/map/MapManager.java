@@ -18,7 +18,7 @@ public final class MapManager {
         return maps.computeIfAbsent(difficulty,mode->switch(mode) {
             case EASY -> PaintedBattlefields.easy();
             case NORMAL -> new DienBienPhuMap();
-            case HARD -> PaintedBattlefields.hard();
+            case HARD -> PaintedBattlefields.winter();
             case CUSTOM -> PaintedBattlefields.custom();
         });
     }

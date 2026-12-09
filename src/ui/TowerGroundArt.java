@@ -18,7 +18,13 @@ final class TowerGroundArt {
     private static final double SHADOW_X=.34, SHADOW_DEPTH=.29;
     private static final double AXLE_FLOOR_Y=9, AXLE_HALF_DEPTH=16;
 
-    record Camera(double sourceDepth,double muzzleReach,double contactRadius,double deckY,double deckRadius) {}
+    record Camera(double sourceDepth,double muzzleReach,double contactRadius,double deckY,double deckRadius,
+                  double strength) {
+        Camera {
+            if(!Double.isFinite(strength)||strength<0||strength>1)
+                throw new IllegalArgumentException("Perspective strength must be between 0 and 1");
+        }
+    }
 
     record Barrel(Point2D.Double collar,double halfWidth,double drop) {
         double offset(Point2D.Double muzzle,double x,double y) {
@@ -96,10 +102,18 @@ final class TowerGroundArt {
         g.dispose();
 
         double mx=muzzle.x-anchor.x,my=projection.y(muzzle.x,muzzle.y);
+        if(camera.strength<1) {
+            // Sample the same monotone mesh that places the barrel pixels.
+            int column=Math.max(0,Math.min(columns-1,(int)Math.round((mx*scale-left)*SUPERSAMPLE-.5)));
+            double row=Math.max(0,Math.min(meshRows-1.000001,muzzle.y/MESH_STEP));
+            int sample=(int)row;
+            my=mesh[column][sample]+(mesh[column][sample+1]-mesh[column][sample])*(row-sample);
+        }
         Point shot=new Point((int)Math.round(mx*scale),(int)Math.round(my*scale));
-        int shadowLeft=left-SHADOW_PAD,shadowTop=-SHADOW_PAD;
-        BufferedImage shadow=shadow(texture,projection,scale,shadowLeft,shadowTop,right-left+3*SHADOW_PAD,
-            finish.shadowStrength);
+        int pad=camera.strength<1?34:SHADOW_PAD;
+        int shadowLeft=left-pad,shadowTop=-pad;
+        BufferedImage shadow=shadow(texture,projection,scale,shadowLeft,shadowTop,right-left+3*pad,
+            2*pad+12,finish.shadowStrength);
         return new Frame(sprite,left,top,shadow,shadowLeft,shadowTop,shot);
     }
 
@@ -149,7 +163,12 @@ final class TowerGroundArt {
         double y(double x,double y,double depth) {
             double groundY=projectY(x,y,depth);
             for(Wheel wheel:wheels) groundY+=wheel.offset(x,y);
-            return groundY;
+            return camera.strength==1?groundY:y-anchor.y+camera.strength*(groundY-(y-anchor.y));
+        }
+
+        double floorY(double depth) {
+            return (camera.sourceDepth+camera.strength*(MAP_DEPTH-camera.sourceDepth))*depth
+                -camera.strength*pivotY;
         }
 
         private double projectY(double x,double y,double depth) {
@@ -185,16 +204,29 @@ final class TowerGroundArt {
     }
 
     private static BufferedImage shadow(Texture texture,Projection projection,double scale,int left,int top,int width,
-                                        double strength) {
-        int height=2*SHADOW_PAD+12;
+                                        int height,double strength) {
         int[] cast=new int[width*height];
+        double minFloor=Double.NEGATIVE_INFINITY,maxFloor=Double.POSITIVE_INFINITY;
+        if(projection.camera.strength<1) {
+            minFloor=Double.POSITIVE_INFINITY;
+            maxFloor=Double.NEGATIVE_INFINITY;
+            for(var foot:projection.contacts) {
+                double floor=projection.floorY((foot.y-projection.anchor.y)/projection.camera.sourceDepth);
+                minFloor=Math.min(minFloor,floor);
+                maxFloor=Math.max(maxFloor,floor);
+            }
+            double overhang=projection.camera.muzzleReach*MAP_DEPTH*.4;
+            minFloor-=overhang;
+            maxFloor+=overhang;
+        }
         for(int y=0;y<texture.height;y+=2) for(int x=0;x<texture.width;x+=2) {
             int alpha=texture.pixels[y*texture.width+x]>>>24;
             if(alpha<96) continue;
             double depth=projection.depth(x+.5,y+.5);
-            double z=Math.max(0,(MAP_DEPTH*depth-projection.pivotY-projection.y(x+.5,y+.5,depth))/MAP_HEIGHT);
+            double floorY=Math.max(minFloor,Math.min(maxFloor,projection.floorY(depth)));
+            double z=Math.max(0,(floorY-projection.y(x+.5,y+.5,depth))/MAP_HEIGHT);
             int sx=(int)Math.round((x+.5-projection.anchor.x+z*SHADOW_X)*scale-left);
-            int sy=(int)Math.round((MAP_DEPTH*(depth+z*SHADOW_DEPTH)-projection.pivotY)*scale-top);
+            int sy=(int)Math.round((floorY+MAP_DEPTH*z*SHADOW_DEPTH)*scale-top);
             if(sx>=0&&sx<width&&sy>=0&&sy<height) {
                 int index=sy*width+sx;
                 cast[index]=Math.max(cast[index],alpha*72/255);
@@ -221,7 +253,8 @@ final class TowerGroundArt {
         for(int i=0;i<wheelX.length;i++) {
             var wheel=projection.wheels[i];
             wheelX[i]=(wheel.foot.x-projection.anchor.x)*scale-left;
-            wheelY[i]=wheel.groundY*scale-top+.35;
+            double y=projection.camera.strength==1?wheel.groundY:projection.y(wheel.foot.x,wheel.foot.y);
+            wheelY[i]=y*scale-top+.35;
         }
         for(int y=0;y<height;y++) for(int x=0;x<width;x++) {
             int sum=0;

@@ -1,0 +1,2 @@
+/src/resources/models/reviewed/*.properties text eol=lf
+*.bat text eol=crlf

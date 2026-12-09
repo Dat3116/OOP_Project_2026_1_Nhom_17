@@ -52,6 +52,7 @@ public final class EngineUI {
     private double confirmationAge;
     private double menuTime;
     private final Rectangle pauseTip=new Rectangle(1069,74,189,34);
+    private final Rectangle mapLoadStatus=new Rectangle(460,598,360,38);
 
     public EngineUI(AudioSettings audio) {
         this.audio=audio;
@@ -83,10 +84,10 @@ public final class EngineUI {
                 new MenuButton("Cài đặt",UiIcon.SETTINGS,MAIN_BUTTON_X,466,MAIN_BUTTON_WIDTH,68,game::showSettings),
                 new MenuButton("Thoát",UiIcon.POWER,MAIN_BUTTON_X,550,MAIN_BUTTON_WIDTH,68,game::exit));
             case LEVEL_SELECT -> List.of(
-                new MenuButton("Dễ",null,194,168,208,236,()->game.startGame(Difficulty.EASY),true),
-                new MenuButton("Thường",null,422,168,208,236,()->game.startGame(Difficulty.NORMAL),true),
-                new MenuButton("Khó",null,650,168,208,236,()->game.startGame(Difficulty.HARD),true),
-                new MenuButton("Đấu trường định mệnh",null,878,168,208,236,()->game.startGame(Difficulty.CUSTOM),true),
+                new MenuButton("Dễ",null,194,168,208,236,()->game.selectBattle(Difficulty.EASY),true),
+                new MenuButton("Thường",null,422,168,208,236,()->game.selectBattle(Difficulty.NORMAL),true),
+                new MenuButton("Khó",null,650,168,208,236,()->game.selectBattle(Difficulty.HARD),true),
+                new MenuButton("Đấu trường định mệnh",null,878,168,208,236,()->game.selectBattle(Difficulty.CUSTOM),true),
                 new MenuButton("Quay lại",UiIcon.BACK,505,534,270,56,game::showMainMenu));
             case TREASURE_WHEEL -> List.of(
                 new MenuButton("Quay x1 (1 vé)",UiIcon.TREASURE,670,486,204,54,()->wheelPanel.startSpin(game,1)),
@@ -107,7 +108,7 @@ public final class EngineUI {
         if(game.getState()==GameState.LEVEL_SELECT) {
             Difficulty[] difficulties={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD,Difficulty.CUSTOM};
             for(int i=0;i<difficulties.length;i++)
-                result.get(i).setEnabled(game.isDifficultyUnlocked(difficulties[i]));
+                result.get(i).setEnabled(!game.isLoadingMap()&&game.isDifficultyUnlocked(difficulties[i]));
         }
         if(game.getState()==GameState.TREASURE_WHEEL) {
             int tickets=game.getTreasureVault().getTickets();
@@ -496,6 +497,8 @@ public final class EngineUI {
             g.drawRoundRect(bx,by,116,22,10,10);
             UiPaint.centered(g,"❄ MÙA ĐÔNG",bx+58,by+15,UiPaint.BODY.deriveFont(Font.BOLD,11.5f),new Color(224,248,255));
             drawLockedDifficultyHints(g,game);
+            if(game.isLoadingMap()) UiPaint.tooltip(g,"Đang tải chiến trường…",mapLoadStatus);
+            else if(game.mapLoadFailed()) UiPaint.tooltip(g,"Không tải được bản đồ. Hãy thử lại.",mapLoadStatus);
         }
         g.dispose();
     }

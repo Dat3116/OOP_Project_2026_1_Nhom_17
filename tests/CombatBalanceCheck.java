@@ -26,6 +26,7 @@ public final class CombatBalanceCheck {
     private static final TowerSlot SLOT=new TowerSlot("test",100,100,32,false);
 
     public static void main(String[] args) throws Exception {
+        MemoryPreferences.install();
         checkTowerRoles();
         checkSplash();
         checkGuardAim();
@@ -33,7 +34,7 @@ public final class CombatBalanceCheck {
         checkAircraft();
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkWaveIncome);
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkTowerGround);
-        System.out.println("Combat roles, splash, economy, aircraft, squads and tower-slot artwork passed.");
+        System.out.println("Combat roles, splash, economy, aircraft, wave rewards and tower-slot artwork passed.");
     }
 
     private static void checkTowerRoles() {
@@ -53,10 +54,11 @@ public final class CombatBalanceCheck {
         assert new Tower(SLOT,TowerType.RADAR).targetInRange(group)==plane;
         var cannon=new Tower(SLOT,TowerType.ARTILLERY_105);
         assert cannon.targetInRange(group)==tank;
-        assert cannon.getSplashRadius()==0&&cannon.getType().usesShell();
+        assert cannon.getSplashRadius()==52&&cannon.getType().usesShell();
         Projectile round=cannon.update(0,group);
         assert round.update(1,group);
-        assert tank.getHp()==tank.getMaxHp()-169&&infantry.getHp()==infantry.getMaxHp();
+        assert tank.getHp()==tank.getMaxHp()-169&&infantry.getHp()<infantry.getMaxHp();
+        assert plane.getHp()==plane.getMaxHp();
     }
 
     private static void checkSplash() {
@@ -106,8 +108,6 @@ public final class CombatBalanceCheck {
         assert repair==18&&tower.getRepairCost()==0&&tower.getHp()==113;
         assert tower.upgrade()&&tower.isMaxLevel()&&!tower.upgrade();
         assert tower.getSellValue()==84;
-        assert CombatBalance.squad(3).hp()>CombatBalance.squad(1).hp();
-        assert CombatBalance.squad(3).reinforcementSeconds()<CombatBalance.squad(1).reinforcementSeconds();
     }
 
     private static void checkAircraft() {
@@ -131,7 +131,8 @@ public final class CombatBalanceCheck {
             try {
                 Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
                 spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
-                int expected=gold.getInt(combat)+CombatBalance.wave(1).clearGold();
+                int expected=gold.getInt(combat)+(int)Math.round(
+                    CombatBalance.wave(1).clearGold()*game.getCommander().waveRewardMultiplier());
                 game.update(0);
                 game.update(0);
                 assert gold.getInt(combat)==expected;

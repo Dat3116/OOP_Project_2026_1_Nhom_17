@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import map.GameMap;
+import map.AmbientScene;
 import map.GroundRange;
 import map.Path;
 import map.TowerSlot;
@@ -67,6 +68,8 @@ public final class CombatModule implements GameModule {
     private final TrenchDefense trenchDefense;
     private final WinterModeSystem winter=new WinterModeSystem();
     private final FinalMapSystem finalMap=new FinalMapSystem();
+    private final java.util.function.Predicate<Enemy> canTakeSplash=enemy->!finalMap.isBossShielded(enemy);
+    private final ui.ShellImpactEffects shellEffects=new ui.ShellImpactEffects();
     private final Tutorial tutorial=new Tutorial();
     private final ui.TutorialPanel tutorialPanel=new ui.TutorialPanel();
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
@@ -104,7 +107,7 @@ public final class CombatModule implements GameModule {
     private double firstWaveCountdown;
     private String message = "";
 
-    private record Impact(double x,double y,TowerType type,double time) {}
+    private record Impact(double x,double y,TowerType type,double time,double blastRadius,double shockwaveRadius) {}
     private enum LootKind { REVIVE_TOWER,TEMP_SHIELD_1S,TREASURE_TICKET }
     private record DestroyedTower(TowerSlot slot,TowerType type,int level) {}
     private static final class LootChest {
@@ -196,8 +199,8 @@ public final class CombatModule implements GameModule {
         destroyedTowers.clear();
         tempShieldTimer=0;
         reviveCharges=0;
-        winter.reset(game.getDifficulty()==Difficulty.HARD);
-        finalMap.reset(game.getDifficulty()==Difficulty.CUSTOM);
+        winter.reset(map.getAmbientScene()==AmbientScene.WINTER);
+        finalMap.reset(map.getAmbientScene()==AmbientScene.CUSTOM);
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
         Commander cmd=game.getCommander();
@@ -212,13 +215,8 @@ public final class CombatModule implements GameModule {
             baseShields+=bonuses.shields();
             reviveCharges+=bonuses.revives();
         }
-        if("dien-bien".equals(map.getId())||map.getPaths().isEmpty()) {
-            baseX=1055; baseY=132;
-        } else {
-            var waypoints=map.getPaths().get(0).getWaypoints();
-            Point2D.Double end=waypoints.get(waypoints.size()-1);
-            baseX=end.x+10; baseY=end.y-18;
-        }
+        Point2D base=map.getBasePosition();
+        baseX=base.getX(); baseY=base.getY();
         kills = 0;
         spawned = 0;
         groundSpawned = 0;
@@ -437,7 +435,7 @@ public final class CombatModule implements GameModule {
             Projectile projectile=projectileIterator.next();
             Enemy target=projectile.getTarget();
             double x=projectile.getX(),y=projectile.getY();
-            if (projectile.update(deltaSeconds, enemies)) {
+            if (projectile.update(deltaSeconds,enemies,canTakeSplash)) {
                 projectileIterator.remove();
                 flights.remove(projectile);
             } else {
@@ -512,7 +510,7 @@ public final class CombatModule implements GameModule {
         if(impacts.size()==80) impacts.removeFirst();
         TowerType type=projectile.getType();
         impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
-            type,visualTime));
+            type,visualTime,projectile.getSplashRadius(),projectile.getShockwaveRadius()));
         play(switch(type) {
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
             case MORTAR_82 -> Cue.IMPACT_MORTAR;
@@ -939,6 +937,13 @@ public final class CombatModule implements GameModule {
         for(Tower tower:towers.values()) renderer.drawBuiltTowerGround(g,tower.getSlot());
         winter.renderGround(g,game.getPointer());
         finalMap.renderGround(g,enemies);
+        for(Impact impact:impacts) {
+            if(impact.blastRadius()>0) {
+                double progress=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+                shellEffects.draw(g,impact.x(),impact.y(),impact.blastRadius(),impact.shockwaveRadius(),
+                    progress,impact.type()==TowerType.MORTAR_82);
+            }
+        }
     }
 
     @Override
