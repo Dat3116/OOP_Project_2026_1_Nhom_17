@@ -274,7 +274,7 @@ public final class FinalMapSystem {
 
     /** Opens the 3-Card Selection modal (Safe / Special-Tactical / Risk-Reward) after clearing a wave. */
     public void openWaveCardSelection(int clearedWave) {
-        if (!active || clearedWave >= CombatBalance.waveCount()) return;
+        if (!active || clearedWave >= CombatBalance.waveCount(Difficulty.CUSTOM)) return;
         cardSelectionOpen = true;
         cardRevealAge = 0;
         var rng = ThreadLocalRandom.current();

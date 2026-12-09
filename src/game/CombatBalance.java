@@ -67,7 +67,11 @@ final class CombatBalance {
         wave(1.24,1.18,66,.51,1.45,"SNNNE NJEN TSES ANNJ TESA"),
         wave(1.30,1.22,72,.49,1.40,"SNSNE JNNES TENJA SSNT NNTEA"),
         wave(1.36,1.26,78,.47,1.35,"NNNES JSSEN TENTS TANJ SEJT NSNA"),
-        wave(1.44,1.32,0,.44,1.28,"NNNES NSJEN TTNSE JANET STNSJ ANETA")
+        wave(1.44,1.32,84,.44,1.28,"NNNES NSJEN TTNSE JANET STNSJ ANETA"),
+        wave(1.54,1.38,90,.42,1.22,"NNNES JTSEN EJTNS TANJE STNSJ ANETA JTE"),
+        wave(1.65,1.44,96,.40,1.16,"ENNES JTSEN TENTS TANJE STNSJ ANETA TJEA"),
+        wave(1.76,1.50,104,.38,1.10,"ENNES JTSEN TTNSE JANET STNSJ ANETA TJEAS JT"),
+        wave(1.88,1.58,0,.36,1.04,"ENNES JTSEN TTNSE JANET STNSJ ANETA TJEAS JTEA")
     );
     private static final Settings EASY=new Settings(280,15,7,9,1.03,.84,.94,.75,0,165);
     private static final Settings NORMAL=new Settings(235,10,6,7,1,1,1,1,3,195);
@@ -84,6 +88,9 @@ final class CombatBalance {
     }
 
     static int waveCount() { return WAVES.size(); }
+    static int waveCount(Difficulty difficulty) {
+        return difficulty==Difficulty.CUSTOM?CUSTOM_WAVES.size():WAVES.size();
+    }
     static Wave wave(int number) { return WAVES.get(number-1); }
     static Wave wave(Difficulty difficulty,int number) {
         return (switch(difficulty) {

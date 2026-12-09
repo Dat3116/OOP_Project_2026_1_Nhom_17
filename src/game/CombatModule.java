@@ -52,7 +52,7 @@ public final class CombatModule implements GameModule {
     private static final double[][] BASE_FIRE_OFFSETS={
         {-17,14},{19,8},{-1,-14},{-37,2},{41,-2},{-5,20}
     };
-    private static final int TOTAL_WAVES=CombatBalance.waveCount();
+    private int totalWaves() { return CombatBalance.waveCount(game.getDifficulty()); }
 
     private final Game game;
     private final Map<String, Tower> towers = new LinkedHashMap<>();
@@ -477,9 +477,9 @@ public final class CombatModule implements GameModule {
                     tutorial.trigger(Tutorial.Tip.WAVE_2);
                 }
                 if(wave==2) tutorial.trigger(Tutorial.Tip.WAVE_3);
-                if(finalMap.isActive()&&wave<TOTAL_WAVES) finalMap.openWaveCardSelection(wave);
+                if(finalMap.isActive()&&wave<totalWaves()) finalMap.openWaveCardSelection(wave);
             }
-            if (wave == TOTAL_WAVES) {
+            if (wave == totalWaves()) {
                 game.finishGame(GameState.VICTORY);
             } else {
                 intermissionTimer += deltaSeconds;
@@ -1058,7 +1058,6 @@ public final class CombatModule implements GameModule {
         if(dead==null||!slot.occupy()) return;
         reviveCharges=Math.max(0,reviveCharges-1);
         Tower revived=new Tower(slot,dead.type());
-        while(revived.getLevel()<dead.level()&&revived.upgrade()) {}
         revived.repair();
         towers.put(slot.getId(),revived);
         Point2D center=game.getMapRenderer().getPaintedCenter(slot);
@@ -1569,7 +1568,7 @@ public final class CombatModule implements GameModule {
 
     @Override
     public void renderOverlay(Graphics2D g) {
-        hud.status(g,gold,baseHealth,maxBaseHealth,wave,TOTAL_WAVES,game.getDifficulty(),
+        hud.status(g,gold,baseHealth,maxBaseHealth,wave,totalWaves(),game.getDifficulty(),
             spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
         if(game.getState()!=GameState.PLAYING) return;
         hud.baseShieldButton(g,game.getPointer(),gold,BASE_SHIELD_COST,baseShields);
@@ -1668,7 +1667,7 @@ public final class CombatModule implements GameModule {
         } else {
             double age=visualTime-waveStartedAt;
             if(age<WAVE_NOTICE_SECONDS) {
-                hud.waveNotice(g,wave==TOTAL_WAVES?"Đợt tấn công cuối":"Đợt "+wave+" bắt đầu",
+                hud.waveNotice(g,wave==totalWaves()?"Đợt tấn công cuối":"Đợt "+wave+" bắt đầu",
                     getEnemyLimitForWave(wave)+" đơn vị đang tiến vào trận",
                     1-age/WAVE_NOTICE_SECONDS,true);
             }
