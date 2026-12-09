@@ -135,7 +135,7 @@ public final class ReviewedArt {
                     axle=new TowerGroundArt.Axle(wheelContact(wheels[0]),wheelContact(wheels[1]));
                 }
                 projected[i]=TowerGroundArt.prepare(atlas.getSubimage(sx,sy,cellWidth,cellHeight),camera,scale,
-                    i*2*Math.PI/projected.length,pivot,muzzle,feet,barrel,finish,axle);
+                    i*2*Math.PI/projected.length,pivot,muzzle,feet,barrel,finish,axle,id);
             }
             return projected;
         }
@@ -155,7 +155,7 @@ public final class ReviewedArt {
         void draw(Graphics2D g, int x, int y, double heading) {
             int i=direction(heading,frames.length);
             if(groundFrames!=null) groundFrames[i].draw(g,x,y);
-            else g.drawImage(SkinTint.tintSprite(frames[i],spriteSkin()),x-anchorX,y-anchorY,null);
+            else g.drawImage(SkinTint.tintSprite(frames[i],spriteSkin(),id),x-anchorX,y-anchorY,null);
         }
 
         boolean hasGroundFrames() { return groundFrames!=null; }
@@ -181,7 +181,7 @@ public final class ReviewedArt {
                     :SpriteMotion.walk(walkSources[frame],id,frame,phase,scale);
                 motionFrames[frame][phase]=image;
             }
-            g.drawImage(SkinTint.tintSprite(image,BattlefieldArt.getActiveSkin()),x-anchorX,y-anchorY,null);
+            g.drawImage(SkinTint.tintSprite(image,spriteSkin(),id),x-anchorX,y-anchorY,null);
         }
 
         Point mount(double heading) { return mark(mounts, heading); }
