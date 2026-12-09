@@ -42,26 +42,7 @@ public final class SkinTint {
         int[] srcPx = src.getRGB(0, 0, w, h, null, 0, w);
         int[] dstPx = new int[srcPx.length];
         String id = spriteId == null ? "" : spriteId;
-        boolean isDefender = id.startsWith("defender");
-        boolean isMachineGun = id.startsWith("machine-gun");
-        boolean isCrewArtillery = id.startsWith("mortar") || id.startsWith("artillery");
-
-        // Precompute warm-soldier mask for crewed artillery/mortar so we can recolor ONLY the crewmen & their helmets,
-        // leaving the cannon/mortar barrel and steel carriage completely natural!
-        boolean[] warmCrewMask = null;
-        if (theme == SkinTheme.CHRISTMAS && isCrewArtillery) {
-            warmCrewMask = new boolean[srcPx.length];
-            float[] tmp = new float[3];
-            for (int i = 0; i < srcPx.length; i++) {
-                int argb = srcPx[i];
-                if (((argb >>> 24) & 255) < 40) continue;
-                Color.RGBtoHSB((argb >> 16) & 255, (argb >> 8) & 255, argb & 255, tmp);
-                float hd = tmp[0] * 360f;
-                if (hd >= 25f && hd <= 40.5f && tmp[1] >= 0.34f && tmp[2] >= 0.24f && tmp[2] <= 0.62f) {
-                    warmCrewMask[i] = true;
-                }
-            }
-        }
+        boolean isTower = id.contains("machine-gun") || id.contains("mortar") || id.contains("artillery") || id.contains("radar");
 
         for (int y = 0; y < h; y++) {
             int row = y * w;
@@ -132,78 +113,52 @@ public final class SkinTint {
                         }
                     }
                     case CHRISTMAS -> {
-                        // Pixel-accurate Santa Claus outfit: ONLY soldiers & their helmets wear Santa red + white fur!
-                        // Gun barrels, cannon steel, tripods, faces, and leather boots stay 100% clean & natural!
+                        // Default soldier uniforms & natural weapons + realistic snow piled on gun barrels & towers
+                        // + pixel-fitted Santa cap on defender soldiers!
                         float[] hsb = Color.RGBtoHSB(r, g, b, null);
                         float hueDeg = hsb[0] * 360f;
                         float hSat = hsb[1];
                         float hBri = hsb[2];
-
                         boolean isSkinTone = (hueDeg >= 14f && hueDeg <= 35f) && (r > g + 18) && hBri > 0.40f && hSat > 0.16f && hSat < 0.62f;
-                        boolean isSantaCloth = false;
-                        boolean isSantaHatRim = false;
 
-                        if (!isSkinTone) {
-                            if (isDefender) {
-                                // Pure soldier sprite: recolor all olive-green cap, jacket, sleeves, and pants
-                                isSantaCloth = hueDeg >= 38f && hueDeg <= 86f && hSat >= 0.16f && hBri >= 0.20f && hBri <= 0.78f;
-                                if (isSantaCloth && topExposure >= 0.38) isSantaHatRim = true;
-                            } else if (isMachineGun) {
-                                // Gunner's olive uniform & helmet have warmer/richer saturation than the cool gunmetal barrel & tan ammo box
-                                isSantaCloth = hueDeg >= 41.0f && hueDeg <= 62f && hSat >= 0.45f && hBri >= 0.25f && hBri <= 0.72f;
-                                if (isSantaCloth && topExposure >= 0.38) isSantaHatRim = true;
-                            } else if (isCrewArtillery && warmCrewMask != null) {
-                                // Crewmen's warm khaki uniforms (hue 27-40.5, non-specular) + their olive helmets directly above their bodies
-                                boolean isCrewUniform = warmCrewMask[i];
-                                boolean isCrewHelmet = false;
-                                if (!isCrewUniform && hueDeg >= 44f && hueDeg <= 88f && hSat >= 0.26f && hBri >= 0.22f && hBri <= 0.62f) {
-                                    // Require a solid soldier torso (>= 4 warm pixels) directly below so cannon barrels never turn red!
-                                    int maxDrop = Math.min(h - 1, y + Math.max(10, h / 14));
-                                    int warmCount = 0;
-                                    for (int dy = y + 3; dy <= maxDrop; dy++) {
-                                        if (warmCrewMask[dy * w + x]) warmCount++;
-                                    }
-                                    isCrewHelmet = warmCount >= 4;
+                        nr = r;
+                        ng = g;
+                        nb = b;
+
+                        if (isTower && !isSkinTone) {
+                            // Thick, organic piled snow blanket covering upward-facing gun barrels, shields, mortar tubes & tower tops!
+                            int snowDepth = Math.max(5, h / 20);
+                            int wave = (int) Math.round(Math.sin(x * 0.22 + y * 0.05) * Math.max(1.0, snowDepth * 0.25));
+                            int effectiveDepth = Math.max(3, snowDepth + wave);
+                            int distFromTop = -1;
+                            for (int dy = 1; dy <= effectiveDepth; dy++) {
+                                if (y - dy < 0 || ((srcPx[(y - dy) * w + x] >>> 24) & 255) < 45) {
+                                    distFromTop = dy;
+                                    break;
                                 }
-                                isSantaCloth = isCrewUniform || isCrewHelmet;
-                                if (isCrewHelmet && topExposure >= 0.38) isSantaHatRim = true;
-                            } else {
-                                // Generic ally sprite fallback (e.g. radar): keep clean steel with gentle snow dusting
-                                isSantaCloth = false;
                             }
-                        }
+                            double snowAmt = 0.0;
+                            if (distFromTop > 0) {
+                                double frac = 1.0 - (distFromTop - 1.0) / effectiveDepth;
+                                snowAmt = Math.min(0.95, 0.42 + frac * 0.62);
+                            } else if (lum > 0.48 && hSat < 0.38f) {
+                                // Frosty snow sheen on bright upward-facing metal barrel ridges
+                                snowAmt = Math.min(0.55, (lum - 0.48) * 1.85);
+                            }
 
-                        if (isSantaCloth) {
-                            // Map uniform & helmet directly into shaded Santa velvet crimson preserving all hand-painted folds
-                            double clothShade = Math.max(0.0, Math.min(1.0, (lum - 0.14) / 0.56));
-                            double curved = Math.pow(clothShade, 0.88);
-                            nr = clamp((int) (98 + curved * 146));
-                            ng = clamp((int) (14 + curved * 40));
-                            nb = clamp((int) (16 + curved * 38));
-
-                            // Fluffy white Santa fur trim along hat rim & bright upper collar/cuff highlights
-                            if (isSantaHatRim) {
-                                double fur = Math.min(1.0, topExposure * 0.96);
-                                nr = clamp((int) (nr * (1.0 - fur) + 248 * fur));
-                                ng = clamp((int) (ng * (1.0 - fur) + 250 * fur));
-                                nb = clamp((int) (nb * (1.0 - fur) + 255 * fur));
-                            } else if (lum > 0.55 && hSat < 0.36f) {
-                                double trim = Math.max(0.0, Math.min(0.62, (lum - 0.55) / 0.18));
-                                nr = clamp((int) (nr * (1.0 - trim) + 246 * trim));
-                                ng = clamp((int) (ng * (1.0 - trim) + 246 * trim));
-                                nb = clamp((int) (nb * (1.0 - trim) + 252 * trim));
+                            if (snowAmt > 0.0 && lum > 0.16) {
+                                int sr = snowAmt > 0.62 ? 248 : 222;
+                                int sg = snowAmt > 0.62 ? 252 : 238;
+                                int sb = 255;
+                                nr = clamp((int) (nr * (1.0 - snowAmt) + sr * snowAmt));
+                                ng = clamp((int) (ng * (1.0 - snowAmt) + sg * snowAmt));
+                                nb = clamp((int) (nb * (1.0 - snowAmt) + sb * snowAmt));
                             }
-                        } else {
-                            // Keep faces, boots, ammo boxes, gun barrels, and cannons 100% clean & natural
-                            nr = r;
-                            ng = g;
-                            nb = b;
-                            if (topExposure >= 0.72 && lum > 0.24 && !isSkinTone) {
-                                double snow = topExposure * 0.34;
-                                nr = clamp((int) (nr * (1.0 - snow) + 245 * snow));
-                                ng = clamp((int) (ng * (1.0 - snow) + 249 * snow));
-                                nb = clamp((int) (nb * (1.0 - snow) + 255 * snow));
-                            }
+                        } else if (topExposure >= 0.70 && lum > 0.24 && !isSkinTone) {
+                            double snow = topExposure * 0.42;
+                            nr = clamp((int) (nr * (1.0 - snow) + 245 * snow));
+                            ng = clamp((int) (ng * (1.0 - snow) + 250 * snow));
+                            nb = clamp((int) (nb * (1.0 - snow) + 255 * snow));
                         }
                     }
                     case HALLOWEEN -> {

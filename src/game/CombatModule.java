@@ -480,7 +480,7 @@ public final class CombatModule implements GameModule {
                 if(finalMap.isActive()&&wave<TOTAL_WAVES) finalMap.openWaveCardSelection(wave);
             }
             if (wave == TOTAL_WAVES) {
-                game.finishGame(GameState.VICTORY);
+                game.finishGame(GameState.VICTORY, baseHealth, maxBaseHealth);
             } else {
                 intermissionTimer += deltaSeconds;
                 if (intermissionTimer >= balance.intermission()) {
@@ -1341,6 +1341,7 @@ public final class CombatModule implements GameModule {
                     drawBeam(layer,tx,ty-18,angle,length,spread,power*(type==TowerType.RADAR?.62f:.78f),beamColor,true);
                     drawLantern(layer,tx,ty-14,type==TowerType.RADAR?42:30,power*.78f,beamColor);
                 }
+                ui.SkinOverlayArt.drawTowerNightNeon(layer,BattlefieldArt.effectiveAllySkin(),type,tx,ty,visualTime,power);
             }
 
             // Enemy vehicles: headlights aligned strictly with screen-space movement heading!
