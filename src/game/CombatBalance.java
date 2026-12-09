@@ -71,8 +71,8 @@ final class CombatBalance {
     );
     private static final Settings EASY=new Settings(280,15,7,9,1.03,.84,.94,.75,0,165);
     private static final Settings NORMAL=new Settings(235,10,6,7,1,1,1,1,3,195);
-    private static final Settings HARD=new Settings(315,14,8,8,.96,1.06,1.04,1.11,3,197);
-    private static final Settings CUSTOM=new Settings(310,12,7,7,.90,1.24,1.09,1.22,4,215);
+    private static final Settings HARD=new Settings(315,10,8,8,.96,1.06,1.04,1.11,3,197);
+    private static final Settings CUSTOM=new Settings(310,8,7,7,.90,1.24,1.09,1.22,4,215);
 
     static Settings settings(Difficulty difficulty) {
         return switch(difficulty) {

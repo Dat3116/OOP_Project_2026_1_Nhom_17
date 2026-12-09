@@ -83,7 +83,8 @@ Số liệu dưới đây là mức cơ sở trước khi áp hệ số đợt v
 |---|---|---|---|---|---|---|
 | Dễ | 180 → 250 | 10 → 12 | 5 → 7 giây | 5 → 9 giây | 1,17× khoảng cách mặc định | 0,86 / 0,94 / 0,76 |
 | Thường | 180 → 235 | 10 → 10 | 5 → 6 giây | 5 → 7 giây | 1,00× | 1 / 1 / 1 |
-| Khó | 180 → 225 | 10 → 8 | 5 → 5 giây | 5 → 6 giây | 0,88× | 1 → 1,13 / 1,04 / 1 → 1,17 |
+| Khó | 315 | 10 | 8 giây | 8 giây | 0,96× | 1,06 / 1,04 / 1,11 |
+| Màn cuối | 310 | 8 | 7 giây | 7 giây | 0,90× | 1,24 / 1,09 / 1,22 |
 
 Ở mức Khó, phần HP và sát thương do độ khó tăng dần từ đợt 1 đến đợt 5. Tầm Tank và điểm mù 38 dùng cùng dữ liệu với vùng tầm hiển thị. Khó có giới hạn 8 công trình tổng cộng.
 
