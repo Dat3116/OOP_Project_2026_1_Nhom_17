@@ -30,6 +30,7 @@ public final class Game {
     private final AudioSettings audioSettings=new AudioSettings();
     private final TreasureVault treasureVault=new TreasureVault();
     private final EngineUI ui=new EngineUI(audioSettings);
+    private int lastEarnedCups;
     private GameState settingsReturnState=GameState.MAIN_MENU;
     public enum Confirmation { NONE,RETURN_MENU,EXIT }
     private Confirmation confirmation=Confirmation.NONE;
@@ -146,6 +147,9 @@ public final class Game {
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
     public Difficulty getDifficulty() { return difficulty; }
+    public int getLastEarnedCups() { return lastEarnedCups; }
+    public int getBestCups(Difficulty difficulty) { return difficultyProgress.getBestCups(difficulty); }
+    public int getTotalCups() { return difficultyProgress.getTotalCups(); }
     public Commander getCommander() { return commander; }
     public void setCommander(Commander value) {
         requireEdt();
@@ -173,6 +177,7 @@ public final class Game {
             throw new IllegalStateException("Difficulty is locked: "+difficulty);
         GameMap map=mapManager.forDifficulty(difficulty);
         this.difficulty=difficulty;
+        this.lastEarnedCups=0;
         endSession();
         BattlefieldArt.setActiveSkin(difficulty==Difficulty.HARD?SkinTheme.WINTER:SkinTheme.DEFAULT);
         BattlefieldArt.setAllyWeaponSkin(treasureVault.getEquippedSkin());
@@ -186,12 +191,18 @@ public final class Game {
     }
 
     public void finishGame(GameState result) {
+        finishGame(result,0,0);
+    }
+
+    public void finishGame(GameState result,int remainingHealth,int maxHealth) {
         requireEdt();
         if(result!=GameState.VICTORY&&result!=GameState.GAME_OVER)
             throw new IllegalArgumentException("Invalid end-game state");
         if(state==GameState.PLAYING) {
             state=result;
-            if(result==GameState.VICTORY) difficultyProgress.recordVictory(difficulty);
+            lastEarnedCups=result==GameState.VICTORY
+                ?difficultyProgress.recordVictory(difficulty,remainingHealth,maxHealth)
+                :0;
             hoveredSlot=null;
         }
     }
