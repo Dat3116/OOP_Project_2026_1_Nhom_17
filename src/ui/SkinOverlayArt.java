@@ -87,59 +87,23 @@ public final class SkinOverlayArt {
         g.dispose();
     }
 
-    // --- CHRISTMAS (Tailored Santa coat + Santa hat on gunners & mini decorated Christmas tree beside each tower) ---
+    // --- CHRISTMAS (Real pixel-recolored Santa uniforms in SkinTint + mini decorated Christmas tree beside each tower) ---
     private static void drawChristmasTower(Graphics2D g, TowerType type, int x, int y, double time) {
-        // 1. Charming decorated miniature Christmas Tree standing right beside the tower/artillery!
+        // Charming decorated miniature Christmas Tree standing right beside the tower/artillery
         int tx = x + 26, ty = y + 8;
         drawTowerChristmasTree(g, tx, ty, time);
-
-        // 2. Crisp Santa coat trim & Santa Hat on the gunner/operator
-        switch (type) {
-            case MACHINE_GUN -> {
-                drawSantaCoatAccent(g, x - 4, y - 24);
-                drawSantaHat(g, x - 4, y - 34, 0.92);
-            }
-            case MORTAR_82 -> {
-                drawSantaCoatAccent(g, x + 7, y - 24);
-                drawSantaHat(g, x + 7, y - 34, 0.90);
-            }
-            case ARTILLERY_105 -> {
-                drawSantaCoatAccent(g, x - 7, y - 26);
-                drawSantaHat(g, x - 7, y - 36, 0.92);
-            }
-            case RADAR -> drawStar(g, x, y - 40, 8, 3.5, new Color(255, 234, 92));
+        if (type == TowerType.RADAR) {
+            drawStar(g, x, y - 40, 8, 3.5, new Color(255, 234, 92));
         }
     }
 
-    /** Tailored Santa coat & hat overlay for ally defender soldiers when Christmas skin is equipped. */
+    /** Optional overhead icon for ally defender soldiers (Christmas outfit is painted directly onto the sprite in SkinTint). */
     public static void drawDefenderSkin(Graphics2D graphics, SkinTheme theme, int x, int y, double time) {
-        if (theme == null || theme == SkinTheme.DEFAULT) return;
+        if (theme != SkinTheme.HALLOWEEN) return;
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        if (theme == SkinTheme.CHRISTMAS) {
-            drawSantaCoatAccent(g, x, y - 16);
-            drawSantaHat(g, x, y - 27, 0.78);
-        } else if (theme == SkinTheme.HALLOWEEN) {
-            drawPumpkin(g, x, y - 24, 5);
-        }
+        drawPumpkin(g, x, y - 24, 5);
         g.dispose();
-    }
-
-    private static void drawSantaCoatAccent(Graphics2D g, int x, int y) {
-        // Rich crimson velvet Santa coat torso
-        g.setColor(new Color(44, 14, 12));
-        g.fillRoundRect(x - 7, y - 6, 14, 13, 5, 5);
-        g.setPaint(new GradientPaint(x, y - 5, new Color(224, 38, 38), x, y + 6, new Color(168, 22, 24)));
-        g.fillRoundRect(x - 6, y - 5, 12, 11, 4, 4);
-        // Fluffy white fur vertical trim & bottom hem
-        g.setColor(new Color(248, 250, 255));
-        g.fillRoundRect(x - 1, y - 5, 3, 10, 2, 2);
-        g.fillRoundRect(x - 6, y + 4, 12, 3, 2, 2);
-        // Black belt with shiny golden buckle
-        g.setColor(new Color(28, 24, 22));
-        g.fillRect(x - 6, y + 1, 12, 2);
-        g.setColor(new Color(255, 224, 78));
-        g.fillRect(x - 2, y, 4, 4);
     }
 
     private static void drawTowerChristmasTree(Graphics2D g, int x, int y, double time) {
