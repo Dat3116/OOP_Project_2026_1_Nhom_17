@@ -60,19 +60,19 @@ final class CombatBalance {
         wave(1.26,1.20,0,.40,1.27,"NNNES NSJEN TJNSE JANET STNSJ ANETA")
     );
     private static final List<Wave> CUSTOM_WAVES=List.of(
-        wave(.86,.90,50,.62,1.96,"NNNS NNS NNS"),
-        wave(.93,.94,55,.68,1.88,"NNN NSS NNE NSJ"),
-        WAVES.get(2),
-        wave(1.05,1.03,53,.58,1.62,"NNNS SNNE NJEN SST SNA"),
-        wave(1.10,1.06,57,.55,1.55,"SNNNE NJEN TSES ANNJ TESA"),
-        wave(1.15,1.10,62,.53,1.50,"SNSNE JNNES TENJA SSNT NNTEA"),
-        wave(1.20,1.14,67,.51,1.45,"NNNES JSSEN TENTS TANJ SEJT NSNA"),
-        wave(1.26,1.20,0,.49,1.38,"NNNES NSJEN TTNSE JANET STNSJ ANETA")
+        wave(1.02,1.02,52,.58,1.76,"NNNS NNE NNS"),
+        wave(1.08,1.06,56,.60,1.68,"NNE NSJ NNE NSJ"),
+        wave(1.12,1.10,58,.58,1.62,"NNE TSN SNJ NNA SNE"),
+        wave(1.18,1.14,62,.54,1.52,"NNNS SNNE NJEN SST SNA"),
+        wave(1.24,1.18,66,.51,1.45,"SNNNE NJEN TSES ANNJ TESA"),
+        wave(1.30,1.22,72,.49,1.40,"SNSNE JNNES TENJA SSNT NNTEA"),
+        wave(1.36,1.26,78,.47,1.35,"NNNES JSSEN TENTS TANJ SEJT NSNA"),
+        wave(1.44,1.32,0,.44,1.28,"NNNES NSJEN TTNSE JANET STNSJ ANETA")
     );
     private static final Settings EASY=new Settings(280,15,7,9,1.03,.84,.94,.75,0,165);
     private static final Settings NORMAL=new Settings(235,10,6,7,1,1,1,1,3,195);
     private static final Settings HARD=new Settings(315,14,8,8,.96,1.06,1.04,1.11,3,197);
-    private static final Settings CUSTOM=new Settings(330,14,8,8,1,1,1,1,3,195);
+    private static final Settings CUSTOM=new Settings(310,12,7,7,.90,1.24,1.09,1.22,4,215);
 
     static Settings settings(Difficulty difficulty) {
         return switch(difficulty) {

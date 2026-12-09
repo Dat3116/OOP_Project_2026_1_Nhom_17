@@ -117,19 +117,28 @@ public final class BattleHud {
         boolean active=shields>0;
         boolean canBuy=!active&&gold>=cost;
         boolean hot=shieldContains(pointer);
-        Color bg=active?new Color(24,46,56,236):(canBuy?(hot?TILE_OVER:DARK):new Color(22,25,22,225));
-        frame(g,shieldButton.x,shieldButton.y,shieldButton.width,shieldButton.height,bg);
-        if(active||hot&&canBuy) {
-            g.setColor(active?new Color(128,224,255):WHEAT);
-            g.drawRoundRect(shieldButton.x+1,shieldButton.y+1,shieldButton.width-2,shieldButton.height-2,14,14);
-        }
-        UiIcon.SHIELD.draw(g,shieldButton.x+26,shieldButton.y+28,24,
-            active?new Color(138,232,255):(canBuy?WHEAT:DIM));
-        String title=active?"Khiên căn cứ · Đang bật":"Khiên căn cứ";
-        text(g,title,shieldButton.x+48,shieldButton.y+25,HEAD.deriveFont(15f),
-            active?new Color(172,238,255):(canBuy?LIGHT:DIM));
-        String sub=active?"Chặn 1 lính / 1 phương tiện":cost+" vàng · Chặn 1 địch/xe [B]";
-        text(g,sub,shieldButton.x+48,shieldButton.y+44,SMALL,active?LIGHT:(canBuy?WHEAT:RUST));
+        int x=shieldButton.x,y=shieldButton.y,w=shieldButton.width,h=shieldButton.height;
+        Color top=active?new Color(44,142,196):(canBuy?(hot?new Color(74,176,232):new Color(52,138,196)):new Color(42,50,58));
+        Color bot=active?new Color(24,88,136):(canBuy?(hot?new Color(38,108,162):new Color(30,84,132)):new Color(28,34,40));
+        // Cartoon outline + 3D bottom lip + glossy pill highlight
+        g.setColor(new Color(26,18,12,235));
+        g.fillRoundRect(x-2,y-1,w+4,h+4,17,17);
+        g.setColor(bot.darker());
+        g.fillRoundRect(x,y+3,w,h-2,15,15);
+        g.setPaint(new GradientPaint(0,y,top,0,y+h-5,bot));
+        g.fillRoundRect(x,y,w,h-4,15,15);
+        g.setPaint(new GradientPaint(0,y+2,new Color(255,255,255,active||canBuy?72:28),0,y+h*0.45f,new Color(255,255,255,0)));
+        g.fillRoundRect(x+6,y+2,w-12,h/2-4,11,11);
+        g.setColor(active?new Color(162,240,255):(canBuy&&hot?new Color(255,232,132):new Color(196,222,244,165)));
+        g.setStroke(new BasicStroke(1.8f));
+        g.drawRoundRect(x+1,y+1,w-2,h-6,14,14);
+        UiIcon.SHIELD.draw(g,x+26,y+26,24,
+            active?new Color(188,246,255):(canBuy?new Color(255,234,128):DIM));
+        String title=active?(shields>1?"Khiên căn cứ · Đang bật (x"+shields+")":"Khiên căn cứ · Đang bật"):"Khiên căn cứ";
+        text(g,title,x+48,y+23,HEAD.deriveFont(15f),
+            active?new Color(224,252,255):(canBuy?LIGHT:DIM));
+        String sub=active?"Miễn nhiễm 1 địch bất kỳ lao tới":cost+" vàng · Miễn nhiễm 1 địch [B]";
+        text(g,sub,x+48,y+41,SMALL,active?new Color(214,244,255):(canBuy?new Color(255,236,142):RUST));
     }
 
     public void status(Graphics2D g,int gold,int hp,int maxHp,int wave,int total,Difficulty difficulty,
@@ -149,7 +158,7 @@ public final class BattleHud {
         separator(g,303);
 
         text(g,"Đợt "+wave+" / "+total,320,39,HEAD.deriveFont(15f),LIGHT);
-        String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; case CUSTOM -> "Màn cuối"; };
+        String mode=switch(difficulty) { case EASY -> "Dễ"; case NORMAL -> "Thường"; case HARD -> "Khó"; case CUSTOM -> "Định mệnh"; };
         text(g,mode,435,39,COPY,DIM);
         bar(g,320,50,109,8,spawned/(double)goal,WHEAT);
         text(g,spawned+" / "+goal,437,58,SMALL,DIM);
@@ -194,7 +203,7 @@ public final class BattleHud {
     }
 
     public void buildMenu(Graphics2D g,Point2D pointer,Function<TowerType,String> problem,
-                          Function<TowerType,String> quota,String capacity) {
+                          Function<TowerType,String> quota,Function<TowerType,Integer> costFn,String capacity) {
         TowerType hovered=towerAt(pointer);
         String detail=capacity.isEmpty()?"Chọn bằng chuột hoặc phím 1–4.":capacity;
         String heading="Xây công trình";
@@ -225,7 +234,7 @@ public final class BattleHud {
             g.drawRoundRect(x-24,y+20,48,18,13,13);
             g.setColor(reason==null?WHEAT:RUST);
             g.fillOval(x+12,y+25,6,6);
-            UiPaint.centered(g,Integer.toString(type.getCost()),x-4,y+33,SMALL,reason==null?WHEAT:RUST);
+            UiPaint.centered(g,Integer.toString(costFn.apply(type)),x-4,y+33,SMALL,reason==null?WHEAT:RUST);
             disc(g,x-24,y-23,10,false,true);
             UiPaint.centered(g,Integer.toString(i+1),x-24,y-19,SMALL,LIGHT);
             if(hovered==type) {
@@ -258,14 +267,14 @@ public final class BattleHud {
         g.drawOval(x-r+3,y-r+3,2*r-6,2*r-6);
     }
 
-    public void towerMenu(Graphics2D g,Tower tower,Point2D pointer,int gold) {
+    public void towerMenu(Graphics2D g,Tower tower,Point2D pointer,int gold,int upgradeCost) {
         ReferenceTowerPopup.draw(g,panel,tower);
         ReferenceTowerPopup.stats(g,panel,tower);
-        towerActions(g,tower,pointer,gold);
+        towerActions(g,tower,pointer,gold,upgradeCost);
     }
 
-    private void towerActions(Graphics2D g,Tower tower,Point2D pointer,int gold) {
-        int upgrade=tower.getUpgradeCost(),cost=tower.getRepairCost();
+    private void towerActions(Graphics2D g,Tower tower,Point2D pointer,int gold,int upgrade) {
+        int cost=tower.getRepairCost();
         boolean max=tower.isMaxLevel();
         buttonState(g,left,pointer,Action.UPGRADE,!max&&gold>=upgrade,max?"Cấp tối đa":"Nâng cấp");
         buttonState(g,repair,pointer,Action.REPAIR,cost>0&&gold>=cost,cost==0?"Độ bền đầy":"Sửa tháp");

@@ -7,6 +7,7 @@ import javax.swing.Timer;
 import audio.GameAudio;
 import input.InputHandler;
 import map.GameMap;
+import ui.BattlefieldArt;
 
 public final class GamePanel extends JPanel {
     private static final long serialVersionUID=1L;
@@ -20,6 +21,7 @@ public final class GamePanel extends JPanel {
     private BufferedImage background;
     private GameState backgroundState;
     private GameMap backgroundMap;
+    private SkinTheme backgroundSkin;
     private Viewport viewport;
     private int cachedWidth=-1,cachedHeight=-1;
     private boolean cursorOverControl;
@@ -82,9 +84,11 @@ public final class GamePanel extends JPanel {
         GameState state=game.getCurrentMap()!=null?GameState.PLAYING
             :game.getState()==GameState.MAIN_MENU?GameState.MAIN_MENU:GameState.LEVEL_SELECT;
         GameMap current=game.getCurrentMap();
-        if(background!=null&&backgroundState==state&&backgroundMap==current) return;
+        SkinTheme skin=BattlefieldArt.getActiveSkin();
+        if(background!=null&&backgroundState==state&&backgroundMap==current&&backgroundSkin==skin) return;
         backgroundState=state;
         backgroundMap=current;
+        backgroundSkin=skin;
         background=new BufferedImage(Math.max(1,getWidth()),Math.max(1,getHeight()),BufferedImage.TYPE_INT_RGB);
         Graphics2D graphics=background.createGraphics();
         graphics.setColor(getBackground());

@@ -45,7 +45,7 @@ final class TowerGroundArt {
 
     record Frame(BufferedImage sprite,int left,int top,BufferedImage shadow,int shadowLeft,int shadowTop,Point muzzle) {
         void draw(Graphics2D g,int x,int y) {
-            g.drawImage(sprite,x+left,y+top,null);
+            g.drawImage(SkinTint.tintSprite(sprite,BattlefieldArt.effectiveAllySkin()),x+left,y+top,null);
         }
 
         void drawShadow(Graphics2D g,int x,int y) {

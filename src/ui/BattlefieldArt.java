@@ -3,11 +3,34 @@ package ui;
 import entities.EnemyType;
 import entities.PatrolAircraft;
 import entities.TowerType;
+import game.SkinTheme;
 import java.awt.*;
 import unit.Squad;
 
 /** Original Java2D sprites. The image anchor is the model's contact point with the ground. */
 public final class BattlefieldArt {
+    private static volatile SkinTheme activeSkin = SkinTheme.DEFAULT;
+    private static volatile SkinTheme allyWeaponSkin = SkinTheme.DEFAULT;
+    private static volatile double skinTime;
+
+    public static void setActiveSkin(SkinTheme theme) {
+        activeSkin = theme == null ? SkinTheme.DEFAULT : theme;
+    }
+
+    public static SkinTheme getActiveSkin() { return activeSkin; }
+
+    public static void setAllyWeaponSkin(SkinTheme theme) {
+        allyWeaponSkin = theme == null ? SkinTheme.DEFAULT : theme;
+    }
+
+    public static SkinTheme getAllyWeaponSkin() { return allyWeaponSkin; }
+
+    /** Effective skin for ally towers: equipped Christmas/Halloween weapon skin overrides map skin! */
+    public static SkinTheme effectiveAllySkin() {
+        return allyWeaponSkin != SkinTheme.DEFAULT ? allyWeaponSkin : activeSkin;
+    }
+
+    public static void setSkinTime(double time) { skinTime = time; }
     public static final double GUARD_READY_SECONDS=.28;
     private static final double GUARD_STEP=Math.PI/8;
     private static final Color INK=new Color(41,39,29);
@@ -26,6 +49,7 @@ public final class BattlefieldArt {
 
     public static void tower(Graphics2D g,TowerType type,int level,int x,int y,double heading,double recoil) {
         PaintedModels.tower(g,type,x,y,heading,recoil);
+        SkinOverlayArt.drawTowerSkin(g,effectiveAllySkin(),type,x,y,skinTime);
         for(int i=0;i<level;i++) {
             int pin=x-2-(level-1)*4+i*8;
             g.setColor(INK);
@@ -73,6 +97,7 @@ public final class BattlefieldArt {
         }
         PaintedModels.enemy(g,type,x,y-altitude,distance,heading,aim);
         y-=altitude;
+        SkinOverlayArt.drawEnemySkin(g,activeSkin,type,x,y,skinTime);
         if(damaged) {
             g.setColor(HIT);
             g.drawLine(x-10,y-19,x-14,y-22);
@@ -150,6 +175,7 @@ public final class BattlefieldArt {
         } else {
             PaintedModels.soldier(unit,x,y,angle,gait);
         }
+        SkinOverlayArt.drawDefenderSkin(unit,effectiveAllySkin(),x,y,skinTime);
         unit.dispose();
         if(health<1) {
             g.setColor(HEALTH_FRAME);

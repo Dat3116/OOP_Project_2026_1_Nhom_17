@@ -65,6 +65,8 @@ public final class CombatModule implements GameModule {
     private final Path2D.Double rangeRing=new Path2D.Double(Path2D.WIND_EVEN_ODD);
     private final ui.TowerActionEffects actionEffects=new ui.TowerActionEffects();
     private final TrenchDefense trenchDefense;
+    private final WinterModeSystem winter=new WinterModeSystem();
+    private final FinalMapSystem finalMap=new FinalMapSystem();
     private final Tutorial tutorial=new Tutorial();
     private final ui.TutorialPanel tutorialPanel=new ui.TutorialPanel();
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
@@ -74,14 +76,20 @@ public final class CombatModule implements GameModule {
     private final ArrayDeque<Impact> impacts=new ArrayDeque<>();
     private final List<BaseSpark> baseSparks=new ArrayList<>();
     private final List<WorldLayer> worldLayers=new ArrayList<>();
+    private final List<LootChest> lootChests=new ArrayList<>();
+    private final List<LootToast> lootToasts=new ArrayList<>();
+    private final Map<String,DestroyedTower> destroyedTowers=new LinkedHashMap<>();
     private GameMap map;
     private Tower selectedTower;
     private TowerSlot menuSlot;
     private double visualTime,waveStartedAt,nightFactor;
     private double baseX=1055,baseY=132;
     private double baseHitAt=Double.NEGATIVE_INFINITY,shieldFlashAt=Double.NEGATIVE_INFINITY;
+    private double tempShieldTimer;
+    private int reviveCharges;
     private int gold;
     private int baseHealth;
+    private int maxBaseHealth;
     private int baseShields;
     private int baseBreachCount;
     private int kills;
@@ -97,6 +105,27 @@ public final class CombatModule implements GameModule {
     private String message = "";
 
     private record Impact(double x,double y,TowerType type,double time) {}
+    private enum LootKind { REVIVE_TOWER,TEMP_SHIELD_1S,TREASURE_TICKET }
+    private record DestroyedTower(TowerSlot slot,TowerType type,int level) {}
+    private static final class LootChest {
+        private static final double LIFE=18.0;
+        private final double x,y;
+        private final LootKind kind;
+        private double age;
+        private LootChest(double x,double y,LootKind kind) {
+            this.x=x;this.y=y;this.kind=kind;
+        }
+    }
+    private static final class LootToast {
+        private static final double LIFE=2.2;
+        private final double x,y;
+        private final String text;
+        private final Color color;
+        private double age;
+        private LootToast(double x,double y,String text,Color color) {
+            this.x=x;this.y=y;this.text=text;this.color=color;
+        }
+    }
     private static final class BaseSpark {
         private double x,y,vx,vy,age,life;
         private final boolean shield;
@@ -162,12 +191,27 @@ public final class CombatModule implements GameModule {
         baseHitAt=Double.NEGATIVE_INFINITY;
         shieldFlashAt=Double.NEGATIVE_INFINITY;
         baseSparks.clear();
+        lootChests.clear();
+        lootToasts.clear();
+        destroyedTowers.clear();
+        tempShieldTimer=0;
+        reviveCharges=0;
+        winter.reset(game.getDifficulty()==Difficulty.HARD);
+        finalMap.reset(game.getDifficulty()==Difficulty.CUSTOM);
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
-        gold=balance.gold();
-        baseHealth=balance.baseHp();
+        Commander cmd=game.getCommander();
+        gold=balance.gold()+cmd.startingGoldBonus();
+        maxBaseHealth=balance.baseHp()+cmd.baseHpBonus();
+        baseHealth=maxBaseHealth;
         baseShields=0;
         baseBreachCount=0;
+        TreasureVault.BattleBonuses bonuses=game.getTreasureVault().claimBattleBonuses();
+        if(bonuses.hasAny()) {
+            gold+=bonuses.gold();
+            baseShields+=bonuses.shields();
+            reviveCharges+=bonuses.revives();
+        }
         if("dien-bien".equals(map.getId())||map.getPaths().isEmpty()) {
             baseX=1055; baseY=132;
         } else {
@@ -185,7 +229,9 @@ public final class CombatModule implements GameModule {
         intermissionTimer = 0;
         firstWaveCountdown=balance.firstWaveDelay();
         waveRewardPaid=false;
-        message = "Bấm vào bệ trống để mở danh sách tháp. Nhấn H để xem hướng dẫn nhanh.";
+        message = (baseShields>0||reviveCharges>0||gold>balance.gold())
+            ? "Đã nhận quà Vòng quay kho báu cho trận này! Bấm vào bệ trống để xây tháp."
+            : "Bấm vào bệ trống để mở danh sách tháp. Nhấn H để xem hướng dẫn nhanh.";
         tutorial.startMatch(game.getDifficulty());
         tutorial.trigger(Tutorial.Tip.WELCOME);
     }
@@ -207,6 +253,13 @@ public final class CombatModule implements GameModule {
         hitAt.clear();
         impacts.clear();
         baseSparks.clear();
+        lootChests.clear();
+        lootToasts.clear();
+        destroyedTowers.clear();
+        tempShieldTimer=0;
+        reviveCharges=0;
+        winter.reset(false);
+        finalMap.reset(false);
         worldLayers.clear();
         aims.clear();
         flights.clear();
@@ -233,9 +286,14 @@ public final class CombatModule implements GameModule {
             game.finishGame(GameState.GAME_OVER);
             return;
         }
-        if(tutorial.isReferenceOpen()||tutorial.active()!=null) return;
+        finalMap.tickCardAnimation(deltaSeconds);
+        if(tutorial.isReferenceOpen()||tutorial.active()!=null||winter.isBriefingOpen()||finalMap.isCardSelectionOpen()) return;
 
         visualTime+=deltaSeconds;
+        BattlefieldArt.setSkinTime(visualTime);
+        tempShieldTimer=Math.max(0,tempShieldTimer-deltaSeconds);
+        lootChests.removeIf(c->{ c.age+=deltaSeconds; return c.age>=LootChest.LIFE; });
+        lootToasts.removeIf(t->{ t.age+=deltaSeconds; return t.age>=LootToast.LIFE; });
         double targetNight=isNightForWave(wave)?1.0:0.0;
         if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
         else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
@@ -261,15 +319,19 @@ public final class CombatModule implements GameModule {
             spawnTimer -= deltaSeconds;
             while (spawnTimer <= 0 && spawnedThisWave < waveEnemyLimit) {
                 CombatBalance.Spawn spawn=lineup.spawns().get(spawnedThisWave);
-                spawnEnemy(spawn.type(),lineup.modifiers(balance,wave));
-                spawnTimer+=spawn.delayAfter()*balance.spawnPace();
+                Enemy.Modifiers baseMod=lineup.modifiers(balance,wave);
+                Enemy.Modifiers finalMod=finalMap.isActive()
+                    ?new Enemy.Modifiers(baseMod.health()*finalMap.enemyHpMultiplier(),baseMod.speed(),baseMod.damage())
+                    :baseMod;
+                spawnEnemy(spawn.type(),finalMod);
+                spawnTimer+=spawn.delayAfter()*balance.spawnPace()*finalMap.spawnPaceMultiplier();
             }
         }
 
         for (Enemy enemy : enemies) {
             if(enemy instanceof PatrolAircraft) continue;
             double oldX=enemy.getX(),oldY=enemy.getY();
-            enemy.update(deltaSeconds);
+            enemy.update(deltaSeconds*winter.enemySpeedMultiplier(enemy.getType())*finalMap.enemySpeedMultiplier(enemy));
             double dx=enemy.getX()-oldX,dy=enemy.getY()-oldY;
             if(enemy.getType().isAirborne()&&Math.abs(dx)+Math.abs(dy)>.01) {
                 headings.put(enemy,Math.atan2(dy,dx));
@@ -280,12 +342,13 @@ public final class CombatModule implements GameModule {
             Enemy enemy = enemyIterator.next();
             if (enemy.hasReachedEnd()) {
                 if(baseShields>0) {
-                    baseShields=0;
+                    baseShields--;
                     kills++;
                     shieldFlashAt=visualTime;
                     spawnBaseSparks(20,true);
                     play(Cue.IMPACT_RADAR);
-                    message="Khiên căn cứ đã chặn 1 "+(enemy.getType().isInfantry()?"lính":"phương tiện")+" địch và vỡ lớp bảo vệ!";
+                    message="Khiên căn cứ đã chặn đứng 1 địch lao tới!"
+                        +(baseShields>0?" (Còn "+baseShields+" khiên)":"");
                 } else {
                     baseHealth = Math.max(0, baseHealth - 1);
                     baseBreachCount++;
@@ -293,7 +356,7 @@ public final class CombatModule implements GameModule {
                     spawnBaseSparks(26,false);
                     play(Cue.IMPACT_ARTILLERY);
                     tutorial.trigger(Tutorial.Tip.LEAK);
-                    message="Địch đã lọt vào nhà chính! ("+baseHealth+"/"+balance.baseHp()+" HP)";
+                    message="Địch đã lọt vào nhà chính! ("+baseHealth+"/"+maxBaseHealth+" HP)";
                 }
                 headings.remove(enemy);
                 hitAt.remove(enemy);
@@ -304,27 +367,36 @@ public final class CombatModule implements GameModule {
         for (Tower tower : towers.values()) {
             Aim aim=aims.computeIfAbsent(tower,t->new Aim(t.getSlot().getId().hashCode()));
             Point2D origin=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+            double rateMul=winter.towerFireRateMultiplier(tower)*finalMap.towerFireRateMultiplier(tower);
+            if(rateMul<=0) continue; // Frozen by Winter Boss or paralyzed by Final Boss
             double range=effectiveRange(tower.getType(),tower.getRange(),origin);
             Enemy tracking=tower.targetInRange(enemies,origin,range);
             Point2D launch=origin;
             double targetAngle=aim.angle;
             if(tracking!=null) {
                 targetAngle=BattlefieldArt.aimAngle(tracking.getX()-origin.getX(),tracking.getY()-origin.getY());
-                aim.turn(targetAngle,8*deltaSeconds);
+                aim.turn(targetAngle,8*deltaSeconds*rateMul);
                 if(tower.getType().targetsAir()) {
                     Point muzzle=BattlefieldArt.muzzle(tower.getType(),targetAngle);
                     launch=new Point2D.Double(origin.getX()+muzzle.x,origin.getY()+muzzle.y);
                 }
             }
-            Projectile projectile=tower.fire(deltaSeconds,tracking,launch);
+            Commander cmd=game.getCommander();
+            double dmgMul=tracking!=null
+                ?cmd.bossDamageMultiplier(tracking.getType())*finalMap.damageMultiplier(tower.getType(),tracking)
+                :1.0;
+            if(finalMap.isBossShielded(tracking)) dmgMul=0.02;
+            Projectile projectile=tower.fire(deltaSeconds*rateMul,tracking,launch,dmgMul,cmd.splashMultiplier());
             if (projectile != null) {
                 projectiles.add(projectile);
+                finalMap.recordTowerDamage(tower,tower.getDamage());
                 aim.angle=targetAngle;
                 aim.firedAt=visualTime;
+                Point steamMuzzle=tower.getType()==TowerType.MACHINE_GUN
+                    ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
+                winter.onTowerFired(tower,origin.getX()+steamMuzzle.x,origin.getY()+steamMuzzle.y);
                 if(!tower.getType().targetsAir()) {
-                    Point muzzle=tower.getType()==TowerType.MACHINE_GUN
-                        ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
-                    flights.put(projectile,new ProjectileFlight(projectile,origin,muzzle));
+                    flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle));
                 }
                 if(tower.getType().usesShell()) {
                     play(tower.getType()==TowerType.MORTAR_82?Cue.FIRE_MORTAR:Cue.FIRE_ARTILLERY);
@@ -336,17 +408,29 @@ public final class CombatModule implements GameModule {
                 :(tracking!=null?aim.angle:aim.angle+Math.sin(visualTime*.85+aim.sweepPhase)*.52);
             aim.smoothBeam(desiredBeam,deltaSeconds,tracking!=null?6.5:3.2);
         }
-        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies);
+        trenchDefense.update(deltaSeconds,visualTime,towers.values(),enemies,false);
+        winter.update(deltaSeconds,towers.values(),enemies,
+            t->game.getMapRenderer().getPaintedCenter(t.getSlot()),
+            firstWaveCountdown<=0&&(!enemies.isEmpty()||spawnedThisWave<waveEnemyLimit),
+            m->message=m);
+        finalMap.update(deltaSeconds,towers.values(),enemies,map,
+            t->game.getMapRenderer().getPaintedCenter(t.getSlot()),
+            enemies::add,
+            m->message=m,
+            ()->play(Cue.IMPACT_ARTILLERY));
         Iterator<Tower> damaged=towers.values().iterator();
         while(damaged.hasNext()) {
             Tower tower=damaged.next();
             if(tower.getHp()<tower.getMaxHp()) tutorial.trigger(Tutorial.Tip.DAMAGED);
             if(tower.getHp()>0) continue;
+            destroyedTowers.put(tower.getSlot().getId(),
+                new DestroyedTower(tower.getSlot(),tower.getType(),tower.getLevel()));
             damaged.remove();
             aims.remove(tower);
             tower.getSlot().release();
             if(menuSlot==tower.getSlot()) closeMenu();
-            message=tower.getType().getDisplayName()+" đã bị phá hủy.";
+            message=tower.getType().getDisplayName()+" đã bị phá hủy."
+                +(reviveCharges>0?" Bấm vào bệ đó để hồi sinh!":"");
         }
         Iterator<Projectile> projectileIterator = projectiles.iterator();
         while (projectileIterator.hasNext()) {
@@ -367,8 +451,9 @@ public final class CombatModule implements GameModule {
         while (enemyIterator.hasNext()) {
             Enemy enemy = enemyIterator.next();
             if (enemy.isDead()) {
-                gold += enemy.getReward();
+                gold += (int) Math.round(enemy.getReward() * finalMap.killGoldMultiplier());
                 kills++;
+                maybeDropLootChest(enemy);
                 headings.remove(enemy);
                 hitAt.remove(enemy);
                 enemyIterator.remove();
@@ -385,13 +470,14 @@ public final class CombatModule implements GameModule {
         }
         if(spawnedThisWave==waveEnemyLimit&&enemies.isEmpty()&&!trenchDefense.hasIncomingBombs()) {
             if(!waveRewardPaid) {
-                gold+=lineup.clearGold();
+                gold+=(int)Math.round(lineup.clearGold()*game.getCommander().waveRewardMultiplier());
                 waveRewardPaid=true;
                 if(wave==1) {
                     message="Đợt 2 là Ban đêm: tầm bắn giảm 50%! Xây Radar phòng không để khôi phục tầm bắn.";
                     tutorial.trigger(Tutorial.Tip.WAVE_2);
                 }
                 if(wave==2) tutorial.trigger(Tutorial.Tip.WAVE_3);
+                if(finalMap.isActive()&&wave<TOTAL_WAVES) finalMap.openWaveCardSelection(wave);
             }
             if (wave == TOTAL_WAVES) {
                 game.finishGame(GameState.VICTORY);
@@ -399,6 +485,16 @@ public final class CombatModule implements GameModule {
                 intermissionTimer += deltaSeconds;
                 if (intermissionTimer >= balance.intermission()) {
                     wave++;
+                    finalMap.onWaveStarted(wave);
+                    int extraSquads=finalMap.consumeExtraArmorSquad();
+                    if(extraSquads>0&&map!=null&&!map.getPaths().isEmpty()) {
+                        Enemy.Modifiers m=lineup.modifiers(balance,wave);
+                        for(int s=0;s<extraSquads;s++) {
+                            enemies.add(new Enemy(EnemyType.JEEP,map.getPaths().get(0),m));
+                            enemies.add(new Enemy(EnemyType.JEEP,map.getPaths().get(0),m));
+                            enemies.add(new Enemy(EnemyType.TANK,map.getPaths().get(0),m));
+                        }
+                    }
                     game.getAudioSettings().getPlayback().setBattleWave(wave);
                     spawnedThisWave = 0;
                     spawnTimer = 0;
@@ -523,6 +619,12 @@ public final class CombatModule implements GameModule {
         }
         Tower existing = towers.get(slot.getId());
         Construction construction = constructions.get(slot.getId());
+        if (existing==null && construction==null && !slot.isOccupied()
+            && reviveCharges>0 && destroyedTowers.containsKey(slot.getId())) {
+            reviveTowerAt(slot);
+            game.clearSlotSelection();
+            return;
+        }
         if (existing==null && construction==null && slot.isOccupied()) {
             message = "Bệ này đã có công trình.";
             game.clearSlotSelection();
@@ -546,7 +648,8 @@ public final class CombatModule implements GameModule {
         if (towerLimitMessage != null) {
             return towerLimitMessage;
         }
-        if (gold < type.getCost()) return "Cần thêm " + (type.getCost()-gold) + " vàng.";
+        int cost=game.getCommander().adjustedCost(type.getCost());
+        if (gold < cost) return "Cần thêm " + (cost-gold) + " vàng.";
         return null;
     }
 
@@ -563,8 +666,9 @@ public final class CombatModule implements GameModule {
             return;
         }
         Tower tower = new Tower(slot,type);
+        destroyedTowers.remove(slot.getId());
         constructions.put(slot.getId(), new Construction(tower));
-        gold -= type.getCost();
+        gold -= game.getCommander().adjustedCost(type.getCost());
         tutorial.complete(Tutorial.Tip.WELCOME);
         message = "Đang xây " + type.getDisplayName() + ".";
         closeMenu();
@@ -589,8 +693,53 @@ public final class CombatModule implements GameModule {
                 case PANEL,NONE -> { return true; }
             }
         }
+        if(winter.isBriefingOpen()) {
+            if(button==MouseEvent.BUTTON1) {
+                winter.clickBriefing(point);
+                play(Cue.CLICK);
+            }
+            return true;
+        }
+        if(finalMap.isCardSelectionOpen()) {
+            if(button==MouseEvent.BUTTON1&&finalMap.handleCardClick(point,cardCallbacks())) {
+                play(Cue.UPGRADE);
+            }
+            return true;
+        }
         if(button==MouseEvent.BUTTON1&&hud.shieldContains(point)) {
             buyBaseShield();
+            return true;
+        }
+        if(winter.isActive()) {
+            if(button==MouseEvent.BUTTON3&&winter.isPlacingHeater()) {
+                winter.cancelHeaterPlacement();
+                message="Đã hủy đặt Trạm sưởi.";
+                return true;
+            }
+            if(button==MouseEvent.BUTTON1&&winter.heaterButtonContains(point)) {
+                if(!winter.isPlacingHeater()&&gold<WinterModeSystem.HEATER_COST) {
+                    message="Cần "+WinterModeSystem.HEATER_COST+" vàng để đặt Trạm sưởi (thiếu "+(WinterModeSystem.HEATER_COST-gold)+" vàng).";
+                } else {
+                    winter.toggleHeaterPlacement(gold);
+                    message=winter.isPlacingHeater()?"Bấm vào vị trí gần các tháp để đặt Trạm sưởi (chuột phải để hủy).":"Đã hủy đặt Trạm sưởi.";
+                }
+                play(Cue.CLICK);
+                return true;
+            }
+            if(button==MouseEvent.BUTTON1&&winter.isPlacingHeater()) {
+                if(gold>=WinterModeSystem.HEATER_COST&&winter.placeHeaterAt(point.x,point.y)) {
+                    gold-=WinterModeSystem.HEATER_COST;
+                    play(Cue.BUILD);
+                    message="Đã đặt Trạm sưởi! Các tháp trong vòng ấm được chống lạnh & tăng tầm nhìn xuyên sương.";
+                }
+                return true;
+            }
+            if(button==MouseEvent.BUTTON1&&winter.clickFrozenTower(point,towers.values(),
+                t->game.getMapRenderer().getPaintedCenter(t.getSlot()),()->play(Cue.IMPACT_RADAR))) {
+                return true;
+            }
+        }
+        if(button==MouseEvent.BUTTON1&&tryCollectChest(point)) {
             return true;
         }
         Construction construction=menuSlot==null?null:constructions.get(menuSlot.getId());
@@ -683,6 +832,18 @@ public final class CombatModule implements GameModule {
 
     @Override
     public boolean onKeyPressed(int keyCode) {
+        if(winter.isBriefingOpen()) {
+            if(keyCode==KeyEvent.VK_ESCAPE||keyCode==KeyEvent.VK_ENTER||keyCode==KeyEvent.VK_SPACE) {
+                winter.dismissBriefing();
+                play(Cue.CLICK);
+            }
+            return true;
+        }
+        if(finalMap.isCardSelectionOpen()) {
+            int idx=keyCode==KeyEvent.VK_1?0:keyCode==KeyEvent.VK_2?1:keyCode==KeyEvent.VK_3?2:-1;
+            if(idx>=0&&finalMap.handleCardKey(idx,cardCallbacks())) play(Cue.UPGRADE);
+            return true;
+        }
         if(keyCode==KeyEvent.VK_H) {
             tutorial.toggleReference();
             return true;
@@ -697,6 +858,18 @@ public final class CombatModule implements GameModule {
         }
         if (keyCode == KeyEvent.VK_B) {
             buyBaseShield();
+            return true;
+        }
+        if (keyCode == KeyEvent.VK_F && winter.isActive()) {
+            if(!winter.isPlacingHeater()&&gold<WinterModeSystem.HEATER_COST) {
+                message="Cần "+WinterModeSystem.HEATER_COST+" vàng để đặt Trạm sưởi.";
+            } else {
+                winter.toggleHeaterPlacement(gold);
+            }
+            return true;
+        }
+        if (keyCode == KeyEvent.VK_ESCAPE && winter.isPlacingHeater()) {
+            winter.cancelHeaterPlacement();
             return true;
         }
         if (game.isDebug() && keyCode>=KeyEvent.VK_3 && keyCode<=KeyEvent.VK_5) {
@@ -723,7 +896,7 @@ public final class CombatModule implements GameModule {
             message="Tháp đã đạt cấp tối đa.";
             return;
         }
-        int cost=selectedTower.getUpgradeCost();
+        int cost=game.getCommander().adjustedCost(selectedTower.getUpgradeCost());
         if(gold<cost) {
             message="Không đủ vàng nâng cấp.";
         } else if(selectedTower.upgrade()) {
@@ -749,10 +922,23 @@ public final class CombatModule implements GameModule {
         play(Cue.UPGRADE);
     }
 
+    private FinalMapSystem.CardCallbacks cardCallbacks() {
+        return new FinalMapSystem.CardCallbacks() {
+            @Override public void addGold(int amount) { gold+=amount; }
+            @Override public void addShield(int amount) { baseShields+=amount; shieldFlashAt=visualTime; }
+            @Override public void healBase(int amount) { baseHealth=Math.min(maxBaseHealth,baseHealth+amount); }
+            @Override public void addReviveCharge(int amount) { reviveCharges+=amount; }
+            @Override public void repairAllTowers() { for(Tower t:towers.values()) t.repair(); }
+            @Override public void setMessage(String msg) { message=msg; }
+        };
+    }
+
     @Override
     public void renderGround(Graphics2D g) {
         var renderer=game.getMapRenderer();
         for(Tower tower:towers.values()) renderer.drawBuiltTowerGround(g,tower.getSlot());
+        winter.renderGround(g,game.getPointer());
+        finalMap.renderGround(g,enemies);
     }
 
     @Override
@@ -794,8 +980,195 @@ public final class CombatModule implements GameModule {
         for(Projectile projectile:projectiles) drawProjectile(g,projectile);
         for(Impact impact:impacts) drawImpact(g,impact);
         actionEffects.draw(g,visualTime);
+        drawReviveSlotMarkers(g);
+        drawLootChests(g);
         drawBaseEffects(g);
+        drawLootToasts(g);
+        if(winter.isActive()) {
+            winter.renderWorld(g,towers.values(),t->game.getMapRenderer().getPaintedCenter(t.getSlot()));
+            winter.renderEnvironment(g);
+        } else {
+            finalMap.renderWorld(g,towers.values(),enemies,t->game.getMapRenderer().getPaintedCenter(t.getSlot()));
+            ui.SkinOverlayArt.drawThemeAtmosphere(g,BattlefieldArt.getActiveSkin(),visualTime);
+        }
         drawDayNight(g);
+    }
+
+    private void maybeDropLootChest(Enemy enemy) {
+        var rng=java.util.concurrent.ThreadLocalRandom.current();
+        if(rng.nextDouble()>0.045) return;
+        double cx=Math.max(64,Math.min(GameMap.WIDTH-64,enemy.getX()));
+        double cy=Math.max(122,Math.min(GameMap.HEIGHT-56,enemy.getY()));
+        double roll=rng.nextDouble();
+        LootKind kind;
+        if(!destroyedTowers.isEmpty()&&roll<0.48) {
+            kind=LootKind.REVIVE_TOWER;
+        } else if(roll<0.15) {
+            // Reduced shield drop rate (~15% from chests)
+            kind=LootKind.TEMP_SHIELD_1S;
+        } else if(roll<0.55) {
+            kind=LootKind.REVIVE_TOWER;
+        } else {
+            kind=LootKind.TREASURE_TICKET;
+        }
+        lootChests.add(new LootChest(cx,cy,kind));
+    }
+
+    private boolean tryCollectChest(Point2D.Double point) {
+        for(int i=lootChests.size()-1;i>=0;i--) {
+            LootChest chest=lootChests.get(i);
+            if(Math.hypot(point.x-chest.x,point.y-(chest.y-6))<=30) {
+                lootChests.remove(i);
+                openChest(chest);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openChest(LootChest chest) {
+        switch(chest.kind) {
+            case REVIVE_TOWER -> {
+                reviveCharges++;
+                play(Cue.UPGRADE);
+                lootToasts.add(new LootToast(chest.x,chest.y-18,"+1 Hồi sinh tháp!",new Color(144,242,148)));
+                message=destroyedTowers.isEmpty()
+                    ?"Nhặt rương: +1 Thẻ hồi sinh tháp! Sẽ dùng được ngay khi có tháp bị vỡ."
+                    :"Nhặt rương: +1 Thẻ hồi sinh tháp! Bấm vào bệ tháp vừa vỡ để hồi sinh miễn phí.";
+            }
+            case TEMP_SHIELD_1S -> {
+                baseShields++;
+                shieldFlashAt=visualTime;
+                spawnBaseSparks(18,true);
+                play(Cue.IMPACT_RADAR);
+                lootToasts.add(new LootToast(chest.x,chest.y-18,"+1 Khiên căn cứ!",new Color(132,236,255)));
+                message="Nhặt rương: +1 Khiên căn cứ (miễn nhiễm 1 địch bất kỳ lao tới, hiện có "+baseShields+")!";
+            }
+            case TREASURE_TICKET -> {
+                game.getTreasureVault().addTickets(1);
+                play(Cue.VICTORY);
+                lootToasts.add(new LootToast(chest.x,chest.y-18,"+1 Vé quay kho báu!",new Color(255,224,96)));
+                message="Nhặt rương: +1 Vé quay kho báu! Mở mục Vòng quay kho báu ở sảnh chính để quay.";
+            }
+        }
+    }
+
+    private void reviveTowerAt(TowerSlot slot) {
+        DestroyedTower dead=destroyedTowers.remove(slot.getId());
+        if(dead==null||!slot.occupy()) return;
+        reviveCharges=Math.max(0,reviveCharges-1);
+        Tower revived=new Tower(slot,dead.type());
+        while(revived.getLevel()<dead.level()&&revived.upgrade()) {}
+        revived.repair();
+        towers.put(slot.getId(),revived);
+        Point2D center=game.getMapRenderer().getPaintedCenter(slot);
+        play(Cue.UPGRADE);
+        lootToasts.add(new LootToast(center.getX(),center.getY()-26,
+            "Hồi sinh "+dead.type().getDisplayName()+" (Cấp "+dead.level()+")!",new Color(152,248,158)));
+        message="Đã hồi sinh "+dead.type().getDisplayName()+" cấp "+dead.level()+" thành công!";
+    }
+
+    private void drawReviveSlotMarkers(Graphics2D g) {
+        if(reviveCharges<=0||destroyedTowers.isEmpty()) return;
+        Graphics2D fx=(Graphics2D)g.create();
+        fx.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        double pulse=0.5+0.5*Math.sin(visualTime*6.0);
+        for(DestroyedTower dead:destroyedTowers.values()) {
+            TowerSlot slot=dead.slot();
+            if(slot.isOccupied()||towers.containsKey(slot.getId())) continue;
+            Point2D c=game.getMapRenderer().getPaintedCenter(slot);
+            int cx=(int)Math.round(c.getX()),cy=(int)Math.round(c.getY());
+            int rx=(int)(36+pulse*5),ry=(int)(21+pulse*3);
+            fx.setColor(new Color(110,238,136,(int)(58+42*pulse)));
+            fx.fillOval(cx-rx,cy-ry,rx*2,ry*2);
+            fx.setStroke(new BasicStroke(2.6f));
+            fx.setColor(new Color(182,255,156,(int)(185+60*pulse)));
+            fx.drawOval(cx-rx,cy-ry,rx*2,ry*2);
+            fx.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF,java.awt.Font.BOLD,11));
+            String tag="HỒI SINH "+dead.type().getDisplayName();
+            int tw=fx.getFontMetrics().stringWidth(tag);
+            fx.setColor(new Color(16,32,20,220));
+            fx.fillRoundRect(cx-tw/2-6,cy-38,tw+12,18,8,8);
+            fx.setColor(new Color(172,255,168));
+            fx.drawString(tag,cx-tw/2,cy-25);
+        }
+        fx.dispose();
+    }
+
+    private void drawLootChests(Graphics2D g) {
+        if(lootChests.isEmpty()) return;
+        Graphics2D fx=(Graphics2D)g.create();
+        fx.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        Point2D pointer=game.getPointer();
+        for(LootChest chest:lootChests) {
+            double remaining=LootChest.LIFE-chest.age;
+            if(remaining<4.0&&Math.sin(visualTime*18)<0) continue;
+            double dropBounce=chest.age<0.45?Math.abs(Math.sin(chest.age/0.45*Math.PI))*14*(1-chest.age/0.45):0;
+            double bob=Math.sin(visualTime*4.4+chest.x*0.05)*2.6;
+            double cx=chest.x,cy=chest.y-dropBounce+bob;
+            boolean over=pointer!=null&&Math.hypot(pointer.getX()-chest.x,pointer.getY()-(chest.y-6))<=30;
+            float glowR=over?34f:26f;
+            fx.setPaint(new java.awt.RadialGradientPaint((float)cx,(float)(cy-4),glowR,
+                new float[]{0f,0.55f,1f},
+                new Color[]{new Color(255,224,96,over?195:135),new Color(248,172,42,over?85:48),new Color(248,160,30,0)}));
+            fx.fillOval((int)(cx-glowR),(int)(cy-4-glowR),(int)(glowR*2),(int)(glowR*2));
+
+            // Ground shadow
+            fx.setColor(new Color(18,16,10,120));
+            fx.fillOval((int)(chest.x-15),(int)(chest.y+4),30,9);
+
+            // Wooden chest body
+            int bx=(int)Math.round(cx-14),by=(int)Math.round(cy-10);
+            fx.setColor(new Color(128,72,28));
+            fx.fillRoundRect(bx,by,28,17,4,4);
+            // Domed lid
+            fx.setColor(new Color(156,92,36));
+            fx.fillArc(bx,by-9,28,18,0,180);
+            // Gold metal trim & bands
+            fx.setColor(new Color(244,196,72));
+            fx.setStroke(new BasicStroke(2.0f));
+            fx.drawRoundRect(bx,by,28,17,4,4);
+            fx.drawArc(bx,by-9,28,18,0,180);
+            fx.fillRect(bx+4,by-7,3,24);
+            fx.fillRect(bx+21,by-7,3,24);
+            // Dark seam & golden clasp lock
+            fx.setColor(new Color(46,24,10));
+            fx.drawLine(bx,by+1,bx+28,by+1);
+            fx.setColor(new Color(255,232,118));
+            fx.fillRoundRect((int)cx-4,by-2,8,8,2,2);
+            fx.setColor(new Color(88,48,14));
+            fx.drawRoundRect((int)cx-4,by-2,8,8,2,2);
+
+            if(over) {
+                fx.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF,java.awt.Font.BOLD,11));
+                String hint="Bấm mở rương!";
+                int tw=fx.getFontMetrics().stringWidth(hint);
+                fx.setColor(new Color(20,24,16,228));
+                fx.fillRoundRect((int)cx-tw/2-6,by-28,tw+12,18,8,8);
+                fx.setColor(new Color(255,232,126));
+                fx.drawString(hint,(int)cx-tw/2,by-15);
+            }
+        }
+        fx.dispose();
+    }
+
+    private void drawLootToasts(Graphics2D g) {
+        if(lootToasts.isEmpty()) return;
+        Graphics2D fx=(Graphics2D)g.create();
+        fx.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        fx.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF,java.awt.Font.BOLD,14));
+        for(LootToast toast:lootToasts) {
+            double t=toast.age/LootToast.LIFE;
+            float alpha=(float)Math.max(0,1-Math.pow(t,1.6));
+            int tx=(int)Math.round(toast.x);
+            int ty=(int)Math.round(toast.y-t*34);
+            int tw=fx.getFontMetrics().stringWidth(toast.text);
+            fx.setColor(new Color(14,18,12,(int)(210*alpha)));
+            fx.fillRoundRect(tx-tw/2-8,ty-15,tw+16,22,10,10);
+            fx.setColor(new Color(toast.color.getRed(),toast.color.getGreen(),toast.color.getBlue(),(int)(255*alpha)));
+            fx.drawString(toast.text,tx-tw/2,ty+1);
+        }
+        fx.dispose();
     }
 
     private void drawBaseEffects(Graphics2D g) {
@@ -860,8 +1233,8 @@ public final class CombatModule implements GameModule {
             fx.fillOval((int)(baseX-8-r),(int)(baseY+12-r),(int)(r*2),(int)(r*2));
         }
 
-        // 3. Protective glowing energy barrier around command bunker when baseShields > 0
-        if(baseShields>0) {
+        // 3. Protective glowing energy barrier around command bunker when baseShields > 0 or tempShieldTimer > 0
+        if(baseShields>0||tempShieldTimer>0) {
             double pulse=.5+.5*Math.sin(visualTime*3.6);
             int rx=86,ry=52;
             fx.setPaint(new java.awt.RadialGradientPaint((float)baseX,(float)baseY,rx,
@@ -923,8 +1296,9 @@ public final class CombatModule implements GameModule {
     }
 
     private double effectiveRange(TowerType type,double baseRange,Point2D origin) {
-        if(!isNight()||type==TowerType.RADAR||isCoveredByRadar(origin)) return baseRange;
-        return Math.max(type.getMinimumRange()+30,baseRange*NIGHT_RANGE_FACTOR);
+        double range=(!isNight()||type==TowerType.RADAR||isCoveredByRadar(origin))
+            ?baseRange:Math.max(type.getMinimumRange()+30,baseRange*NIGHT_RANGE_FACTOR);
+        return Math.max(type.getMinimumRange()+30,range*winter.towerRangeMultiplier(origin)*finalMap.towerRangeMultiplier());
     }
 
     private void drawDayNight(Graphics2D g) {
@@ -1085,12 +1459,16 @@ public final class CombatModule implements GameModule {
         double heading=enemy.getRouteHeading();
         if(Double.isNaN(heading)) heading=headings.getOrDefault(enemy,0.0);
         double aim=trenchDefense.weaponHeading(enemy,heading);
+        float fogAlpha=winter.enemyFogAlpha(enemy,towers.values(),t->game.getMapRenderer().getPaintedCenter(t.getSlot()));
+        var prev=g.getComposite();
+        if(fogAlpha<0.99f) g.setComposite(AlphaComposite.SrcOver.derive(fogAlpha));
         BattlefieldArt.enemy(g,enemy.getType(),x,y,enemy.getDistanceTraveled(),heading,aim,
             enemy.getHp(),enemy.getMaxHp(),hitAt.containsKey(enemy));
         if(enemy.getType()==EnemyType.TANK||enemy.getType()==EnemyType.JEEP) {
             double flash=trenchDefense.weaponFlash(enemy,visualTime);
             if(flash>0) BattlefieldArt.vehicleFlash(g,enemy.getType(),x,y,heading,aim,flash);
         }
+        if(fogAlpha<0.99f) g.setComposite(prev);
     }
 
     private void addTowerLayer(Tower tower,Construction build) {
@@ -1167,6 +1545,10 @@ public final class CombatModule implements GameModule {
     }
 
     private void drawProjectile(Graphics2D g,Projectile projectile) {
+        if(ui.SkinOverlayArt.drawThemedProjectile(g,BattlefieldArt.getAllyWeaponSkin(),
+            projectile.getType(),projectile.getX(),projectile.getY(),projectile.getHeading(),visualTime)) {
+            return;
+        }
         ProjectileFlight flight=flights.get(projectile);
         if(flight!=null) {
             flight.draw(g,projectile);
@@ -1178,21 +1560,76 @@ public final class CombatModule implements GameModule {
 
     private void drawImpact(Graphics2D g,Impact impact) {
         double t=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+        if(ui.SkinOverlayArt.drawThemedImpact(g,BattlefieldArt.getAllyWeaponSkin(),
+            impact.type(),impact.x(),impact.y(),t)) {
+            return;
+        }
         ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),t);
     }
 
     @Override
     public void renderOverlay(Graphics2D g) {
-        hud.status(g,gold,baseHealth,balance.baseHp(),wave,TOTAL_WAVES,game.getDifficulty(),
+        hud.status(g,gold,baseHealth,maxBaseHealth,wave,TOTAL_WAVES,game.getDifficulty(),
             spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
         if(game.getState()!=GameState.PLAYING) return;
         hud.baseShieldButton(g,game.getPointer(),gold,BASE_SHIELD_COST,baseShields);
+        winter.renderHud(g,game.getPointer(),gold);
+        drawLootStatusBadges(g);
         drawWaveNotice(g);
         if(!game.isDebug()) hud.message(g,message);
         drawMenus(g);
         Tutorial.Tip tip=tutorial.active();
         if(tip!=null) tutorialPanel.tip(g,tip.title(),tip.lines(),tutorial.holdsClock(),game.getPointer());
         if(tutorial.isReferenceOpen()) tutorialPanel.reference(g);
+        winter.renderBriefingOverlay(g,game.getPointer());
+        finalMap.renderHud(g,game.getPointer());
+    }
+
+    private void drawLootStatusBadges(Graphics2D g) {
+        int bx=18,by=winter.isActive()?208:152;
+        g.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF,java.awt.Font.BOLD,12));
+        if(tempShieldTimer>0) {
+            String txt=String.format("Khiên bảo vệ: %.1fs",tempShieldTimer);
+            g.setColor(new Color(18,52,66,228));
+            g.fillRoundRect(bx,by,176,26,10,10);
+            g.setColor(new Color(138,242,255));
+            g.setStroke(new BasicStroke(1.5f));
+            g.drawRoundRect(bx,by,176,26,10,10);
+            g.drawString(txt,bx+12,by+17);
+            by+=32;
+        }
+        if(reviveCharges>0) {
+            String txt="Thẻ hồi sinh tháp: "+reviveCharges+(destroyedTowers.isEmpty()?"":" · Bấm bệ vỡ");
+            int w=Math.max(176,g.getFontMetrics().stringWidth(txt)+24);
+            g.setColor(new Color(22,52,28,228));
+            g.fillRoundRect(bx,by,w,26,10,10);
+            g.setColor(new Color(152,248,158));
+            g.setStroke(new BasicStroke(1.5f));
+            g.drawRoundRect(bx,by,w,26,10,10);
+            g.drawString(txt,bx+12,by+17);
+            by+=32;
+        }
+        Commander cmd=game.getCommander();
+        String cmdTxt="Chỉ huy: "+cmd.getShortName();
+        int cw=Math.max(132,g.getFontMetrics().stringWidth(cmdTxt)+22);
+        g.setColor(new Color(26,38,52,226));
+        g.fillRoundRect(bx,by,cw,24,10,10);
+        g.setColor(cmd.getAccent());
+        g.setStroke(new BasicStroke(1.4f));
+        g.drawRoundRect(bx,by,cw,24,10,10);
+        g.setColor(new Color(246,248,252));
+        g.drawString(cmdTxt,bx+11,by+16);
+        by+=30;
+        int tickets=game.getTreasureVault().getTickets();
+        if(tickets>0) {
+            String txt="Vé kho báu: "+tickets;
+            g.setColor(new Color(48,34,16,220));
+            g.fillRoundRect(bx,by,132,24,10,10);
+            g.setColor(new Color(255,222,102));
+            g.setStroke(new BasicStroke(1.3f));
+            g.drawRoundRect(bx,by,132,24,10,10);
+            g.drawString(txt,bx+12,by+16);
+        }
     }
 
     private void drawMenus(Graphics2D g) {
@@ -1200,13 +1637,15 @@ public final class CombatModule implements GameModule {
         Point2D pointer=game.getPointer();
         Construction construction=constructions.get(menuSlot.getId());
         if(selectedTower!=null) {
-            hud.towerMenu(g,selectedTower,pointer,gold);
+            hud.towerMenu(g,selectedTower,pointer,gold,
+                game.getCommander().adjustedCost(selectedTower.getUpgradeCost()));
         } else if(construction!=null) {
             hud.constructionMenu(g,construction.tower,construction.remainingSeconds,construction.totalSeconds,pointer);
         } else {
             String capacity=game.getDifficulty()==Difficulty.HARD
                 ?"Tổng số tháp  "+getCurrentTowerCount()+"/"+CombatBalance.HARD_TOWER_LIMIT:"";
-            hud.buildMenu(g,pointer,type->buildProblem(menuSlot,type),this::getTypeQuota,capacity);
+            hud.buildMenu(g,pointer,type->buildProblem(menuSlot,type),this::getTypeQuota,
+                type->game.getCommander().adjustedCost(type.getCost()),capacity);
         }
     }
 

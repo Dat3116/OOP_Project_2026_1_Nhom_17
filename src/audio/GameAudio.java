@@ -35,7 +35,7 @@ public final class GameAudio {
         if (worker != null && worker.isAlive()) return;
         pending.clear();
         running = true;
-        worker = new Thread(this::playAudio, "Quảng Trị audio");
+        worker = new Thread(this::playAudio, "Tower Defense audio");
         worker.setDaemon(true);
         worker.start();
     }

@@ -22,23 +22,6 @@ public final class AmbientEffects {
     private static final double[][] DISTANT_SITES={{543,86},{753,85},{1161,83}};
     private static final float[] CLOUD_STOPS={0,.48f,.76f,1};
     private static final double[][] VALLEY_HAZE={{165,130,105},{480,105,118},{703,142,130},{1010,86,92}};
-    private static final double[][] DIEN_BIEN_FLAGS={
-        {1071.5,44.5,32,21,0.0},
-        {975.0,152.3,20,14,1.3},
-        {1242.0,163.0,18,13,2.4},
-        {1106.5,215.8,22,14,3.7},
-        {1054.0,601.4,23,14,4.9}
-    };
-    private static final double[][] EASY_FLAGS={
-        {1068.5,42.0,35,24,0.0},
-        {88.5,552.5,11,10,2.1}
-    };
-    private static final double[][] HARD_FLAGS={
-        {1136.0,189.0,37,29,0.8}
-    };
-    private static final double[][] CUSTOM_FLAGS={
-        {1154.5,48.0,25,18,1.5}
-    };
     // Swaying bushes/frond clusters per map: {x, y, scale, phase}
     private static final double[][] EASY_BUSHES={
         {35,165,1.25,0.2},{24,345,1.25,1.1},{38,468,1.3,2.0},{42,530,1.2,0.7},
@@ -75,11 +58,6 @@ public final class AmbientEffects {
         {322,506,1.0,1.4},{146,568,1.1,2.6},{468,668,0.95,3.5},{745,655,1.0,0.9},
         {925,658,0.95,2.2},{1170,662,1.05,3.8},{1215,505,1.0,1.6},{1145,275,0.9,4.5},
         {86,650,1.15,0.5},{265,672,1.0,2.9},{655,205,0.85,4.0},{1015,248,0.9,1.2}
-    };
-    private static final double[][] CANOPY={
-        {58,42,42,26,0.0},{118,28,36,24,0.8},{152,66,34,22,1.5},{86,86,38,24,2.1},
-        {26,105,30,22,2.9},{1248,280,30,20,1.1},{1252,415,32,24,2.3},{1240,660,36,26,3.2},
-        {42,670,38,24,0.6},{118,688,32,20,1.9}
     };
     private static final double[][] HORIZON_FLASHES={{295,92,0.0},{635,76,4.7},{860,82,9.3}};
 
@@ -146,8 +124,42 @@ public final class AmbientEffects {
         layer.setComposite(AlphaComposite.SrcOver);
         drawBirds(layer);
         drawSwayingFoliage(layer,mapId);
-        drawWavingFlags(layer,mapId);
+        if(!"hard".equals(mapId)) drawAnimatedButterflies(layer);
         layer.dispose();
+    }
+
+    /** Adds lively, smoothly flapping cartoon butterflies and sunlit pollen sparkles on default maps. */
+    private void drawAnimatedButterflies(Graphics2D g) {
+        g.setComposite(AlphaComposite.SrcOver);
+        for(int i=0;i<5;i++) {
+            double p=time*(0.42+i*0.07)+i*1.9;
+            double bx=160+i*220+Math.sin(p)*95+Math.cos(p*0.6)*40;
+            double by=190+(i%3)*155+Math.sin(p*1.7+i)*38;
+            double flap=0.28+0.72*Math.abs(Math.sin(time*(9.5+i*1.1)+i));
+            Graphics2D bf=(Graphics2D)g.create();
+            bf.translate(bx,by);
+            bf.rotate(Math.cos(p)*0.35);
+            Color wing=i%2==0?new Color(255,222,78,225):new Color(128,224,255,220);
+            Color rim=new Color(52,32,16,185);
+            int w=(int)Math.max(2,Math.round(6*flap));
+            bf.setColor(wing);
+            bf.fillOval(-w-1,-4,w,6);
+            bf.fillOval(1,-4,w,6);
+            bf.setColor(rim);
+            bf.setStroke(new java.awt.BasicStroke(1.0f));
+            bf.drawOval(-w-1,-4,w,6);
+            bf.drawOval(1,-4,w,6);
+            bf.fillRect(-1,-3,2,6);
+            bf.dispose();
+        }
+        // Soft sunlit cartoon sparkles drifting across the valley
+        for(int i=0;i<10;i++) {
+            double cycle=(time*(18+(i%4)*5)+i*137)%1280;
+            double sy=110+(i*61)%540+Math.sin(time*1.8+i)*14;
+            float pulse=(float)(0.35+0.65*Math.abs(Math.sin(time*2.6+i*1.4)));
+            g.setColor(new Color(255,244,176,(int)(140*pulse)));
+            g.fillOval((int)cycle,(int)sy,3,3);
+        }
     }
 
     private void drawCloudShadows(Graphics2D g) {
@@ -203,18 +215,6 @@ public final class AmbientEffects {
         }
     }
 
-    private void drawWavingFlags(Graphics2D g,String mapId) {
-        double[][] flags=switch(mapId) {
-            case "easy" -> EASY_FLAGS;
-            case "hard" -> HARD_FLAGS;
-            case "custom" -> CUSTOM_FLAGS;
-            default -> DIEN_BIEN_FLAGS;
-        };
-        for(double[] f:flags) {
-            drawFlag(g,f[0],f[1],f[2],f[3],time,f[4]);
-        }
-    }
-
     private void drawSwayingFoliage(Graphics2D g,String mapId) {
         // Lively swaying bush & frond clusters on the first 3 maps (easy, dien-bien/normal, hard)
         double[][] bushes=switch(mapId) {
@@ -265,39 +265,42 @@ public final class AmbientEffects {
     }
 
     private void drawSwayingBush(Graphics2D g,double x,double y,double sc,double phase) {
-        // Traveling wind wave bends layered hand-painted olive/golden foliage fronds
+        boolean winter=ui.BattlefieldArt.getActiveSkin()==game.SkinTheme.WINTER;
+        // Traveling wind wave bends layered hand-painted olive/golden (or frosted snow) foliage fronds
         double wind=Math.sin(time*2.3+phase+x*.007)*5.6*sc+Math.sin(time*4.1+phase*1.5)*1.5*sc;
         double lift=Math.cos(time*2.3+phase)*1.2*sc;
         // Subtle grounded base shadow
-        g.setColor(new Color(22,26,14,72));
+        g.setColor(winter?new Color(44,64,86,68):new Color(22,26,14,72));
         g.fillOval((int)(x-15*sc),(int)(y-3*sc),(int)(30*sc),(int)(8*sc));
-        // Back dark-olive shadow fronds
+        // Back shadow fronds
         g.setStroke(new java.awt.BasicStroke((float)(2.4*sc),java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
         for(int f=-3;f<=3;f++) {
             double spread=f*5.8*sc;
             double len=(11.5+(3-Math.abs(f))*3.1)*sc;
             double tipX=x+spread+wind*(.75+Math.abs(f)*.08);
             double tipY=y-len+lift;
-            g.setColor(new Color(34,44,20,185));
+            g.setColor(winter?new Color(62,88,112,185):new Color(34,44,20,185));
             Path2D.Double back=new Path2D.Double();
             back.moveTo(x+spread*.2,y+1);
             back.quadTo(x+spread*.55+wind*.32,y-len*.55,tipX,tipY);
             g.draw(back);
         }
-        // Mid earthy olive-green fronds with small leaf sprigs
+        // Mid fronds
         g.setStroke(new java.awt.BasicStroke((float)(1.9*sc),java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
         for(int f=-3;f<=3;f++) {
             double spread=f*5.4*sc;
             double len=(10.5+(3-Math.abs(f))*3.0)*sc;
             double tipX=x+spread+wind*(.92+Math.abs(f)*.09);
             double tipY=y-len+lift;
-            g.setColor(f%2==0?new Color(74,90,38,215):new Color(98,112,48,205));
+            g.setColor(winter
+                ?(f%2==0?new Color(128,162,188,210):new Color(168,198,220,210))
+                :(f%2==0?new Color(74,90,38,215):new Color(98,112,48,205)));
             Path2D.Double frond=new Path2D.Double();
             frond.moveTo(x+spread*.18,y);
             frond.quadTo(x+spread*.55+wind*.38,y-len*.52,tipX,tipY);
             g.draw(frond);
         }
-        // Sunlit golden-olive blade tips matching the painted battlefield shrubs
+        // Sunlit golden-olive or frosted snow blade tips
         g.setStroke(new java.awt.BasicStroke((float)(1.35*sc),java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
         for(int f=-2;f<=2;f++) {
             double spread=f*4.8*sc;
@@ -306,7 +309,7 @@ public final class AmbientEffects {
             double midY=y-len*.52+lift*.5;
             double tipX=x+spread+wind*(1.05+Math.abs(f)*.08);
             double tipY=y-len+lift;
-            g.setColor(new Color(152,158,72,200));
+            g.setColor(winter?new Color(232,246,255,220):new Color(152,158,72,200));
             Path2D.Double tip=new Path2D.Double();
             tip.moveTo(midX,midY);
             tip.lineTo(tipX,tipY);
@@ -527,19 +530,42 @@ public final class AmbientEffects {
 
     private void drawFlowingStream(Graphics2D g,double[][] segments) {
         g.setComposite(AlphaComposite.SrcOver);
-        g.setStroke(new java.awt.BasicStroke(1.7f,java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
+        // Cute animated koi/river fish swimming smoothly along the creek under the wooden bridge
+        Color[] fishColors={new Color(248,136,52,225),new Color(255,204,74,225),new Color(142,216,242,215)};
         for(int s=0;s<segments.length;s++) {
             double[] seg=segments[s];
             double x1=seg[0],y1=seg[1],x2=seg[2],y2=seg[3];
             double dx=x2-x1,dy=y2-y1;
-            for(int k=0;k<3;k++) {
-                double t=(time*0.42+s*0.27+k*0.33)%1.0;
-                double t2=Math.min(1.0,t+0.22);
-                double off=(k-1)*3.6;
-                int alpha=(int)(145*Math.sin(t*Math.PI));
-                if(alpha<=10) continue;
-                g.setColor(k==1?new Color(224,242,248,alpha):new Color(168,208,224,alpha));
-                g.drawLine((int)(x1+dx*t+off),(int)(y1+dy*t),(int)(x1+dx*t2+off),(int)(y1+dy*t2));
+            double heading=Math.atan2(dy,dx);
+            for(int k=0;k<2;k++) {
+                double t=(time*(0.24+k*0.05)+s*0.31+k*0.48)%1.0;
+                double fade=Math.sin(t*Math.PI);
+                if(fade<=0.06) continue;
+                double wiggle=Math.sin(time*7.5+s*2.1+k*3.3)*2.4;
+                double fx=x1+dx*t+(k==0?-3.0:3.0);
+                double fy=y1+dy*t+wiggle*0.4;
+                Graphics2D fg=(Graphics2D)g.create();
+                fg.setComposite(AlphaComposite.SrcOver.derive((float)Math.min(1.0,fade*1.35)));
+                fg.translate(fx,fy);
+                fg.rotate(heading+Math.sin(time*7.5+s+k)*0.12);
+                // Soft water ripple behind fish
+                fg.setColor(new Color(220,244,255,95));
+                fg.drawArc(-10,-4,10,8,110,140);
+                // Wagging forked tail fin
+                int tailWag=(int)Math.round(Math.sin(time*11.0+s*2+k*3)*2.5);
+                Color body=fishColors[(s+k)%fishColors.length];
+                fg.setColor(body.darker());
+                fg.fillPolygon(new int[]{-4,-10,-10},new int[]{0,-4+tailWag,4+tailWag},3);
+                // Cute rounded fish body + dark outline
+                fg.setColor(body);
+                fg.fillOval(-5,-3,10,6);
+                fg.setColor(new Color(44,28,16,175));
+                fg.setStroke(new java.awt.BasicStroke(0.9f));
+                fg.drawOval(-5,-3,10,6);
+                // Tiny eye dot
+                fg.setColor(new Color(24,22,18));
+                fg.fillOval(2,-1,2,2);
+                fg.dispose();
             }
         }
     }

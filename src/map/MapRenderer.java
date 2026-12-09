@@ -367,14 +367,28 @@ public final class MapRenderer {
         if(boxes==null) return;
         int w=image.getWidth(),h=image.getHeight();
         for(int[] box:boxes) {
-            int x1=Math.max(0,box[0]+2),y1=Math.max(2,box[1]-2);
-            int x2=Math.min(w-1,box[2]+2),y2=Math.min(h-3,box[3]+2);
+            // 1. Erase static flag cloth
+            int x1=Math.max(0,box[0]-5),y1=Math.max(2,box[1]-6);
+            int x2=Math.min(w-1,box[2]+5),y2=Math.min(h-3,box[3]+5);
             int span=Math.max(1,y2-y1);
             for(int x=x1;x<=x2;x++) {
-                int top=image.getRGB(x,Math.max(0,y1-3));
-                int bot=image.getRGB(x,Math.min(h-1,y2+3));
+                int top=image.getRGB(x,Math.max(0,y1-4));
+                int bot=image.getRGB(x,Math.min(h-1,y2+4));
                 for(int y=y1;y<=y2;y++) {
                     image.setRGB(x,y,blend(top,bot,(y-y1)/(double)span));
+                }
+            }
+            // 2. Erase the vertical flagpole shaft (cán cờ) below the flag using horizontal blend
+            int flagH=box[3]-box[1];
+            int poleExtra=flagH>=22?76:46;
+            int px1=Math.max(4,box[0]-7),px2=Math.min(w-5,box[0]+7);
+            int py1=Math.max(0,box[1]-10),py2=Math.min(h-1,box[3]+poleExtra);
+            int pSpan=Math.max(1,px2-px1);
+            for(int y=py1;y<=py2;y++) {
+                int leftRgb=image.getRGB(Math.max(0,px1-3),y);
+                int rightRgb=image.getRGB(Math.min(w-1,px2+3),y);
+                for(int x=px1;x<=px2;x++) {
+                    image.setRGB(x,y,blend(leftRgb,rightRgb,(x-px1)/(double)pSpan));
                 }
             }
         }
@@ -388,7 +402,8 @@ public final class MapRenderer {
 
     public void drawPreview(Graphics2D g,GameMap map,int x,int y,int w,int h) {
         activate(map);
-        g.drawImage(image,imageTransform(x,y,w,h),null);
+        BufferedImage themed=ui.SkinTint.themeMap(image,map.getId(),ui.BattlefieldArt.getActiveSkin());
+        g.drawImage(themed,imageTransform(x,y,w,h),null);
     }
 
     private AffineTransform imageTransform(int x,int y,int w,int h) {

@@ -5,7 +5,7 @@ import java.awt.geom.Path2D;
 
 enum UiIcon {
     PLAY,SETTINGS,POWER,BACK,MENU,CLOSE,MUSIC,SOUND,MUTE,HOME,GROUP,ENEMY,MACHINE_GUN,ARTILLERY,
-    MEDAL,FLAG,BULLET,CROSSHAIR,SHIELD,UPGRADE,WRENCH,SELL;
+    MEDAL,FLAG,BULLET,CROSSHAIR,SHIELD,UPGRADE,WRENCH,SELL,TREASURE;
 
     void draw(Graphics2D graphics,double x,double y,double size,Color color) {
         Graphics2D g=(Graphics2D)graphics.create();
@@ -111,6 +111,16 @@ enum UiIcon {
                 g.drawLine(-5,0,9,-7);
                 g.setColor(color);g.setStroke(new BasicStroke(1.8f));
                 g.drawOval(-10,0,9,9);g.drawLine(-2,4,9,8);g.drawLine(-4,0,9,-7);
+            }
+            case TREASURE -> {
+                // Crisp treasure chest icon
+                g.fillRoundRect(-10,-3,20,13,3,3);
+                g.fillArc(-10,-10,20,14,0,180);
+                g.setColor(new Color(48,30,12));
+                g.setStroke(new BasicStroke(1.6f));
+                g.drawLine(-10,-3,10,-3);
+                g.setColor(new Color(255,222,94));
+                g.fillRoundRect(-3,-5,6,6,2,2);
             }
         }
         g.dispose();

@@ -94,6 +94,10 @@ public final class Tower {
     }
 
     public Projectile fire(double deltaTime,Enemy target,Point2D launch) {
+        return fire(deltaTime,target,launch,1.0,1.0);
+    }
+
+    public Projectile fire(double deltaTime,Enemy target,Point2D launch,double damageMultiplier,double splashMultiplier) {
         if (!Double.isFinite(deltaTime) || deltaTime < 0) {
             throw new IllegalArgumentException("Invalid tower update");
         }
@@ -102,8 +106,10 @@ public final class Tower {
             return null;
         }
         cooldown=getFireInterval();
-        return new Projectile(launch.getX(),launch.getY(),target,getDamage(),
-            type.getProjectileSpeed(),getSplashRadius(),type);
+        int dmg=Math.max(1,(int)Math.round(getDamage()*damageMultiplier));
+        double splash=getSplashRadius()*splashMultiplier;
+        return new Projectile(launch.getX(),launch.getY(),target,dmg,
+            type.getProjectileSpeed(),splash,type);
     }
 
     public Enemy targetInRange(List<Enemy> enemies) {

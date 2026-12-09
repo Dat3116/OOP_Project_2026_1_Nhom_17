@@ -146,10 +146,16 @@ public final class ReviewedArt {
             return new Point2D.Double(number(xy,0)+.5,number(xy,1)+.65);
         }
 
+        private game.SkinTheme spriteSkin() {
+            boolean enemy=id.startsWith("infantry")||id.startsWith("scout")||id.startsWith("elite")
+                ||id.startsWith("tank")||id.startsWith("jeep")||id.startsWith("aircraft");
+            return enemy?BattlefieldArt.getActiveSkin():BattlefieldArt.effectiveAllySkin();
+        }
+
         void draw(Graphics2D g, int x, int y, double heading) {
             int i=direction(heading,frames.length);
             if(groundFrames!=null) groundFrames[i].draw(g,x,y);
-            else g.drawImage(frames[i],x-anchorX,y-anchorY,null);
+            else g.drawImage(SkinTint.tintSprite(frames[i],spriteSkin()),x-anchorX,y-anchorY,null);
         }
 
         boolean hasGroundFrames() { return groundFrames!=null; }
@@ -175,7 +181,7 @@ public final class ReviewedArt {
                     :SpriteMotion.walk(walkSources[frame],id,frame,phase,scale);
                 motionFrames[frame][phase]=image;
             }
-            g.drawImage(image,x-anchorX,y-anchorY,null);
+            g.drawImage(SkinTint.tintSprite(image,BattlefieldArt.getActiveSkin()),x-anchorX,y-anchorY,null);
         }
 
         Point mount(double heading) { return mark(mounts, heading); }

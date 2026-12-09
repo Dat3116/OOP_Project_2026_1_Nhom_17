@@ -22,6 +22,8 @@ public final class InputHandler implements MouseListener,MouseMotionListener {
         panel.addMouseListener(this);
         panel.addMouseMotionListener(this);
         bindKey(KeyEvent.VK_ESCAPE);
+        bindKey(KeyEvent.VK_ENTER);
+        bindKey(KeyEvent.VK_SPACE);
         bindKey(KeyEvent.VK_F3);
         bindKey(KeyEvent.VK_LEFT);
         bindKey(KeyEvent.VK_RIGHT);
@@ -33,6 +35,7 @@ public final class InputHandler implements MouseListener,MouseMotionListener {
         bindKey(KeyEvent.VK_U);
         bindKey(KeyEvent.VK_X);
         bindKey(KeyEvent.VK_B);
+        bindKey(KeyEvent.VK_F);
         bindKey(KeyEvent.VK_H);
         bindKey(KeyEvent.VK_1);
         bindKey(KeyEvent.VK_2);

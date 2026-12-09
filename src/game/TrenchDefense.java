@@ -90,13 +90,13 @@ final class TrenchDefense {
         return false;
     }
 
-    void update(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
-        updateAircraft(seconds,time,towers,enemies);
+    void update(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies,boolean towersShielded) {
+        updateAircraft(seconds,time,towers,enemies,towersShielded);
         counterFire(seconds,time,enemies,towers);
-        resolveCounterShots(time);
+        resolveCounterShots(time,towersShielded);
     }
 
-    private void updateAircraft(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies) {
+    private void updateAircraft(double seconds,double time,Iterable<Tower> towers,List<Enemy> enemies,boolean towersShielded) {
         for(Enemy enemy:enemies) {
             if(enemy instanceof PatrolAircraft plane) {
                 plane.fly(seconds,time-seconds,()->planPass(towers),
@@ -108,9 +108,11 @@ final class TrenchDefense {
             if(raid.impacted||age<PatrolAircraft.BOMB_FALL_SECONDS) continue;
             raid.impacted=true;
             double x=raid.drop.xAt(PatrolAircraft.BOMB_FALL_SECONDS),y=raid.drop.y();
-            for(Tower tower:towers) {
-                Point2D point=game.getMapRenderer().getPaintedCenter(tower.getSlot());
-                tower.takeDamage(blastDamage(raid.damage,x,y,point));
+            if(!towersShielded) {
+                for(Tower tower:towers) {
+                    Point2D point=game.getMapRenderer().getPaintedCenter(tower.getSlot());
+                    tower.takeDamage(blastDamage(raid.damage,x,y,point));
+                }
             }
             play(Cue.IMPACT_ARTILLERY);
         }
@@ -214,12 +216,12 @@ final class TrenchDefense {
         return elliptical?GroundRange.distanceSquared(dx,dy):dx*dx+dy*dy;
     }
 
-    private void resolveCounterShots(double time) {
+    private void resolveCounterShots(double time,boolean towersShielded) {
         for(CounterShot shot:shots) {
             if(shot.landed||time-shot.time<shot.travel) continue;
             shot.landed=true;
             CounterTarget target=shot.target;
-            if(target.tower()!=null) {
+            if(target.tower()!=null&&!towersShielded) {
                 target.tower().takeDamage(shot.damage);
             }
             if(shot.tank) play(Cue.IMPACT_TANK);

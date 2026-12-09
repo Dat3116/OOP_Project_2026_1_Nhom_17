@@ -16,6 +16,7 @@ import map.GameMap;
 import map.MapManager;
 import map.MapRenderer;
 import map.TowerSlot;
+import ui.BattlefieldArt;
 import ui.EngineUI;
 import unit.DebugTools;
 import unit.SquadController;
@@ -27,6 +28,7 @@ public final class Game {
     private final MapRenderer mapRenderer=new MapRenderer();
     private final AmbientEffects ambient=new AmbientEffects();
     private final AudioSettings audioSettings=new AudioSettings();
+    private final TreasureVault treasureVault=new TreasureVault();
     private final EngineUI ui=new EngineUI(audioSettings);
     private GameState settingsReturnState=GameState.MAIN_MENU;
     public enum Confirmation { NONE,RETURN_MENU,EXIT }
@@ -65,6 +67,7 @@ public final class Game {
     private Point2D.Double pointer;
     private boolean debug;
     private Difficulty difficulty=Difficulty.NORMAL;
+    private Commander commander=Commander.LOGISTICS;
     private SquadController squads;
     private JFrame window;
     private GamePanel panel;
@@ -76,6 +79,8 @@ public final class Game {
     Game(MapManager mapManager,DifficultyProgress difficultyProgress) {
         this.mapManager=mapManager;
         this.difficultyProgress=java.util.Objects.requireNonNull(difficultyProgress);
+        BattlefieldArt.setActiveSkin(SkinTheme.DEFAULT);
+        BattlefieldArt.setAllyWeaponSkin(treasureVault.getEquippedSkin());
         modules.add(new DebugTools(this));
         for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
     }
@@ -83,7 +88,7 @@ public final class Game {
     public void showWindow() {
         requireEdt();
         if(window!=null) return;
-        window=new JFrame("Thủ Thành | TD-OOP "+ROUTE_BUILD);
+        window=new JFrame("Tower Defense");
         panel=new GamePanel(this);
         window.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         window.setContentPane(panel);
@@ -112,6 +117,12 @@ public final class Game {
     }
 
     public AudioSettings getAudioSettings() { return audioSettings; }
+    public TreasureVault getTreasureVault() { return treasureVault; }
+    public void showTreasureWheel() {
+        requireEdt();
+        endSession();
+        state=GameState.TREASURE_WHEEL;
+    }
     public void showSettings() {
         requireEdt();
         if(state==GameState.SETTINGS) return;
@@ -135,8 +146,15 @@ public final class Game {
     public TowerSlot getHoveredSlot() { return hoveredSlot; }
     public boolean isDebug() { return debug; }
     public Difficulty getDifficulty() { return difficulty; }
+    public Commander getCommander() { return commander; }
+    public void setCommander(Commander value) {
+        requireEdt();
+        if(value!=null) commander=value;
+    }
     public boolean isDifficultyUnlocked(Difficulty difficulty) {
-        return difficultyProgress.isUnlocked(java.util.Objects.requireNonNull(difficulty));
+        java.util.Objects.requireNonNull(difficulty);
+        if(difficulty==Difficulty.HARD) return treasureVault.isWinterMapUnlocked();
+        return difficultyProgress.isUnlocked(difficulty);
     }
     public SquadController getSquads() { return squads; }
     public Point2D.Double getPointer() { return pointer==null?null:new Point2D.Double(pointer.x,pointer.y); }
@@ -156,6 +174,8 @@ public final class Game {
         GameMap map=mapManager.forDifficulty(difficulty);
         this.difficulty=difficulty;
         endSession();
+        BattlefieldArt.setActiveSkin(difficulty==Difficulty.HARD?SkinTheme.WINTER:SkinTheme.DEFAULT);
+        BattlefieldArt.setAllyWeaponSkin(treasureVault.getEquippedSkin());
         currentMap=map;
         mapRenderer.activate(map);
         map.resetSlots();
@@ -304,7 +324,7 @@ public final class Game {
             }
             if(state==GameState.PLAYING) pause();
             else if(state==GameState.PAUSED) resume();
-            else if(state==GameState.LEVEL_SELECT) showMainMenu();
+            else if(state==GameState.LEVEL_SELECT||state==GameState.TREASURE_WHEEL) showMainMenu();
             else if(state==GameState.SETTINGS) closeSettings();
             return;
         }
@@ -326,6 +346,7 @@ public final class Game {
         ambient.reset();
         hoveredSlot=null;
         pointer=null;
+        BattlefieldArt.setActiveSkin(SkinTheme.DEFAULT);
     }
     private void requireEdt() {
         if(!SwingUtilities.isEventDispatchThread()) throw new IllegalStateException("Use the Swing EDT");
