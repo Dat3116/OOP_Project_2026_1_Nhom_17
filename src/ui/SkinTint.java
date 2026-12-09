@@ -13,6 +13,7 @@ import java.util.WeakHashMap;
 public final class SkinTint {
     private static final EnumMap<SkinTheme, WeakHashMap<BufferedImage, BufferedImage>> SPRITE_CACHE =
         new EnumMap<>(SkinTheme.class);
+    private static final WeakHashMap<BufferedImage, BufferedImage> CHRISTMAS_TOWER_CACHE = new WeakHashMap<>();
 
     static {
         for (SkinTheme t : SkinTheme.values()) SPRITE_CACHE.put(t, new WeakHashMap<>());
@@ -20,13 +21,20 @@ public final class SkinTint {
 
     private SkinTint() {}
 
+    public static BufferedImage tintSprite(BufferedImage src, SkinTheme theme) {
+        return tintSprite(src, theme, "");
+    }
+
     /**
      * Studio-grade luminance-preserving recoloring + silhouette-accurate frost dusting.
      * Preserves all dark ink outlines, shading depth, and micro-details without any rough overlays.
      */
-    public static synchronized BufferedImage tintSprite(BufferedImage src, SkinTheme theme) {
+    public static synchronized BufferedImage tintSprite(BufferedImage src, SkinTheme theme, String spriteId) {
         if (src == null || theme == null || theme == SkinTheme.DEFAULT) return src;
-        WeakHashMap<BufferedImage, BufferedImage> cache = SPRITE_CACHE.get(theme);
+        String id = spriteId == null ? "" : spriteId;
+        boolean christmasTower = theme == SkinTheme.CHRISTMAS
+            && (id.contains("machine-gun") || id.contains("mortar") || id.contains("artillery") || id.contains("radar"));
+        var cache = christmasTower ? CHRISTMAS_TOWER_CACHE : SPRITE_CACHE.get(theme);
         BufferedImage cached = cache.get(src);
         if (cached != null) return cached;
 
@@ -34,6 +42,7 @@ public final class SkinTint {
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
         int[] srcPx = src.getRGB(0, 0, w, h, null, 0, w);
         int[] dstPx = new int[srcPx.length];
+        float[] hsb = theme == SkinTheme.CHRISTMAS ? new float[3] : null;
 
         for (int y = 0; y < h; y++) {
             int row = y * w;
@@ -104,24 +113,51 @@ public final class SkinTint {
                         }
                     }
                     case CHRISTMAS -> {
-                        // Keep cannons, guns, sandbags, and skin completely natural — NOT all bright red!
-                        // Only softly tint strongly green soldier-uniform cloth into warm Santa coat red + gentle snow dusting
-                        boolean isUniformGreen = (g > r + 10) && (g > b + 14) && lum > 0.18 && lum < 0.62;
-                        if (isUniformGreen) {
-                            nr = clamp((int) (lum * 210 + 48));
-                            ng = clamp((int) (lum * 68 + 14));
-                            nb = clamp((int) (lum * 64 + 14));
-                        } else {
-                            // Keep weapon metal, wood, sandbags, and faces clean & natural
-                            nr = r;
-                            ng = g;
-                            nb = b;
-                        }
-                        if (topExposure > 0.0 && lum > 0.24) {
-                            double blend = topExposure * 0.42;
-                            nr = clamp((int) (nr * (1.0 - blend) + 246 * blend));
-                            ng = clamp((int) (ng * (1.0 - blend) + 250 * blend));
-                            nb = clamp((int) (nb * (1.0 - blend) + 255 * blend));
+                        // Preserve uniform colors and add snow to exposed tower surfaces.
+                        Color.RGBtoHSB(r, g, b, hsb);
+                        float hueDeg = hsb[0] * 360f;
+                        float hSat = hsb[1];
+                        float hBri = hsb[2];
+                        boolean isSkinTone = (hueDeg >= 14f && hueDeg <= 35f) && (r > g + 18) && hBri > 0.40f && hSat > 0.16f && hSat < 0.62f;
+
+                        nr = r;
+                        ng = g;
+                        nb = b;
+
+                        if (christmasTower && !isSkinTone) {
+                            // Thick, organic piled snow blanket covering upward-facing gun barrels, shields, mortar tubes & tower tops!
+                            int snowDepth = Math.max(5, h / 20);
+                            int wave = (int) Math.round(Math.sin(x * 0.22 + y * 0.05) * Math.max(1.0, snowDepth * 0.25));
+                            int effectiveDepth = Math.max(3, snowDepth + wave);
+                            int distFromTop = -1;
+                            for (int dy = 1; dy <= effectiveDepth; dy++) {
+                                if (y - dy < 0 || ((srcPx[(y - dy) * w + x] >>> 24) & 255) < 45) {
+                                    distFromTop = dy;
+                                    break;
+                                }
+                            }
+                            double snowAmt = 0.0;
+                            if (distFromTop > 0) {
+                                double frac = 1.0 - (distFromTop - 1.0) / effectiveDepth;
+                                snowAmt = Math.min(0.95, 0.42 + frac * 0.62);
+                            } else if (lum > 0.48 && hSat < 0.38f) {
+                                // Frosty snow sheen on bright upward-facing metal barrel ridges
+                                snowAmt = Math.min(0.55, (lum - 0.48) * 1.85);
+                            }
+
+                            if (snowAmt > 0.0 && lum > 0.16) {
+                                int sr = snowAmt > 0.62 ? 248 : 222;
+                                int sg = snowAmt > 0.62 ? 252 : 238;
+                                int sb = 255;
+                                nr = clamp((int) (nr * (1.0 - snowAmt) + sr * snowAmt));
+                                ng = clamp((int) (ng * (1.0 - snowAmt) + sg * snowAmt));
+                                nb = clamp((int) (nb * (1.0 - snowAmt) + sb * snowAmt));
+                            }
+                        } else if (topExposure >= 0.70 && lum > 0.24 && !isSkinTone) {
+                            double snow = topExposure * 0.42;
+                            nr = clamp((int) (nr * (1.0 - snow) + 245 * snow));
+                            ng = clamp((int) (ng * (1.0 - snow) + 250 * snow));
+                            nb = clamp((int) (nb * (1.0 - snow) + 255 * snow));
                         }
                     }
                     case HALLOWEEN -> {

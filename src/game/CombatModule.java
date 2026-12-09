@@ -478,7 +478,7 @@ public final class CombatModule implements GameModule {
                 if(finalMap.isActive()&&wave<totalWaves()) finalMap.openWaveCardSelection(wave);
             }
             if (wave == totalWaves()) {
-                game.finishGame(GameState.VICTORY);
+                game.finishGame(GameState.VICTORY, baseHealth, maxBaseHealth);
             } else {
                 intermissionTimer += deltaSeconds;
                 if (intermissionTimer >= balance.intermission()) {
@@ -1063,6 +1063,7 @@ public final class CombatModule implements GameModule {
         if(dead==null||!slot.occupy()) return;
         reviveCharges=Math.max(0,reviveCharges-1);
         Tower revived=new Tower(slot,dead.type());
+        while(revived.getLevel()<dead.level()&&revived.upgrade()) {}
         revived.repair();
         towers.put(slot.getId(),revived);
         Point2D center=game.getMapRenderer().getPaintedCenter(slot);
@@ -1345,6 +1346,7 @@ public final class CombatModule implements GameModule {
                     drawBeam(layer,tx,ty-18,angle,length,spread,power*(type==TowerType.RADAR?.62f:.78f),beamColor,true);
                     drawLantern(layer,tx,ty-14,type==TowerType.RADAR?42:30,power*.78f,beamColor);
                 }
+                ui.SkinOverlayArt.drawTowerNightNeon(layer,BattlefieldArt.effectiveAllySkin(),type,tx,ty,visualTime,power);
             }
 
             // Enemy vehicles: headlights aligned strictly with screen-space movement heading!
@@ -1549,17 +1551,15 @@ public final class CombatModule implements GameModule {
     }
 
     private void drawProjectile(Graphics2D g,Projectile projectile) {
-        if(ui.SkinOverlayArt.drawThemedProjectile(g,BattlefieldArt.getAllyWeaponSkin(),
-            projectile.getType(),projectile.getX(),projectile.getY(),projectile.getHeading(),visualTime)) {
-            return;
-        }
         ProjectileFlight flight=flights.get(projectile);
+        SkinTheme theme=BattlefieldArt.getAllyWeaponSkin();
         if(flight!=null) {
-            flight.draw(g,projectile);
-            return;
+            flight.draw(g,projectile,theme,visualTime);
+        } else if(!ui.SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),
+            projectile.getX(),projectile.getY(),projectile.getHeading(),visualTime)) {
+            ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
+                projectile.getX(),projectile.getY(),projectile.getHeading());
         }
-        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
-            projectile.getX(),projectile.getY(),projectile.getHeading());
     }
 
     private void drawImpact(Graphics2D g,Impact impact) {

@@ -144,7 +144,7 @@ final class PaintedSkin {
         String[] notes=index==0?new String[]{"Địch xuất hiện thưa","Xây tháp tự do"}:
             index==1?new String[]{"Nhịp địch tiêu chuẩn","Giới hạn theo loại tháp"}:
             index==2?new String[]{"Bão tuyết · Trạm sưởi","Giới hạn 10 tháp"}:
-                new String[]{"Độ khó: Khó","Đột biến · Boss · Thẻ bài"};
+                new String[]{"Độ khó: Cực hạn","Đột biến · Thẻ bài"};
         UiPaint.display(g,notes[0],w/2,h-41,13);UiPaint.display(g,notes[1],w/2,h-23,13);
         g.dispose();
         if(hover) new RescaleOp(new float[]{1.10f,1.10f,1.06f,1},new float[]{1,1,0,0},null).filter(result,result);

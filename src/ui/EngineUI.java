@@ -40,7 +40,7 @@ public final class EngineUI {
     private final MenuButton mute,unmute;
     private List<MenuButton> settingsAudible,settingsMuted;
     private final EnumMap<GameState,Shape> titles=new EnumMap<>(GameState.class);
-    private final Shape mainTitleTop=UiPaint.displayShape("TOWER DEFENSE",MAIN_CENTER_X,186,60);
+    private final Shape mainTitleTop=UiPaint.displayShape("CHIẾN HÀO 81",MAIN_CENTER_X,186,60);
     private final Shape returnTitle=UiPaint.displayShape("VỀ SẢNH?",640,239,28);
     private final Shape exitTitle=UiPaint.displayShape("THOÁT GAME?",640,239,28);
     private MenuButton pressed;
@@ -456,10 +456,25 @@ public final class EngineUI {
                     g.drawImage(confirmPanel,350,220,null);
                     g.drawImage(confirmTitle,450,195,null);
                     boolean victory=state==GameState.VICTORY;
-                    (victory?UiIcon.MEDAL:UiIcon.FLAG).draw(g,640,316,68,
-                        victory?new Color(129,83,28):new Color(120,56,41));
-                    UiPaint.centered(g,victory?"Bạn đã bảo vệ căn cứ thành công.":"Căn cứ đã thất thủ.",
-                        640,379,MODAL_BODY,INK);
+                    if(victory) {
+                        int earned=game.getLastEarnedCups();
+                        int best=game.getBestCups(game.getDifficulty());
+                        drawTrophy(g,578,308,1.18,earned>=1);
+                        drawTrophy(g,640,298,1.34,earned>=2);
+                        drawTrophy(g,702,308,1.18,earned>=3);
+                        String cupMsg=switch(earned) {
+                            case 3 -> "Hoàn hảo! Nguyên máu nhà chính · 3/3 Cúp";
+                            case 2 -> "Xuất sắc! Giữ ít nhất 2/3 máu nhà chính · 2/3 Cúp";
+                            case 1 -> "Chiến thắng! Giữ ít nhất 1/3 máu nhà chính · 1/3 Cúp";
+                            default -> "Chiến thắng sát nút! Giữ >= 1/3 máu để nhận cúp";
+                        };
+                        UiPaint.centered(g,cupMsg,640,368,MODAL_BODY,INK);
+                        UiPaint.centered(g,"Kỷ lục màn này: "+best+"/3 Cúp  ·  Tổng cúp: "+game.getTotalCups()+"/12",
+                            640,393,new Font("SansSerif",Font.BOLD,14),new Color(128,76,22));
+                    } else {
+                        UiIcon.FLAG.draw(g,640,316,68,new Color(120,56,41));
+                        UiPaint.centered(g,"Căn cứ đã thất thủ.",640,379,MODAL_BODY,INK);
+                    }
                 }
                 case PLAYING -> {
                     if(buttons(game).get(0).contains(game.getPointer())) {
@@ -474,6 +489,9 @@ public final class EngineUI {
         for(MenuButton button:buttons(game)) button.draw(g);
         if(state==GameState.TREASURE_WHEEL&&!game.isConfirming()) {
             wheelPanel.drawResultModal(g,game);
+        }
+        if(state==GameState.LEVEL_SELECT&&!game.isConfirming()&&screenAge>0) {
+            drawLevelSelectTrophies(g,game);
         }
         if(state==GameState.MAIN_MENU&&!game.isConfirming()) {
             int tickets=game.getTreasureVault().getTickets();
@@ -499,6 +517,90 @@ public final class EngineUI {
             drawLockedDifficultyHints(g,game);
             if(game.isLoadingMap()) UiPaint.tooltip(g,"Đang tải chiến trường…",mapLoadStatus);
             else if(game.mapLoadFailed()) UiPaint.tooltip(g,"Không tải được bản đồ. Hãy thử lại.",mapLoadStatus);
+        }
+        g.dispose();
+    }
+
+    private void drawLevelSelectTrophies(Graphics2D g,Game game) {
+        Graphics2D tg=(Graphics2D)g.create();
+        tg.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        // Total trophies record badge at top-right of Level Select panel
+        int bx=952,by=114,bw=148,bh=32;
+        tg.setColor(new Color(44,28,16,220));
+        tg.fillRoundRect(bx,by,bw,bh,16,16);
+        tg.setColor(new Color(246,204,88));
+        tg.setStroke(new BasicStroke(2.0f));
+        tg.drawRoundRect(bx,by,bw,bh,16,16);
+        drawTrophy(tg,bx+22,by+16,0.58,true);
+        tg.setFont(new Font("SansSerif",Font.BOLD,14));
+        tg.setColor(new Color(255,238,162));
+        tg.drawString("Kỷ lục: "+game.getTotalCups()+"/12",bx+38,by+21);
+
+        // Saved 1-3 trophy row on each of the 4 map cards
+        Difficulty[] diffs={Difficulty.EASY,Difficulty.NORMAL,Difficulty.HARD,Difficulty.CUSTOM};
+        int[] cardXs={194,422,650,878};
+        for(int i=0;i<diffs.length;i++) {
+            int cups=game.getBestCups(diffs[i]);
+            int cx=cardXs[i]+104,cy=330;
+            tg.setColor(new Color(32,22,14,195));
+            tg.fillRoundRect(cx-52,cy-15,104,30,14,14);
+            tg.setColor(cups>0?new Color(242,196,76,220):new Color(140,126,104,135));
+            tg.setStroke(new BasicStroke(1.5f));
+            tg.drawRoundRect(cx-52,cy-15,104,30,14,14);
+            drawTrophy(tg,cx-28,cy+1,0.62,cups>=1);
+            drawTrophy(tg,cx,cy-1,0.68,cups>=2);
+            drawTrophy(tg,cx+28,cy+1,0.62,cups>=3);
+        }
+        tg.dispose();
+    }
+
+    private static void drawTrophy(Graphics2D graphics,int cx,int cy,double scale,boolean earned) {
+        Graphics2D g=(Graphics2D)graphics.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        g.translate(cx,cy);
+        g.scale(scale,scale);
+        if(earned) {
+            // Soft golden victory glow behind earned trophy
+            g.setPaint(new RadialGradientPaint(0,-2,24f,new float[]{0f,1f},
+                new Color[]{new Color(255,232,96,135),new Color(255,186,32,0)}));
+            g.fillOval(-24,-26,48,48);
+        }
+        Color outline=earned?new Color(74,40,10):new Color(44,38,32,190);
+        Color cupTop=earned?new Color(255,236,112):new Color(118,110,98,165);
+        Color cupBot=earned?new Color(216,142,22):new Color(76,70,62,165);
+        // Handles
+        g.setStroke(new BasicStroke(3.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.setColor(outline);
+        g.drawArc(-17,-13,10,12,90,180);
+        g.drawArc(7,-13,10,12,270,180);
+        g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.setColor(cupTop);
+        g.drawArc(-17,-13,10,12,90,180);
+        g.drawArc(7,-13,10,12,270,180);
+        // Cup chalice body
+        Polygon chalice=new Polygon(new int[]{-12,12,9,5,-5,-9},new int[]{-16,-16,-4,4,4,-4},6);
+        g.setPaint(new GradientPaint(0,-16,cupTop,0,4,cupBot));
+        g.fillPolygon(chalice);
+        g.setColor(outline);
+        g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.drawPolygon(chalice);
+        if(earned) {
+            // Glossy vertical specular highlight
+            g.setColor(new Color(255,254,220,210));
+            g.fillRoundRect(-7,-13,3,10,2,2);
+        }
+        // Stem & pedestal base
+        g.setColor(cupBot);
+        g.fillRect(-3,4,6,6);
+        g.setColor(outline);
+        g.drawRect(-3,4,6,6);
+        g.setColor(earned?new Color(128,74,26):new Color(58,52,46,185));
+        g.fillRoundRect(-10,10,20,6,3,3);
+        g.setColor(outline);
+        g.drawRoundRect(-10,10,20,6,3,3);
+        if(earned) {
+            g.setColor(new Color(255,232,126));
+            g.fillRect(-5,12,10,2);
         }
         g.dispose();
     }

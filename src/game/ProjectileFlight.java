@@ -5,6 +5,7 @@ import entities.TowerType;
 import ui.BattlefieldArt;
 import java.awt.*;
 import ui.ReviewedArt;
+import ui.SkinOverlayArt;
 import java.awt.geom.Point2D;
 
 /** Presentation only. Travel time and impact continue to be decided by Projectile. */
@@ -30,7 +31,7 @@ final class ProjectileFlight {
         distanceTraveled+=distance;
     }
 
-    void draw(Graphics2D graphics,Projectile projectile) {
+    void draw(Graphics2D graphics,Projectile projectile,SkinTheme theme,double time) {
         double endX=projectile.getTarget().getX(),groundY=projectile.getTarget().getY();
         double endY=groundY-BattlefieldArt.altitude(projectile.getTarget().getType());
         double remaining=Point2D.distance(projectile.getX(),projectile.getY(),endX,groundY);
@@ -43,8 +44,11 @@ final class ProjectileFlight {
             g.fillOval((int)lerp(baseX,endX,t)-4,(int)shadowY-2,8,4);
         }
         double vy=endY-startY-4*arc*(1-2*t);
-        double trail=shell?Double.POSITIVE_INFINITY:Math.hypot(x-startX,y-startY)+1;
-        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,Math.atan2(vy,endX-startX),trail);
+        double heading=Math.atan2(vy,endX-startX);
+        if(!SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading,time)) {
+            double trail=shell?Double.POSITIVE_INFINITY:Math.hypot(x-startX,y-startY)+1;
+            ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,heading,trail);
+        }
         g.dispose();
     }
 

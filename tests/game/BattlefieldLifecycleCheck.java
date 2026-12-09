@@ -35,9 +35,58 @@ public final class BattlefieldLifecycleCheck {
             game.getTreasureVault().grantPrize(TreasureVault.WheelPrize.GEM_1);
             checkSwitching(game,combat);
             checkRadarAndBase(game,combat);
+            checkCustomVictory(game,combat);
+            checkRevival(game,combat);
         });
         checkAsyncSelection();
-        System.out.println("Battlefield assets, construction, loading, replay, night radar and base shield passed.");
+        System.out.println("Battlefield assets, loading, night radar, base shield, Custom victory and tower revival passed.");
+    }
+
+    private static void checkCustomVictory(Game game,CombatModule combat) {
+        game.startGame(Difficulty.CUSTOM);
+        try {
+            int lastWave=CombatBalance.waveCount(Difficulty.CUSTOM);
+            assert lastWave==12;
+            field("wave").setInt(combat,8);
+            field("spawnedThisWave").setInt(combat,CombatBalance.wave(Difficulty.CUSTOM,8).spawns().size());
+            game.update(0);
+            assert game.getState()==GameState.PLAYING && game.getBestCups(Difficulty.CUSTOM)==0;
+            game.startGame(Difficulty.CUSTOM);
+            field("wave").setInt(combat,lastWave);
+            field("spawnedThisWave").setInt(combat,CombatBalance.wave(Difficulty.CUSTOM,lastWave).spawns().size());
+            game.update(0);
+            assert game.getState()==GameState.VICTORY && game.getBestCups(Difficulty.CUSTOM)==3;
+        } catch(ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            game.showMainMenu();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void checkRevival(Game game,CombatModule combat) {
+        game.getTreasureVault().grantPrize(TreasureVault.WheelPrize.REVIVE_1);
+        game.startGame(Difficulty.NORMAL);
+        try {
+            var slot=game.getCurrentMap().getTowerSlots().get(0);
+            var towers=(Map<String,Tower>)field("towers").get(combat);
+            var original=new Tower(slot,TowerType.MACHINE_GUN);
+            assert slot.occupy() && original.upgrade() && original.upgrade();
+            towers.put(slot.getId(),original);
+            original.takeDamage(original.getHp());
+            game.update(0);
+            int gold=field("gold").getInt(combat);
+            assert !slot.isOccupied() && !towers.containsKey(slot.getId());
+            combat.onSlotSelected(slot);
+            var revived=towers.get(slot.getId());
+            assert revived!=null && revived!=original && slot.isOccupied();
+            assert revived.getLevel()==3 && revived.getHp()==revived.getMaxHp();
+            assert field("reviveCharges").getInt(combat)==0 && field("gold").getInt(combat)==gold;
+        } catch(ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        } finally {
+            game.showMainMenu();
+        }
     }
 
     private static void checkAsyncSelection() throws Exception {

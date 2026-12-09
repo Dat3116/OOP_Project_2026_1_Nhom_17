@@ -1,6 +1,7 @@
 package ui;
 
 import entities.TowerType;
+import game.SkinTheme;
 import java.awt.AlphaComposite;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
@@ -37,6 +38,7 @@ public final class TowerArtResourceCheck {
                         int[] frame=image.getRGB(60,60,136,114,null,0,136);
                         assert uniqueFrames.add(Arrays.hashCode(frame)) : "Repeated frame for "+type+" direction "+index;
                         if(type==TowerType.ARTILLERY_105) {
+                            checkChristmasProjection(art,yaw,image.getWidth(),image.getHeight());
                             assert BattlefieldArt.firingMuzzle(type,heading).equals(muzzle);
                             int tipColor=image.getRGB(128+muzzle.x,145+muzzle.y);
                             BattlefieldArt.tower(g,type,0,128,145,heading,1);
@@ -57,5 +59,27 @@ public final class TowerArtResourceCheck {
         }
         System.out.println("All 16 tower directions, muzzle offsets and menu portraits rendered for "
             + (expectGroundedArt ? "the packaged assets" : "the original fallback assets") + ".");
+    }
+
+    private static void checkChristmasProjection(ReviewedArt.Sprite art,double yaw,int width,int height) {
+        int[] regular=renderSprite(art,SkinTheme.DEFAULT,yaw,width,height);
+        int[] christmas=renderSprite(art,SkinTheme.CHRISTMAS,yaw,width,height);
+        assert !Arrays.equals(regular,christmas) : "Christmas frosting did not reach the projected sprite";
+        for(int i=0;i<regular.length;i++) {
+            assert (regular[i]>>>24)==(christmas[i]>>>24) : "Seasonal tint changed the projected silhouette";
+        }
+    }
+
+    private static int[] renderSprite(ReviewedArt.Sprite art,SkinTheme theme,double yaw,int width,int height) {
+        var sprite=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        var layer=sprite.createGraphics();
+        BattlefieldArt.setAllyWeaponSkin(theme);
+        try {
+            art.draw(layer,128,145,yaw);
+            return sprite.getRGB(0,0,width,height,null,0,width);
+        } finally {
+            layer.dispose();
+            BattlefieldArt.setAllyWeaponSkin(SkinTheme.DEFAULT);
+        }
     }
 }

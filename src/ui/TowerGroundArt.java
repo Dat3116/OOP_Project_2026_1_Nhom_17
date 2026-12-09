@@ -49,9 +49,9 @@ final class TowerGroundArt {
         }
     }
 
-    record Frame(BufferedImage sprite,int left,int top,BufferedImage shadow,int shadowLeft,int shadowTop,Point muzzle) {
+    record Frame(BufferedImage sprite,int left,int top,BufferedImage shadow,int shadowLeft,int shadowTop,Point muzzle,String id) {
         void draw(Graphics2D g,int x,int y) {
-            g.drawImage(SkinTint.tintSprite(sprite,BattlefieldArt.effectiveAllySkin()),x+left,y+top,null);
+            g.drawImage(SkinTint.tintSprite(sprite,BattlefieldArt.effectiveAllySkin(),id),x+left,y+top,null);
         }
 
         void drawShadow(Graphics2D g,int x,int y) {
@@ -62,7 +62,7 @@ final class TowerGroundArt {
     private TowerGroundArt() {}
 
     static Frame prepare(BufferedImage source,Camera camera,double scale,double yaw,Point2D.Double anchor,
-                         Point2D.Double muzzle,Point2D.Double[] contacts,Barrel barrel,Finish finish,Axle axle) {
+                         Point2D.Double muzzle,Point2D.Double[] contacts,Barrel barrel,Finish finish,Axle axle,String id) {
         var projection=new Projection(camera,yaw,anchor,muzzle,contacts,barrel,axle);
         var texture=new Texture(source,anchor,contacts,finish.earthTint);
         int left=(int)Math.floor(-anchor.x*scale),right=(int)Math.ceil((source.getWidth()-anchor.x)*scale);
@@ -114,7 +114,7 @@ final class TowerGroundArt {
         int shadowLeft=left-pad,shadowTop=-pad;
         BufferedImage shadow=shadow(texture,projection,scale,shadowLeft,shadowTop,right-left+3*pad,
             2*pad+12,finish.shadowStrength);
-        return new Frame(sprite,left,top,shadow,shadowLeft,shadowTop,shot);
+        return new Frame(sprite,left,top,shadow,shadowLeft,shadowTop,shot,id);
     }
 
     private static final class Projection {

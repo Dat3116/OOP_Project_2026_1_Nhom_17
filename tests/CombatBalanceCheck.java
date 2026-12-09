@@ -8,6 +8,7 @@ import entities.Tower;
 import entities.TowerType;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
@@ -32,6 +33,7 @@ public final class CombatBalanceCheck {
         checkGuardAim();
         checkUpgradeEconomy();
         checkAircraft();
+        checkSeasonalLaunch();
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkWaveIncome);
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkTowerGround);
         System.out.println("Combat roles, splash, economy, aircraft, wave rewards and tower-slot artwork passed.");
@@ -118,6 +120,22 @@ public final class CombatBalanceCheck {
         assert aircraft.hasDeparted()&&!aircraft.hasReachedEnd();
         assert aircraft.getHp()==aircraft.getMaxHp()-5&&bombs.size()==2;
         assert bombs.stream().allMatch(bomb->Math.abs(bomb.xAt(PatrolAircraft.BOMB_FALL_SECONDS)-640)<1e-7);
+    }
+
+    private static void checkSeasonalLaunch() {
+        var enemy=new Enemy(EnemyType.NORMAL,220,125);
+        var origin=new Point2D.Double(80,125);
+        var muzzle=new Point(20,-60);
+        var projectile=new Projectile(80,125,enemy,119,420,52,TowerType.ARTILLERY_105);
+        var flight=new ProjectileFlight(projectile,origin,muzzle);
+        for(SkinTheme theme:List.of(SkinTheme.CHRISTMAS,SkinTheme.HALLOWEEN)) {
+            var image=new BufferedImage(240,160,BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();
+            flight.draw(g,projectile,theme,0);
+            g.dispose();
+            assert (image.getRGB(100,65)>>>24)>0 : "Themed shell did not start at the muzzle";
+            assert (image.getRGB(80,125)>>>24)==0 : "Themed shell started on the simulation plane";
+        }
     }
 
     private static void checkWaveIncome() {
