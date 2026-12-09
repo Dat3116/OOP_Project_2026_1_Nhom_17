@@ -529,45 +529,7 @@ public final class AmbientEffects {
     }
 
     private void drawFlowingStream(Graphics2D g,double[][] segments) {
-        g.setComposite(AlphaComposite.SrcOver);
-        // Cute animated koi/river fish swimming smoothly along the creek under the wooden bridge
-        Color[] fishColors={new Color(248,136,52,225),new Color(255,204,74,225),new Color(142,216,242,215)};
-        for(int s=0;s<segments.length;s++) {
-            double[] seg=segments[s];
-            double x1=seg[0],y1=seg[1],x2=seg[2],y2=seg[3];
-            double dx=x2-x1,dy=y2-y1;
-            double heading=Math.atan2(dy,dx);
-            for(int k=0;k<2;k++) {
-                double t=(time*(0.24+k*0.05)+s*0.31+k*0.48)%1.0;
-                double fade=Math.sin(t*Math.PI);
-                if(fade<=0.06) continue;
-                double wiggle=Math.sin(time*7.5+s*2.1+k*3.3)*2.4;
-                double fx=x1+dx*t+(k==0?-3.0:3.0);
-                double fy=y1+dy*t+wiggle*0.4;
-                Graphics2D fg=(Graphics2D)g.create();
-                fg.setComposite(AlphaComposite.SrcOver.derive((float)Math.min(1.0,fade*1.35)));
-                fg.translate(fx,fy);
-                fg.rotate(heading+Math.sin(time*7.5+s+k)*0.12);
-                // Soft water ripple behind fish
-                fg.setColor(new Color(220,244,255,95));
-                fg.drawArc(-10,-4,10,8,110,140);
-                // Wagging forked tail fin
-                int tailWag=(int)Math.round(Math.sin(time*11.0+s*2+k*3)*2.5);
-                Color body=fishColors[(s+k)%fishColors.length];
-                fg.setColor(body.darker());
-                fg.fillPolygon(new int[]{-4,-10,-10},new int[]{0,-4+tailWag,4+tailWag},3);
-                // Cute rounded fish body + dark outline
-                fg.setColor(body);
-                fg.fillOval(-5,-3,10,6);
-                fg.setColor(new Color(44,28,16,175));
-                fg.setStroke(new java.awt.BasicStroke(0.9f));
-                fg.drawOval(-5,-3,10,6);
-                // Tiny eye dot
-                fg.setColor(new Color(24,22,18));
-                fg.fillOval(2,-1,2,2);
-                fg.dispose();
-            }
-        }
+        // River fish removed for final map
     }
 
     private void drawSmoke(Graphics2D g) {

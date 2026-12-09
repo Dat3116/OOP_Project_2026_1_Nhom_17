@@ -26,7 +26,7 @@ public final class FinalMapSystem {
         SWIFT_MARCH("Hành quân thần tốc", "Địch +32% tốc chạy · -5% máu", new Color(255, 212, 68)),
         REINFORCED_ARMOR("Giáp gia cố", "Địch giảm 32% ST Trung liên · -15% Cối", new Color(118, 206, 255)),
         SMOKE_SCREEN("Màn khói nghi binh", "Mỗi 4.5s tung khói 2.5s (-30% tầm bắn)", new Color(196, 178, 236)),
-        RAPID_REINFORCE("Tăng viện dồn dập", "Ra quân x2.2 liên tục · +12% máu", new Color(255, 108, 86));
+        RAPID_REINFORCE("Tăng viện dồn dập", "Ra quân x1.8 liên tục · +12% máu", new Color(255, 108, 86));
 
         private final String title, detail;
         private final Color color;
@@ -184,7 +184,7 @@ public final class FinalMapSystem {
 
     public double spawnPaceMultiplier() {
         if (!active) return 1.0;
-        double base = currentBuff == WaveBuff.RAPID_REINFORCE ? 0.45 : 1.0;
+        double base = currentBuff == WaveBuff.RAPID_REINFORCE ? (1.0 / 1.8) : 1.0;
         return base * extraSpawnRush;
     }
 
@@ -295,7 +295,7 @@ public final class FinalMapSystem {
             CommandCard[] specialPool = {
                 new CommandCard("Đạn Xuyên Giáp", "Xuyên bỏ Giáp gia cố & +18% sát thương Trung liên", "Thẻ đặc biệt vĩnh viễn", false, true, 5),
                 new CommandCard("Bão Đạn Chí Mạng", "20% cơ hội bắn chí mạng x2 sát thương mọi tháp", "Thẻ đặc biệt vĩnh viễn", false, true, 6),
-                new CommandCard("Hồi phục Thành trì", "Hồi ngay +3 máu nhà chính & +1 Thẻ hồi sinh tháp", "Thẻ đặc biệt cứu nguy", false, true, 7),
+                new CommandCard("Hồi phục Thành trì", "Hồi ngay +1 máu nhà chính & +1 Thẻ hồi sinh tháp", "Thẻ đặc biệt cứu nguy", false, true, 7),
                 new CommandCard("Kháng Tê Liệt", "Giảm 50% thời gian choáng từ Boss & +12% tốc bắn", "Thẻ đặc biệt vĩnh viễn", false, true, 8)
             };
             card2 = specialPool[rng.nextInt(specialPool.length)];
@@ -369,9 +369,9 @@ public final class FinalMapSystem {
                 cb.setMessage("Thẻ Đặc biệt: Bão Đạn Chí Mạng — tăng +20% tỉ lệ chí mạng x2 sát thương!");
             }
             case 7 -> {
-                cb.healBase(3);
+                cb.healBase(1);
                 cb.addReviveCharge(1);
-                cb.setMessage("Thẻ Đặc biệt: Hồi +3 máu nhà chính & nhận +1 Thẻ hồi sinh tháp!");
+                cb.setMessage("Thẻ Đặc biệt: Hồi +1 máu nhà chính & nhận +1 Thẻ hồi sinh tháp!");
             }
             case 8 -> {
                 stunResist = true;
