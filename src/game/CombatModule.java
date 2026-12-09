@@ -295,9 +295,9 @@ public final class CombatModule implements GameModule {
         double targetNight=isNightForWave(wave)?1.0:0.0;
         if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
         else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
-        while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
-            impacts.removeFirst();
-        }
+        SkinTheme weaponSkin=BattlefieldArt.getAllyWeaponSkin();
+        impacts.removeIf(impact->visualTime-impact.time()>=Math.max(HIT_EFFECT_SECONDS,
+            ui.SkinOverlayArt.impactDuration(weaponSkin,impact.type())));
         Iterator<BaseSpark> sparkIt=baseSparks.iterator();
         while(sparkIt.hasNext()) {
             BaseSpark s=sparkIt.next();
@@ -375,7 +375,7 @@ public final class CombatModule implements GameModule {
                 targetAngle=BattlefieldArt.aimAngle(tracking.getX()-origin.getX(),tracking.getY()-origin.getY());
                 aim.turn(targetAngle,8*deltaSeconds*rateMul);
                 if(tower.getType().targetsAir()) {
-                    Point muzzle=BattlefieldArt.muzzle(tower.getType(),targetAngle);
+                    Point muzzle=BattlefieldArt.missileOrigin(targetAngle);
                     launch=new Point2D.Double(origin.getX()+muzzle.x,origin.getY()+muzzle.y);
                 }
             }
@@ -393,9 +393,7 @@ public final class CombatModule implements GameModule {
                 Point steamMuzzle=tower.getType()==TowerType.MACHINE_GUN
                     ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
                 winter.onTowerFired(tower,origin.getX()+steamMuzzle.x,origin.getY()+steamMuzzle.y);
-                if(!tower.getType().targetsAir()) {
-                    flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle));
-                }
+                flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle));
                 if(tower.getType().usesShell()) {
                     play(tower.getType()==TowerType.MORTAR_82?Cue.FIRE_MORTAR:Cue.FIRE_ARTILLERY);
                 }
@@ -509,7 +507,9 @@ public final class CombatModule implements GameModule {
         hitAt.put(target,visualTime);
         if(impacts.size()==80) impacts.removeFirst();
         TowerType type=projectile.getType();
-        impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
+        double y=target.getY()-BattlefieldArt.altitude(target.getType())
+            -ui.SkinOverlayArt.projectileBodyOffset(BattlefieldArt.getAllyWeaponSkin(),type,target.getType());
+        impacts.addLast(new Impact(target.getX(),y,
             type,visualTime,projectile.getSplashRadius(),projectile.getShockwaveRadius()));
         play(switch(type) {
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
@@ -1553,22 +1553,27 @@ public final class CombatModule implements GameModule {
     private void drawProjectile(Graphics2D g,Projectile projectile) {
         ProjectileFlight flight=flights.get(projectile);
         SkinTheme theme=BattlefieldArt.getAllyWeaponSkin();
-        if(flight!=null) {
+        if(flight!=null && !projectile.getType().targetsAir()) {
             flight.draw(g,projectile,theme,visualTime);
-        } else if(!ui.SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),
-            projectile.getX(),projectile.getY(),projectile.getHeading(),visualTime)) {
-            ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
-                projectile.getX(),projectile.getY(),projectile.getHeading());
+            return;
+        }
+        double x=projectile.getX(),y=projectile.getY(),heading=projectile.getHeading();
+        if(flight!=null) {
+            x=flight.missileX(x);
+            y=flight.missileY(y);
+        }
+        if(!ui.SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading)) {
+            ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,heading);
         }
     }
 
     private void drawImpact(Graphics2D g,Impact impact) {
-        double t=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+        double age=visualTime-impact.time();
         if(ui.SkinOverlayArt.drawThemedImpact(g,BattlefieldArt.getAllyWeaponSkin(),
-            impact.type(),impact.x(),impact.y(),t)) {
+            impact.type(),impact.x(),impact.y(),age)) {
             return;
         }
-        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),t);
+        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),age/HIT_EFFECT_SECONDS);
     }
 
     @Override

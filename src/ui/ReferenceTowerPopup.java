@@ -31,6 +31,12 @@ final class ReferenceTowerPopup {
 
     static void draw(Graphics2D g,Rectangle panel,Tower tower) {
         TowerType type=tower.getType();
+        var model=SeasonalModels.tower(BattlefieldArt.effectiveAllySkin(),type);
+        if(model!=null) {
+            g.drawImage(STANDARD,panel.x,panel.y,null);
+            model.portrait(g,panel.x+scale(160),panel.y+scale(290),116);
+            return;
+        }
         g.drawImage(type==TowerType.MACHINE_GUN?GUN:STANDARD,panel.x,panel.y,null);
         if(type==TowerType.ARTILLERY_105) {
             PaintedModels.portrait(g,type,panel.x+scale(160),panel.y+scale(280),116);

@@ -7,7 +7,7 @@
             "request": "launch",
             "mainClass": "main.Main",
             "cwd": "${workspaceFolder}",
-            "console": "integratedTerminal"
+            "console": "internalConsole"
         }
     ]
 }

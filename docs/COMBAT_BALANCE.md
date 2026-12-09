@@ -109,7 +109,7 @@ Tổng nguồn vàng trong trận khi hạ toàn bộ địch giảm từ 2.594 
 
 ## Kết quả kiểm thử
 
-Đã build với JDK 17 và mở bản Swing. Bài kiểm tra trong `tests/CombatBalanceCheck.java` chạy với `-ea` trên JAR và đã qua. Các bài kiểm tra bao gồm trung liên gặp Tank, pháo ưu tiên Tank, cối trúng cụm khi mục tiêu chính đã chết, giới hạn tầm elip, tiền sửa và bán, vàng đợt trả đúng một lần, máy bay rời map, dữ liệu lính sau nâng cấp, cả đội vào hào và thu quân.
+Đã build với JDK 17 và mở bản Swing. Bài kiểm tra trong `tests/game/CombatBalanceCheck.java` chạy với `-ea` trên JAR và đã qua. Các bài kiểm tra bao gồm trung liên gặp Tank, pháo ưu tiên Tank, cối trúng cụm khi mục tiêu chính đã chết, giới hạn tầm elip, tiền sửa và bán, vàng đợt trả đúng một lần, máy bay rời map, dữ liệu lính sau nâng cấp, cả đội vào hào và thu quân.
 
 Mô phỏng chạy vòng cập nhật thật của game trên map Điện Biên Phủ ở 45 bước/giây. Chính sách thử mua, nâng cấp và sửa bằng vàng của trận. Máy bay chọn mục tiêu ngẫu nhiên nên đã chạy lặp lại mỗi đội hình hỗn hợp. Bảng dưới lưu kết quả lần cân bằng đầu trước đợt chỉnh cối, pháo, trại lính và Jeep.
 
@@ -134,4 +134,4 @@ Mức Khó nhạy với vị trí mở đầu và dự trữ vàng sửa chữa.
 - `src/game/CombatBalance.java`, `src/game/CombatModule.java` và `src/game/TrenchDefense.java` quản lý đợt, độ khó, vàng và chỉ số lính.
 - `src/game/ProjectileFlight.java` và `src/ui/PaintedModels.java` gọi lại hiệu ứng pháo sẵn có theo loại đạn khi pháo 105 chuyển sang sát thương đơn.
 - `src/ui/BattleHud.java` và `src/ui/ReferenceTowerPopup.java` đọc giá bán, trạng thái cấp tối đa và quân số trực tiếp từ dữ liệu trận.
-- `tests/CombatBalanceCheck.java` chứa các kiểm tra hồi quy cho luật cân bằng.
+- `tests/game/CombatBalanceCheck.java` chứa các kiểm tra hồi quy cho luật cân bằng.

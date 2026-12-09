@@ -14,12 +14,15 @@ public final class BattlefieldArt {
     private static volatile double skinTime;
 
     public static void setActiveSkin(SkinTheme theme) {
+        SeasonalModels.prepare(theme);
         activeSkin = theme == null ? SkinTheme.DEFAULT : theme;
     }
 
     public static SkinTheme getActiveSkin() { return activeSkin; }
 
     public static void setAllyWeaponSkin(SkinTheme theme) {
+        SeasonalModels.prepare(theme);
+        ReviewedArt.prepareSeasonalEffects(theme);
         allyWeaponSkin = theme == null ? SkinTheme.DEFAULT : theme;
     }
 
@@ -48,8 +51,14 @@ public final class BattlefieldArt {
     }
 
     public static void tower(Graphics2D g,TowerType type,int level,int x,int y,double heading,double recoil) {
-        PaintedModels.tower(g,type,x,y,heading,recoil);
-        SkinOverlayArt.drawTowerSkin(g,effectiveAllySkin(),type,x,y,skinTime);
+        SkinTheme theme=effectiveAllySkin();
+        var model=SeasonalModels.tower(theme,type);
+        if(model!=null) {
+            model.draw(g,x,y,heading,recoil,type);
+        } else {
+            PaintedModels.tower(g,type,x,y,heading,recoil);
+            SkinOverlayArt.drawTowerSkin(g,theme,type,x,y,skinTime);
+        }
         for(int i=0;i<level;i++) {
             int pin=x-2-(level-1)*4+i*8;
             g.setColor(INK);
@@ -60,7 +69,9 @@ public final class BattlefieldArt {
     }
 
     static void portrait(Graphics2D g,TowerType type,int x,int y) {
-        PaintedModels.portrait(g,type,x,y,58);
+        var model=SeasonalModels.tower(effectiveAllySkin(),type);
+        if(model!=null) model.portrait(g,x,y,58);
+        else PaintedModels.portrait(g,type,x,y,58);
     }
 
     public static double aimAngle(double dx,double dy) { return EmplacementArt.angle(dx,dy); }
@@ -68,7 +79,7 @@ public final class BattlefieldArt {
     public static double groundAspect() { return EmplacementArt.SLOPE; }
 
     public static boolean hasContactShadow(TowerType type) {
-        return ReviewedArt.tower(type.name()).hasGroundFrames();
+        return SeasonalModels.tower(effectiveAllySkin(),type)!=null || ReviewedArt.tower(type.name()).hasGroundFrames();
     }
 
     public static void towerShadow(Graphics2D g,TowerType type,int x,int y) {
@@ -76,12 +87,24 @@ public final class BattlefieldArt {
     }
 
     public static void towerShadow(Graphics2D g,TowerType type,int x,int y,double heading) {
-        PaintedModels.towerShadow(g,type,x,y,heading);
+        if(SeasonalModels.tower(effectiveAllySkin(),type)!=null) PaintedModels.seasonalTowerShadow(g,x,y);
+        else PaintedModels.towerShadow(g,type,x,y,heading);
     }
 
-    public static Point muzzle(TowerType type,double angle) { return PaintedModels.muzzle(type,angle); }
+    public static Point muzzle(TowerType type,double angle) {
+        var model=SeasonalModels.tower(effectiveAllySkin(),type);
+        return model==null?PaintedModels.muzzle(type,angle):model.muzzle(angle);
+    }
 
-    public static Point firingMuzzle(TowerType type,double angle) { return PaintedModels.firingMuzzle(type,angle); }
+    public static Point firingMuzzle(TowerType type,double angle) {
+        var model=SeasonalModels.tower(effectiveAllySkin(),type);
+        return model==null?PaintedModels.firingMuzzle(type,angle):model.muzzle(angle);
+    }
+
+    /** The launch point used by homing physics for every skin. */
+    public static Point missileOrigin(double angle) {
+        return PaintedModels.muzzle(TowerType.RADAR,angle);
+    }
 
     public static void enemy(Graphics2D g,EnemyType type,int x,int y,double distance,
                              double heading,int hp,int maxHp,boolean damaged) {
@@ -119,6 +142,16 @@ public final class BattlefieldArt {
     }
 
     public static int altitude(EnemyType type) { return type.isAirborne()?PatrolAircraft.ALTITUDE:0; }
+
+    static int groundTargetBodyHeight(EnemyType type) {
+        return switch(type) {
+            case TANK -> 33;
+            case JEEP -> 36;
+            case ELITE -> 22;
+            case NORMAL, SCOUT -> 17;
+            case AIRCRAFT -> 0;
+        };
+    }
 
     public static Point vehicleMuzzle(EnemyType type,double heading,double aim) {
         return PaintedModels.vehicleMuzzle(type,heading,aim);

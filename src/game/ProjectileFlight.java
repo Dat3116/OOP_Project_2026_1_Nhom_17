@@ -11,7 +11,9 @@ import java.awt.geom.Point2D;
 /** Presentation only. Travel time and impact continue to be decided by Projectile. */
 final class ProjectileFlight {
     private static final Color SHADOW=new Color(32,30,23,106);
+    private static final double MISSILE_BLEND_DISTANCE=56;
     private final double startX,startY,baseX,baseY,arc;
+    private final double launchOffsetX,launchOffsetY;
     private final boolean shell;
     private double distanceTraveled;
 
@@ -20,6 +22,8 @@ final class ProjectileFlight {
         baseY=origin.getY();
         startX=baseX;
         startY=baseY+muzzle.y;
+        launchOffsetX=startX-projectile.getX();
+        launchOffsetY=startY-projectile.getY();
         boolean mortar=projectile.getType()==TowerType.MORTAR_82;
         shell=projectile.getType().usesShell();
         double distance=Point2D.distance(projectile.getX(),projectile.getY(),
@@ -31,9 +35,20 @@ final class ProjectileFlight {
         distanceTraveled+=distance;
     }
 
+    // Blend the rendered missile from the model's muzzle onto its simulated homing path.
+    double missileX(double x) { return x+launchOffsetX*launchBlend(); }
+
+    double missileY(double y) { return y+launchOffsetY*launchBlend(); }
+
+    private double launchBlend() {
+        double remaining=Math.max(0,1-distanceTraveled/MISSILE_BLEND_DISTANCE);
+        return remaining*remaining;
+    }
+
     void draw(Graphics2D graphics,Projectile projectile,SkinTheme theme,double time) {
         double endX=projectile.getTarget().getX(),groundY=projectile.getTarget().getY();
-        double endY=groundY-BattlefieldArt.altitude(projectile.getTarget().getType());
+        double endY=groundY-BattlefieldArt.altitude(projectile.getTarget().getType())
+            -SkinOverlayArt.projectileBodyOffset(theme,projectile.getType(),projectile.getTarget().getType());
         double remaining=Point2D.distance(projectile.getX(),projectile.getY(),endX,groundY);
         double t=distanceTraveled/Math.max(1,distanceTraveled+remaining);
         double x=lerp(startX,endX,t),y=yAt(endY,t);
@@ -45,7 +60,7 @@ final class ProjectileFlight {
         }
         double vy=endY-startY-4*arc*(1-2*t);
         double heading=Math.atan2(vy,endX-startX);
-        if(!SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading,time)) {
+        if(!SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading)) {
             double trail=shell?Double.POSITIVE_INFINITY:Math.hypot(x-startX,y-startY)+1;
             ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,heading,trail);
         }
