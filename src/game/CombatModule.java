@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import map.GameMap;
+import map.AmbientScene;
 import map.GroundRange;
 import map.Path;
 import map.TowerSlot;
@@ -52,7 +53,7 @@ public final class CombatModule implements GameModule {
     private static final double[][] BASE_FIRE_OFFSETS={
         {-17,14},{19,8},{-1,-14},{-37,2},{41,-2},{-5,20}
     };
-    private static final int TOTAL_WAVES=CombatBalance.waveCount();
+    private int totalWaves() { return CombatBalance.waveCount(game.getDifficulty()); }
 
     private final Game game;
     private final Map<String, Tower> towers = new LinkedHashMap<>();
@@ -67,6 +68,8 @@ public final class CombatModule implements GameModule {
     private final TrenchDefense trenchDefense;
     private final WinterModeSystem winter=new WinterModeSystem();
     private final FinalMapSystem finalMap=new FinalMapSystem();
+    private final java.util.function.Predicate<Enemy> canTakeSplash=enemy->!finalMap.isBossShielded(enemy);
+    private final ui.ShellImpactEffects shellEffects=new ui.ShellImpactEffects();
     private final Tutorial tutorial=new Tutorial();
     private final ui.TutorialPanel tutorialPanel=new ui.TutorialPanel();
     private final Map<Tower,Aim> aims=new IdentityHashMap<>();
@@ -104,7 +107,7 @@ public final class CombatModule implements GameModule {
     private double firstWaveCountdown;
     private String message = "";
 
-    private record Impact(double x,double y,TowerType type,double time) {}
+    private record Impact(double x,double y,TowerType type,double time,double blastRadius,double shockwaveRadius) {}
     private enum LootKind { REVIVE_TOWER,TEMP_SHIELD_1S,TREASURE_TICKET }
     private record DestroyedTower(TowerSlot slot,TowerType type,int level) {}
     private static final class LootChest {
@@ -196,8 +199,8 @@ public final class CombatModule implements GameModule {
         destroyedTowers.clear();
         tempShieldTimer=0;
         reviveCharges=0;
-        winter.reset(game.getDifficulty()==Difficulty.HARD);
-        finalMap.reset(game.getDifficulty()==Difficulty.CUSTOM);
+        winter.reset(map.getAmbientScene()==AmbientScene.WINTER);
+        finalMap.reset(map.getAmbientScene()==AmbientScene.CUSTOM);
         waveStartedAt=Double.NEGATIVE_INFINITY;
         balance=CombatBalance.settings(game.getDifficulty());
         Commander cmd=game.getCommander();
@@ -212,13 +215,8 @@ public final class CombatModule implements GameModule {
             baseShields+=bonuses.shields();
             reviveCharges+=bonuses.revives();
         }
-        if("dien-bien".equals(map.getId())||map.getPaths().isEmpty()) {
-            baseX=1055; baseY=132;
-        } else {
-            var waypoints=map.getPaths().get(0).getWaypoints();
-            Point2D.Double end=waypoints.get(waypoints.size()-1);
-            baseX=end.x+10; baseY=end.y-18;
-        }
+        Point2D base=map.getBasePosition();
+        baseX=base.getX(); baseY=base.getY();
         kills = 0;
         spawned = 0;
         groundSpawned = 0;
@@ -297,9 +295,9 @@ public final class CombatModule implements GameModule {
         double targetNight=isNightForWave(wave)?1.0:0.0;
         if(nightFactor<targetNight) nightFactor=Math.min(targetNight,nightFactor+deltaSeconds*.28);
         else if(nightFactor>targetNight) nightFactor=Math.max(targetNight,nightFactor-deltaSeconds*.28);
-        while(!impacts.isEmpty()&&visualTime-impacts.peekFirst().time()>=HIT_EFFECT_SECONDS) {
-            impacts.removeFirst();
-        }
+        SkinTheme weaponSkin=BattlefieldArt.getAllyWeaponSkin();
+        impacts.removeIf(impact->visualTime-impact.time()>=Math.max(HIT_EFFECT_SECONDS,
+            ui.SkinOverlayArt.impactDuration(weaponSkin,impact.type())));
         Iterator<BaseSpark> sparkIt=baseSparks.iterator();
         while(sparkIt.hasNext()) {
             BaseSpark s=sparkIt.next();
@@ -377,7 +375,7 @@ public final class CombatModule implements GameModule {
                 targetAngle=BattlefieldArt.aimAngle(tracking.getX()-origin.getX(),tracking.getY()-origin.getY());
                 aim.turn(targetAngle,8*deltaSeconds*rateMul);
                 if(tower.getType().targetsAir()) {
-                    Point muzzle=BattlefieldArt.muzzle(tower.getType(),targetAngle);
+                    Point muzzle=BattlefieldArt.missileOrigin(targetAngle);
                     launch=new Point2D.Double(origin.getX()+muzzle.x,origin.getY()+muzzle.y);
                 }
             }
@@ -395,9 +393,8 @@ public final class CombatModule implements GameModule {
                 Point steamMuzzle=tower.getType()==TowerType.MACHINE_GUN
                     ?BattlefieldArt.firingMuzzle(tower.getType(),aim.angle):BattlefieldArt.muzzle(tower.getType(),aim.angle);
                 winter.onTowerFired(tower,origin.getX()+steamMuzzle.x,origin.getY()+steamMuzzle.y);
-                if(!tower.getType().targetsAir()) {
-                    flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle));
-                }
+                flights.put(projectile,new ProjectileFlight(projectile,origin,steamMuzzle,
+                    BattlefieldArt.projectileLaunchHeading(tower.getType(),aim.angle)));
                 if(tower.getType().usesShell()) {
                     play(tower.getType()==TowerType.MORTAR_82?Cue.FIRE_MORTAR:Cue.FIRE_ARTILLERY);
                 }
@@ -437,7 +434,7 @@ public final class CombatModule implements GameModule {
             Projectile projectile=projectileIterator.next();
             Enemy target=projectile.getTarget();
             double x=projectile.getX(),y=projectile.getY();
-            if (projectile.update(deltaSeconds, enemies)) {
+            if (projectile.update(deltaSeconds,enemies,canTakeSplash)) {
                 projectileIterator.remove();
                 flights.remove(projectile);
             } else {
@@ -477,9 +474,9 @@ public final class CombatModule implements GameModule {
                     tutorial.trigger(Tutorial.Tip.WAVE_2);
                 }
                 if(wave==2) tutorial.trigger(Tutorial.Tip.WAVE_3);
-                if(finalMap.isActive()&&wave<TOTAL_WAVES) finalMap.openWaveCardSelection(wave);
+                if(finalMap.isActive()&&wave<totalWaves()) finalMap.openWaveCardSelection(wave);
             }
-            if (wave == TOTAL_WAVES) {
+            if (wave == totalWaves()) {
                 game.finishGame(GameState.VICTORY, baseHealth, maxBaseHealth);
             } else {
                 intermissionTimer += deltaSeconds;
@@ -511,8 +508,10 @@ public final class CombatModule implements GameModule {
         hitAt.put(target,visualTime);
         if(impacts.size()==80) impacts.removeFirst();
         TowerType type=projectile.getType();
-        impacts.addLast(new Impact(target.getX(),target.getY()-BattlefieldArt.altitude(target.getType()),
-            type,visualTime));
+        double y=target.getY()-BattlefieldArt.altitude(target.getType())
+            -ui.SkinOverlayArt.projectileBodyOffset(BattlefieldArt.getAllyWeaponSkin(),type,target.getType());
+        impacts.addLast(new Impact(target.getX(),y,
+            type,visualTime,projectile.getSplashRadius(),projectile.getShockwaveRadius()));
         play(switch(type) {
             case MACHINE_GUN -> Cue.IMPACT_MACHINE_GUN;
             case MORTAR_82 -> Cue.IMPACT_MORTAR;
@@ -939,6 +938,13 @@ public final class CombatModule implements GameModule {
         for(Tower tower:towers.values()) renderer.drawBuiltTowerGround(g,tower.getSlot());
         winter.renderGround(g,game.getPointer());
         finalMap.renderGround(g,enemies);
+        for(Impact impact:impacts) {
+            if(impact.blastRadius()>0) {
+                double progress=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+                shellEffects.draw(g,impact.x(),impact.y(),impact.blastRadius(),impact.shockwaveRadius(),
+                    progress,impact.type()==TowerType.MORTAR_82);
+            }
+        }
     }
 
     @Override
@@ -1546,31 +1552,34 @@ public final class CombatModule implements GameModule {
     }
 
     private void drawProjectile(Graphics2D g,Projectile projectile) {
-        if(ui.SkinOverlayArt.drawThemedProjectile(g,BattlefieldArt.getAllyWeaponSkin(),
-            projectile.getType(),projectile.getX(),projectile.getY(),projectile.getHeading(),visualTime)) {
-            return;
-        }
         ProjectileFlight flight=flights.get(projectile);
-        if(flight!=null) {
-            flight.draw(g,projectile);
+        SkinTheme theme=BattlefieldArt.getAllyWeaponSkin();
+        if(flight!=null && !projectile.getType().targetsAir()) {
+            flight.draw(g,projectile,theme,visualTime);
             return;
         }
-        ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),
-            projectile.getX(),projectile.getY(),projectile.getHeading());
+        double x=projectile.getX(),y=projectile.getY(),heading=projectile.getHeading();
+        if(flight!=null) {
+            x=flight.missileX(x);
+            y=flight.missileY(y);
+        }
+        if(!ui.SkinOverlayArt.drawThemedProjectile(g,theme,projectile.getType(),x,y,heading)) {
+            ReviewedArt.projectile(g,ReviewedArt.effectFor(projectile.getType()),x,y,heading);
+        }
     }
 
     private void drawImpact(Graphics2D g,Impact impact) {
-        double t=(visualTime-impact.time())/HIT_EFFECT_SECONDS;
+        double age=visualTime-impact.time();
         if(ui.SkinOverlayArt.drawThemedImpact(g,BattlefieldArt.getAllyWeaponSkin(),
-            impact.type(),impact.x(),impact.y(),t)) {
+            impact.type(),impact.x(),impact.y(),age)) {
             return;
         }
-        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),t);
+        ReviewedArt.impact(g,ReviewedArt.effectFor(impact.type()),impact.x(),impact.y(),age/HIT_EFFECT_SECONDS);
     }
 
     @Override
     public void renderOverlay(Graphics2D g) {
-        hud.status(g,gold,baseHealth,maxBaseHealth,wave,TOTAL_WAVES,game.getDifficulty(),
+        hud.status(g,gold,baseHealth,maxBaseHealth,wave,totalWaves(),game.getDifficulty(),
             spawnedThisWave,getEnemyLimitForWave(wave),enemies.size(),kills,isNight());
         if(game.getState()!=GameState.PLAYING) return;
         hud.baseShieldButton(g,game.getPointer(),gold,BASE_SHIELD_COST,baseShields);
@@ -1669,7 +1678,7 @@ public final class CombatModule implements GameModule {
         } else {
             double age=visualTime-waveStartedAt;
             if(age<WAVE_NOTICE_SECONDS) {
-                hud.waveNotice(g,wave==TOTAL_WAVES?"Đợt tấn công cuối":"Đợt "+wave+" bắt đầu",
+                hud.waveNotice(g,wave==totalWaves()?"Đợt tấn công cuối":"Đợt "+wave+" bắt đầu",
                     getEnemyLimitForWave(wave)+" đơn vị đang tiến vào trận",
                     1-age/WAVE_NOTICE_SECONDS,true);
             }

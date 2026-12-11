@@ -3,6 +3,7 @@ package map;
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Graphics2D;
+import java.awt.GradientPaint;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
@@ -57,6 +58,25 @@ public final class AmbientEffects {
     };
     private static final double[][] HORIZON_FLASHES={{295,92,0.0},{635,76,4.7},{860,82,9.3}};
 
+    private static final class CloudShadows {
+        private static final BufferedImage[] FRAMES=make();
+
+        private static BufferedImage[] make() {
+            var images=new BufferedImage[3];
+            for(int i=0;i<images.length;i++) {
+                int rx=210+i*35,ry=72+i*14;
+                var image=new BufferedImage(2*rx,2*ry,BufferedImage.TYPE_INT_ARGB_PRE);
+                Graphics2D g=image.createGraphics();
+                g.setPaint(new RadialGradientPaint(rx,ry,rx,new float[]{0f,.65f,1f},
+                    new Color[]{new Color(14,18,16,22),new Color(14,18,16,10),new Color(14,18,16,0)}));
+                g.fillOval(0,0,image.getWidth(),image.getHeight());
+                g.dispose();
+                images[i]=image;
+            }
+            return images;
+        }
+    }
+
     private final AffineTransform spriteTransform=new AffineTransform();
     private final Random weather=new Random();
     private final BufferedImage[] smoke,dust;
@@ -64,17 +84,19 @@ public final class AmbientEffects {
     private double time,flightAt,dustAt,flightHeight;
     private boolean westbound,secondPlane;
     private int dustSite;
+    private AmbientScene scene;
 
     public AmbientEffects() {
         smoke=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(46,44,42),new Color(94,91,85)):null;
         dust=ENABLE_AMBIENT_EFFECTS?makeClouds(new Color(113,101,82),new Color(171,151,114)):null;
         aircraft=ENABLE_AMBIENT_EFFECTS?makeAircraft():null;
         haze=ENABLE_AMBIENT_EFFECTS?makeHaze():null;
-        reset();
     }
 
-    public void reset() {
+    public void start(GameMap map) {
+        scene=map==null?null:map.getAmbientScene();
         time=0;
+        if(scene==null||!ENABLE_AMBIENT_EFFECTS) return;
         flightAt=5+weather.nextDouble()*6;
         dustAt=3+weather.nextDouble()*4;
         chooseFlight();
@@ -99,28 +121,29 @@ public final class AmbientEffects {
         flightHeight=20+weather.nextDouble()*5;
     }
 
-    public void draw(Graphics2D graphics,boolean restoredBackground) {
-        draw(graphics,restoredBackground,"dien-bien");
-    }
-
-    public void draw(Graphics2D graphics,boolean restoredBackground,String mapId) {
-        if(!ENABLE_AMBIENT_EFFECTS) return;
-        boolean dienBien="dien-bien".equals(mapId);
+    public void draw(Graphics2D graphics,MapRenderer mapRenderer) {
+        if(!ENABLE_AMBIENT_EFFECTS||scene==null) return;
         Graphics2D layer=(Graphics2D)graphics.create();
         layer.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         drawCloudShadows(layer);
-        drawHorizonFlashes(layer);
-        drawValleyHaze(layer);
-        drawAircraft(layer);
-        if(dienBien) drawDistantDust(layer);
-        if(dienBien&&restoredBackground) drawSmoke(layer);
+        if(scene!=AmbientScene.WINTER) {
+            drawValleyHaze(layer);
+            drawAircraft(layer);
+        }
+        if(scene==AmbientScene.NORMAL) {
+            drawHorizonFlashes(layer);
+            drawDistantDust(layer);
+            drawSmoke(layer);
+        }
         layer.setComposite(AlphaComposite.SrcOver);
         layer.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        drawMapAnimations(layer,mapId);
+        mapRenderer.drawFlags(layer,time);
+        drawMapAnimations(layer);
+        drawSceneFires(layer);
         layer.setComposite(AlphaComposite.SrcOver);
         drawBirds(layer);
-        drawSwayingFoliage(layer,mapId);
-        if(!"hard".equals(mapId)) drawAnimatedButterflies(layer);
+        drawSwayingFoliage(layer);
+        if(scene!=AmbientScene.WINTER&&scene!=AmbientScene.HARD) drawAnimatedButterflies(layer);
         layer.dispose();
     }
 
@@ -160,15 +183,12 @@ public final class AmbientEffects {
 
     private void drawCloudShadows(Graphics2D g) {
         g.setComposite(AlphaComposite.SrcOver);
-        for(int i=0;i<3;i++) {
+        for(int i=0;i<CloudShadows.FRAMES.length;i++) {
             double cycle=(time*(14+i*4)+i*520)%1840;
             int cx=(int)(cycle-280);
             int cy=180+i*185+(int)(Math.sin(time*.25+i)*18);
-            int rx=210+i*35,ry=72+i*14;
-            g.setPaint(new RadialGradientPaint(cx,cy,rx,
-                new float[]{0f,.65f,1f},
-                new Color[]{new Color(14,18,16,22),new Color(14,18,16,10),new Color(14,18,16,0)}));
-            g.fillOval(cx-rx,cy-ry,rx*2,ry*2);
+            BufferedImage shadow=CloudShadows.FRAMES[i];
+            g.drawImage(shadow,cx-shadow.getWidth()/2,cy-shadow.getHeight()/2,null);
         }
     }
 
@@ -211,19 +231,16 @@ public final class AmbientEffects {
         }
     }
 
-    private void drawSwayingFoliage(Graphics2D g,String mapId) {
-        // Lively swaying bush & frond clusters on the first 3 maps (easy, dien-bien/normal, hard)
-        double[][] bushes=switch(mapId) {
-            case "easy" -> EASY_BUSHES;
-            case "dien-bien" -> DIEN_BIEN_BUSHES;
-            case "hard" -> HARD_BUSHES;
-            case "custom" -> CUSTOM_BUSHES;
-            default -> null;
+    private void drawSwayingFoliage(Graphics2D g) {
+        double[][] bushes=switch(scene) {
+            case EASY -> EASY_BUSHES;
+            case NORMAL -> DIEN_BIEN_BUSHES;
+            case HARD,WINTER -> HARD_BUSHES;
+            case CUSTOM -> CUSTOM_BUSHES;
         };
-        if(bushes!=null) {
-            for(double[] b:bushes) drawSwayingBush(g,b[0],b[1],b[2],b[3]);
-        }
-        if("dien-bien".equals(mapId)) {
+        for(double[] b:bushes) drawSwayingBush(g,b[0],b[1],b[2],b[3]);
+        if(scene==AmbientScene.WINTER) return;
+        if(scene==AmbientScene.NORMAL) {
             g.setStroke(new java.awt.BasicStroke(1.6f,java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
             for(double[] gr:GRASS) {
                 double x=gr[0],y=gr[1],sc=gr[2],ph=gr[3];
@@ -261,7 +278,7 @@ public final class AmbientEffects {
     }
 
     private void drawSwayingBush(Graphics2D g,double x,double y,double sc,double phase) {
-        boolean winter=ui.BattlefieldArt.getActiveSkin()==game.SkinTheme.WINTER;
+        boolean winter=scene==AmbientScene.WINTER;
         // Traveling wind wave bends layered hand-painted olive/golden (or frosted snow) foliage fronds
         double wind=Math.sin(time*2.3+phase+x*.007)*5.6*sc+Math.sin(time*4.1+phase*1.5)*1.5*sc;
         double lift=Math.cos(time*2.3+phase)*1.2*sc;
@@ -322,127 +339,42 @@ public final class AmbientEffects {
         }
     }
 
-    /** Renders a smooth, opaque, anti-aliased waving Vietnamese flag anchored at (px, py). */
-    public static void drawFlag(Graphics2D g,double px,double py,double w,double h,double time,double phase) {
-        Graphics2D fg=(Graphics2D)g.create();
-        fg.setComposite(AlphaComposite.SrcOver);
-        fg.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-        int slices=24;
-        double sw=w/slices;
-        double amp=h*.15;
-        double[] topY=new double[slices+1];
-        double[] botY=new double[slices+1];
-        double[] dx=new double[slices+1];
-        for(int i=0;i<=slices;i++) {
-            double t=i/(double)slices;
-            double env=Math.pow(t,.85);
-            double wave=Math.sin(time*3.4-t*3.8+phase)*.74+Math.sin(time*5.3-t*6.2+phase*1.6)*.26;
-            double flutter=wave*amp*env;
-            // Slight foreshortening as cloth bends
-            dx[i]=px+t*w*(1-.03*Math.abs(wave)*env);
-            topY[i]=py+flutter;
-            botY[i]=py+h+flutter*(1+.08*t);
-        }
-        for(int i=0;i<slices;i++) {
-            double slope=(topY[i+1]-topY[i])/Math.max(.5,sw);
-            double shade=Math.max(-1,Math.min(1,-slope*1.9));
-            int r=(int)Math.round(198+shade*28);
-            int gr=(int)Math.round(32+Math.max(0,shade)*16);
-            int b=(int)Math.round(28+Math.max(0,shade)*12);
-            Path2D.Double seg=new Path2D.Double();
-            seg.moveTo(dx[i],topY[i]);
-            seg.lineTo(dx[i+1]+.45,topY[i+1]);
-            seg.lineTo(dx[i+1]+.45,botY[i+1]);
-            seg.lineTo(dx[i],botY[i]);
-            seg.closePath();
-            fg.setColor(new Color(Math.min(238,Math.max(145,r)),gr,b));
-            fg.fill(seg);
-        }
-        // Crisp dark hand-painted outline around the waving cloth
-        Path2D.Double outline=new Path2D.Double();
-        outline.moveTo(dx[0],topY[0]);
-        for(int i=1;i<=slices;i++) outline.lineTo(dx[i],topY[i]);
-        for(int i=slices;i>=0;i--) outline.lineTo(dx[i],botY[i]);
-        outline.closePath();
-        fg.setColor(new Color(42,22,16,215));
-        fg.setStroke(new java.awt.BasicStroke((float)Math.max(1.0,h*.065),
-            java.awt.BasicStroke.CAP_ROUND,java.awt.BasicStroke.JOIN_ROUND));
-        fg.draw(outline);
-
-        // Golden 5-pointed star riding and tilting smoothly with the center cloth wave
-        int mid=slices/2;
-        double starX=(dx[mid-1]+dx[mid+1])*.5;
-        double starY=(topY[mid]+botY[mid])*.5;
-        double localSlope=Math.atan2(topY[mid+2]-topY[mid-2],dx[mid+2]-dx[mid-2]);
-        double outer=h*.29,inner=outer*.40;
-        Path2D.Double star=new Path2D.Double();
-        for(int k=0;k<10;k++) {
-            double a=-Math.PI/2+k*Math.PI/5+localSlope*.45;
-            double rad=k%2==0?outer:inner;
-            double sx=starX+Math.cos(a)*rad,sy=starY+Math.sin(a)*rad;
-            if(k==0) star.moveTo(sx,sy); else star.lineTo(sx,sy);
-        }
-        star.closePath();
-        fg.setColor(new Color(92,48,12,185));
-        fg.setStroke(new java.awt.BasicStroke((float)Math.max(.8,h*.045)));
-        fg.draw(star);
-        fg.setColor(new Color(255,222,68));
-        fg.fill(star);
-        fg.dispose();
-    }
-
-    private void drawMapAnimations(Graphics2D g,String mapId) {
-        switch(mapId) {
-            case "easy" -> {
-                // Burning jeep: warm ground glow, rising dark smoke plume, flickering flames, flying embers
-                drawFireGlow(g,238,635,54,0.22);
-                drawSmokePlume(g,222,624,52,155,1.05,0.74,16,0.34,0.0);
-                drawFlickerFire(g,215,626,11,16,0.0);
-                drawFlickerFire(g,254,629,14,20,1.7);
-                drawRisingEmbers(g,235,628,28,95,9,0.4);
-                // Command bunker entrance subtle warm lantern glow
-                drawFireGlow(g,1048,152,26,0.16);
-            }
-            case "dien-bien" -> {
-                // Command bunker doorway subtle warm glow
-                drawFireGlow(g,1038,148,26,0.14);
-            }
-            case "hard" -> {
-                // Horizon wildfires + rising smoke + drifting embers
-                drawFireGlow(g,1118,58,48,0.26);
-                drawSmokePlume(g,1118,56,42,72,0.85,0.52,10,0.48,0.5);
-                drawSmokePlume(g,960,44,36,56,0.75,0.42,8,0.55,2.1);
-                drawFlickerFire(g,1116,58,10,14,0.4);
-                drawFlickerFire(g,1148,62,8,11,2.2);
-                drawRisingEmbers(g,1125,58,36,65,7,1.2);
-                // Smoldering brick ruins wisps
-                drawSmokePlume(g,595,322,18,52,0.48,0.34,8,0.58,1.1);
-                drawSmokePlume(g,980,198,16,46,0.44,0.32,7,0.62,2.7);
-                drawSmokePlume(g,1142,538,18,48,0.46,0.32,7,0.60,3.9);
-                // Shimmering water puddles
+    private void drawMapAnimations(Graphics2D g) {
+        switch(scene) {
+            case EASY -> drawFireGlow(g,1048,152,26,.16);
+            case NORMAL -> drawFireGlow(g,1038,148,26,.14);
+            case HARD,WINTER -> {
                 drawWaterShimmer(g,278,412,24,7,0.0);
                 drawWaterShimmer(g,1048,165,22,6,1.8);
-                // Bunker entrance warm glow
-                drawFireGlow(g,1102,308,28,0.16);
+                if(scene==AmbientScene.HARD) drawFireGlow(g,1102,308,28,.16);
             }
-            case "custom" -> {
-                // Flowing creek under wooden bridge + shimmering puddles
+            case CUSTOM -> {
                 drawWaterShimmer(g,85,545,18,6,0.6);
                 drawWaterShimmer(g,860,702,24,6,2.1);
-                // Horizon wildfire & smoke plume
-                drawFireGlow(g,978,60,44,0.25);
-                drawSmokePlume(g,978,56,48,76,0.92,0.56,12,0.44,0.9);
-                drawFlickerFire(g,976,62,10,15,0.8);
-                drawRisingEmbers(g,978,60,26,60,7,1.5);
-                // Smoldering ruins & destroyed tank wisps
-                drawSmokePlume(g,150,305,16,46,0.42,0.30,7,0.64,0.3);
-                drawSmokePlume(g,388,275,18,50,0.46,0.35,8,0.56,1.8);
-                drawSmokePlume(g,465,245,15,42,0.40,0.28,6,0.66,3.1);
-                drawSmokePlume(g,1170,615,16,46,0.44,0.30,7,0.62,4.2);
-                // Bunker entrance warm glow
-                drawFireGlow(g,1144,152,26,0.16);
+                drawFireGlow(g,1144,152,26,.16);
             }
-            default -> {}
+        }
+    }
+
+    private void drawSceneFires(Graphics2D g) {
+        for(int i=0;i<scene.fires.size();i++) {
+            AmbientScene.Fire fire=scene.fires.get(i);
+            boolean wreck=scene==AmbientScene.EASY;
+            if(fire.rise()>0) {
+                drawSmokePlume(g,fire.x(),fire.y()-4,fire.drift(),fire.rise(),
+                    wreck?1.1:1.0,wreck?.70:.54,wreck?19:11,wreck?.36:.58+i*.027,i*2.61);
+            }
+            drawFireGlow(g,fire.x(),fire.y()-2,fire.width()*.42,wreck?.22:.13);
+            if(wreck) {
+                drawWreckFire(g,fire,i);
+            } else {
+                BufferedImage frame=DistantFlame.frame(time,i);
+                spriteTransform.setToTranslation(fire.x(),fire.y());
+                spriteTransform.scale(fire.width()/frame.getWidth(),fire.height()/frame.getHeight());
+                spriteTransform.translate(-DistantFlame.PIVOT_X,-DistantFlame.PIVOT_Y);
+                g.setComposite(AlphaComposite.SrcOver.derive(fire.rise()>0?.88f:.50f));
+                g.drawImage(frame,spriteTransform,null);
+            }
         }
     }
 
@@ -466,22 +398,58 @@ public final class AmbientEffects {
         g.setComposite(AlphaComposite.SrcOver);
     }
 
-    private void drawFlickerFire(Graphics2D g,double x,double y,double w,double h,double phase) {
-        g.setComposite(AlphaComposite.SrcOver);
-        for(int i=0;i<3;i++) {
-            double p=time*(8.2+i*2.3)+phase+i*1.9;
-            double sway=Math.sin(p)*w*.28;
-            double fh=h*(0.76+0.28*Math.sin(p*1.3+i));
-            double fw=w*(0.88-i*0.18);
-            double bx=x+(i-1)*w*.24;
-            Path2D.Double tongue=new Path2D.Double();
-            tongue.moveTo(bx-fw*.5,y);
-            tongue.quadTo(bx-fw*.45+sway*.4,y-fh*.55,bx+sway,y-fh);
-            tongue.quadTo(bx+fw*.45+sway*.4,y-fh*.55,bx+fw*.5,y);
-            tongue.closePath();
-            g.setColor(i==0?new Color(224,72,18,210):i==1?new Color(252,144,28,225):new Color(255,228,112,230));
-            g.fill(tongue);
+    private static final class WreckFlames {
+        private static final BufferedImage[] FRAMES=makeFlames();
+    }
+
+    private void drawWreckFire(Graphics2D g,AmbientScene.Fire fire,int index) {
+        double phase=index*2.21;
+        double pulse=.52+.22*Math.sin(time*6.7+phase)+.14*Math.sin(time*12.7+phase*2);
+        double width=fire.width()*(.91+.15*pulse);
+        double height=fire.height()*(.77+.34*pulse);
+        double x=fire.x()+Math.sin(time*5.3+phase)*width*.022;
+        double y=fire.y()-height*.47;
+        double clock=time*8+phase*4;
+        long tick=(long)clock;
+        double blend=clock-tick;
+        double opacity=.84+.14*pulse;
+        var flames=WreckFlames.FRAMES;
+        int frame=Math.floorMod(tick,flames.length);
+        drawSprite(g,flames[frame],x,y,width,height,opacity*(1-blend));
+        drawSprite(g,flames[(frame+1)%flames.length],x,y,width,height,opacity*blend);
+        drawRisingEmbers(g,fire.x(),fire.y(),fire.width(),60,6,phase);
+    }
+
+    private static BufferedImage[] makeFlames() {
+        BufferedImage[] frames=new BufferedImage[8];
+        for(int frame=0;frame<frames.length;frame++) {
+            BufferedImage image=new BufferedImage(96,56,BufferedImage.TYPE_INT_ARGB_PRE);
+            Graphics2D g=image.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            for(int tongue=0;tongue<7;tongue++) {
+                double phase=frame*Math.PI/4+tongue*2.31;
+                double x=13+tongue*11.5+2*Math.sin(phase);
+                double height=14+12*Math.sin(Math.PI*tongue/6)+8*Math.sin(phase)+5*Math.sin(2*phase);
+                double lean=5+5*Math.sin(phase+1.3),base=49+(tongue%3)*2;
+                flame(g,x,base,9,height,lean,new Color(255,157,55,181),new Color(181,57,17,85));
+                flame(g,x+1,base,5.7,height*.68,lean*.62,new Color(255,223,124,244),new Color(244,102,25,174));
+                flame(g,x+.5,base-1,3.1,height*.39,lean*.32,new Color(255,246,176,250),new Color(254,158,53,144));
+            }
+            g.dispose();
+            frames[frame]=image;
         }
+        return frames;
+    }
+
+    private static void flame(Graphics2D g,double x,double base,double halfWidth,double height,double lean,
+                              Color hot,Color edge) {
+        var tongue=new Path2D.Double();
+        tongue.moveTo(x-halfWidth,base);
+        tongue.curveTo(x-halfWidth-2,base-height*.42,x+lean-4,base-height*.57,x+lean,base-height);
+        tongue.curveTo(x+lean+5,base-height*.40,x+halfWidth+4,base-height*.35,x+halfWidth,base);
+        tongue.quadTo(x,base+3,x-halfWidth,base);
+        g.setPaint(new GradientPaint((float)x,(float)(base-height),edge,(float)x,(float)base,hot));
+        g.fill(tongue);
     }
 
     private void drawFireGlow(Graphics2D g,double x,double y,double radius,double baseAlpha) {

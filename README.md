@@ -4,19 +4,24 @@ Game tower defense viết bằng Java Swing cho đồ án OOP.
 
 ## Yêu cầu
 
-- JDK 17
-- Maven
+Để build, dùng JDK 17 trở lên và đặt `JAVA_HOME` trỏ tới JDK hoặc thêm thư mục `bin` của JDK vào `PATH`. Để chạy JAR chỉ cần Java 17 trở lên.
 
 ## Chạy
 
 ```powershell
-mvn clean package
-java -jar target/oop-project-2026-1-1.0.0.jar
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+java -jar dist/ThuThanh.jar
 ```
 
-Mỗi trận có 8 đợt. Hạ hết địch trong đợt cuối để thắng. Khi căn cứ hết máu, trận kết thúc với kết quả thất bại. Bạn có thể chơi lại hoặc về sảnh từ màn hình kết quả.
+Script biên dịch từ nguồn với `--release 17`, đóng gói tài nguyên và chạy các lớp `*Check` với assertions bật. Có thể chạy bằng `.\run.bat` hoặc chuyển riêng JAR sang máy khác.
 
-Độ khó được mở khóa theo tiến trình: cần thắng ở mức **Dễ** để mở **Thường**, và thắng **Thường** để mở **Khó**. Tiến trình mở khóa được lưu giữa các lần chơi.
+Với Maven 3.9, chạy `mvn clean package` để tạo `target/maven/oop-project-2026-1-1.0.0.jar`. Maven biên dịch các lớp kiểm thử. Dùng `build.ps1` để thực thi các kiểm thử dạng `main`.
+
+Nếu dùng VS Code, mở riêng thư mục chứa `pom.xml` của mỗi worktree để Java Language Server import từng bản độc lập. Chọn **Thủ Thành** trong **Run and Debug** để chạy `main.Main`.
+
+Dễ, Thường và Tùy chỉnh mở sẵn theo cấu hình hiện tại. Chiến dịch **Mùa Đông** mở ở lựa chọn **Khó** sau khi nhận đủ hai đá quý từ vòng quay. Dễ, Thường và Mùa Đông có 8 đợt. Tùy chỉnh có 12 đợt.
+
+Hạ hết địch trong đợt cuối để thắng. Trận kết thúc khi căn cứ hết máu. Bạn có thể chơi lại hoặc về sảnh từ màn hình kết quả.
 
 ## Điều khiển
 

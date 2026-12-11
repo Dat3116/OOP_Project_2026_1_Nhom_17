@@ -21,7 +21,6 @@ final class ReferenceTowerPopup {
     private static final BufferedImage GUN=load("machine-gun");
     private static final BufferedImage STANDARD=load("tower");
     private static final BufferedImage MORTAR=loadArt("mortar");
-    private static final BufferedImage ARTILLERY=loadArt("artillery");
     private static final BufferedImage RADAR=loadArt("radar_anti_air");
 
     private ReferenceTowerPopup() {}
@@ -32,10 +31,19 @@ final class ReferenceTowerPopup {
 
     static void draw(Graphics2D g,Rectangle panel,Tower tower) {
         TowerType type=tower.getType();
+        var model=SeasonalModels.tower(BattlefieldArt.effectiveAllySkin(),type);
+        if(model!=null) {
+            g.drawImage(STANDARD,panel.x,panel.y,null);
+            model.portrait(g,panel.x+scale(160),panel.y+scale(290),116);
+            return;
+        }
         g.drawImage(type==TowerType.MACHINE_GUN?GUN:STANDARD,panel.x,panel.y,null);
+        if(type==TowerType.ARTILLERY_105) {
+            PaintedModels.portrait(g,type,panel.x+scale(160),panel.y+scale(280),116);
+            return;
+        }
         BufferedImage portrait=switch(type) {
             case MORTAR_82 -> MORTAR;
-            case ARTILLERY_105 -> ARTILLERY;
             case RADAR -> RADAR;
             default -> null;
         };

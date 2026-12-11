@@ -3,6 +3,7 @@ package map.maps;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
+import map.AmbientScene;
 import map.GameMap;
 import map.Path;
 import map.TowerSlot;
@@ -12,12 +13,12 @@ public final class PaintedBattlefields extends GameMap {
     private static final double SCALE=HEIGHT/941.0;
     private static final double LEFT=(WIDTH-1672*SCALE)/2;
 
-    private PaintedBattlefields(String id,List<Path> roads,List<TowerSlot> slots) {
-        super(id,"/resources/maps/"+id+".png",roads,slots,List.of());
+    private PaintedBattlefields(String id,AmbientScene scene,List<Path> roads,List<TowerSlot> slots) {
+        super(id,scene,roads,slots,List.of(),null);
     }
 
     public static GameMap easy() {
-        return new PaintedBattlefields("easy",List.of(road(
+        return new PaintedBattlefields("easy",AmbientScene.EASY,List.of(road(
             -16,864,54,837,133,804,214,768,299,731,382,711,460,713,547,729,636,742,721,745,
             808,735,879,711,937,667,954,634,939,607,902,581,846,562,777,548,702,539,626,534,
             544,526,475,513,411,491,360,465,327,432,323,399,346,365,383,335,436,310,500,298,
@@ -27,9 +28,17 @@ public final class PaintedBattlefields extends GameMap {
     }
 
     public static GameMap hard() {
+        return hardTerrain("hard",AmbientScene.HARD);
+    }
+
+    public static GameMap winter() {
+        return hardTerrain("winter",AmbientScene.WINTER);
+    }
+
+    private static GameMap hardTerrain(String id,AmbientScene scene) {
         Path lowerJoin=road(930,576,976,563,1012,542,1040,489,1072,459,1101,443,1137,441,1189,452,1216,465);
         Path base=road(1216,465,1243,476,1300,492,1359,487,1413,466,1431,444);
-        return new PaintedBattlefields("hard",List.of(
+        return new PaintedBattlefields(id,scene,List.of(
             join(road(-16,167,59,179,137,200,218,206,304,208,389,225,470,264,551,290,635,299,
                 720,285,809,248,903,224,995,210,1066,218,1122,246,1165,287,1187,338,
                 1175,382,1167,419,1178,445,1216,465),base),
@@ -44,7 +53,7 @@ public final class PaintedBattlefields extends GameMap {
         Path base=road(1047,750,1084,770,1126,789,1197,798,1257,788,1295,761,1326,718,
             1375,681,1421,643,1450,603,1460,562,1443,529,1406,502,1353,483,1294,466,
             1248,440,1230,400,1244,365,1274,336,1323,309,1371,282,1418,248,1460,219,1505,193);
-        return new PaintedBattlefields("custom",List.of(
+        return new PaintedBattlefields("custom",AmbientScene.CUSTOM,List.of(
             join(road(-16,143,77,152,155,180,216,217,270,258,322,276,392,279,469,264,
                 548,240,627,226,708,222,788,229,845,249,880,277,885,307,863,340,821,373,
                 761,402,717,431,700,458,716,482,750,503,798,514,852,520,887,521,930,522,

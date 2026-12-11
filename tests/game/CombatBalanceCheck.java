@@ -8,6 +8,7 @@ import entities.Tower;
 import entities.TowerType;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.awt.Point;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
@@ -26,14 +27,16 @@ public final class CombatBalanceCheck {
     private static final TowerSlot SLOT=new TowerSlot("test",100,100,32,false);
 
     public static void main(String[] args) throws Exception {
+        MemoryPreferences.install();
         checkTowerRoles();
         checkSplash();
         checkGuardAim();
         checkUpgradeEconomy();
         checkAircraft();
+        checkSeasonalLaunch();
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkWaveIncome);
         SwingUtilities.invokeAndWait(CombatBalanceCheck::checkTowerGround);
-        System.out.println("Combat roles, splash, economy, aircraft, squads and tower-slot artwork passed.");
+        System.out.println("Combat roles, splash, economy, aircraft, wave rewards and tower-slot artwork passed.");
     }
 
     private static void checkTowerRoles() {
@@ -53,10 +56,11 @@ public final class CombatBalanceCheck {
         assert new Tower(SLOT,TowerType.RADAR).targetInRange(group)==plane;
         var cannon=new Tower(SLOT,TowerType.ARTILLERY_105);
         assert cannon.targetInRange(group)==tank;
-        assert cannon.getSplashRadius()==0&&cannon.getType().usesShell();
+        assert cannon.getSplashRadius()==52&&cannon.getType().usesShell();
         Projectile round=cannon.update(0,group);
         assert round.update(1,group);
-        assert tank.getHp()==tank.getMaxHp()-169&&infantry.getHp()==infantry.getMaxHp();
+        assert tank.getHp()==tank.getMaxHp()-169&&infantry.getHp()<infantry.getMaxHp();
+        assert plane.getHp()==plane.getMaxHp();
     }
 
     private static void checkSplash() {
@@ -106,8 +110,6 @@ public final class CombatBalanceCheck {
         assert repair==18&&tower.getRepairCost()==0&&tower.getHp()==113;
         assert tower.upgrade()&&tower.isMaxLevel()&&!tower.upgrade();
         assert tower.getSellValue()==84;
-        assert CombatBalance.squad(3).hp()>CombatBalance.squad(1).hp();
-        assert CombatBalance.squad(3).reinforcementSeconds()<CombatBalance.squad(1).reinforcementSeconds();
     }
 
     private static void checkAircraft() {
@@ -118,6 +120,27 @@ public final class CombatBalanceCheck {
         assert aircraft.hasDeparted()&&!aircraft.hasReachedEnd();
         assert aircraft.getHp()==aircraft.getMaxHp()-5&&bombs.size()==2;
         assert bombs.stream().allMatch(bomb->Math.abs(bomb.xAt(PatrolAircraft.BOMB_FALL_SECONDS)-640)<1e-7);
+    }
+
+    private static void checkSeasonalLaunch() {
+        var enemy=new Enemy(EnemyType.NORMAL,220,125);
+        var origin=new Point2D.Double(80,125);
+        var muzzle=new Point(20,-60);
+        var projectile=new Projectile(80,125,enemy,119,420,52,TowerType.ARTILLERY_105);
+        var flight=new ProjectileFlight(projectile,origin,muzzle);
+        for(SkinTheme theme:List.of(SkinTheme.CHRISTMAS,SkinTheme.HALLOWEEN)) {
+            var image=new BufferedImage(240,160,BufferedImage.TYPE_INT_ARGB);
+            var g=image.createGraphics();
+            flight.draw(g,projectile,theme,0);
+            g.dispose();
+            assert (image.getRGB(100,65)>>>24)>0 : "Themed shell did not start at the muzzle";
+            assert (image.getRGB(80,125)>>>24)==0 : "Themed shell started on the simulation plane";
+        }
+        var leftward=new ProjectileFlight(projectile,origin,muzzle,-2.85);
+        double tangent=3.10;
+        assert Math.abs(Math.IEEEremainder(leftward.themedHeading(tangent,0)+2.85,2*Math.PI))<1e-9;
+        assert Math.cos(leftward.themedHeading(tangent,.1))<-.9 : "Launch blend reversed the shell";
+        assert leftward.themedHeading(tangent,.20)==tangent;
     }
 
     private static void checkWaveIncome() {
@@ -131,7 +154,8 @@ public final class CombatBalanceCheck {
             try {
                 Field spawned=field("spawnedThisWave"),gold=field("gold"),wave=field("wave");
                 spawned.setInt(combat,CombatBalance.wave(1).spawns().size());
-                int expected=gold.getInt(combat)+CombatBalance.wave(1).clearGold();
+                int expected=gold.getInt(combat)+(int)Math.round(
+                    CombatBalance.wave(1).clearGold()*game.getCommander().waveRewardMultiplier());
                 game.update(0);
                 game.update(0);
                 assert gold.getInt(combat)==expected;

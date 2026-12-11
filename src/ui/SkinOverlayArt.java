@@ -144,7 +144,7 @@ public final class SkinOverlayArt {
         g.fillRect(x - 4, by - 24, 8, 2);
     }
 
-    /** Optional overhead icon for ally defender soldiers (Christmas outfit is painted directly onto the sprite in SkinTint). */
+    /** Overhead pumpkin for allied defenders using the Halloween skin. */
     public static void drawDefenderSkin(Graphics2D graphics, SkinTheme theme, int x, int y, double time) {
         if (theme != SkinTheme.HALLOWEEN) return;
         Graphics2D g = (Graphics2D) graphics.create();
@@ -192,7 +192,8 @@ public final class SkinOverlayArt {
      */
     public static void drawTowerNightNeon(Graphics2D graphics, SkinTheme theme, TowerType type,
             int x, int y, double time, float power) {
-        if ((theme != SkinTheme.CHRISTMAS && theme != SkinTheme.HALLOWEEN) || power <= 0.02f) return;
+        if ((theme != SkinTheme.CHRISTMAS && theme != SkinTheme.HALLOWEEN) || power <= 0.02f
+            || SeasonalModels.tower(theme, type) != null) return;
         Graphics2D g = (Graphics2D) graphics.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         float p = Math.max(0f, Math.min(1f, power));
@@ -574,143 +575,27 @@ public final class SkinOverlayArt {
         g.fill(star);
     }
 
-    /**
-     * Smooth, vibrant 60 FPS themed projectiles for Christmas & Halloween ally weapon skins.
-     * Returns true if a themed projectile was drawn (overriding the default projectile).
-     */
-    public static boolean drawThemedProjectile(Graphics2D graphics, SkinTheme theme, TowerType type,
-            double x, double y, double heading, double time) {
-        if (theme != SkinTheme.CHRISTMAS && theme != SkinTheme.HALLOWEEN) return false;
-        Graphics2D g = (Graphics2D) graphics.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.translate(x, y);
-
-        if (theme == SkinTheme.CHRISTMAS) {
-            // Every shot is a cute flying Christmas Gift Box with ribbon, bow & twinkling snow-gold trail!
-            int s = type == TowerType.ARTILLERY_105 ? 14 : (type == TowerType.MORTAR_82 ? 12 : 9);
-            float haloR = s * 1.25f;
-            g.setPaint(new RadialGradientPaint(0, 0, haloR, new float[]{0f, 1f},
-                new Color[]{new Color(255, 236, 138, 145), new Color(255, 120, 80, 0)}));
-            g.fillOval((int) -haloR, (int) -haloR, (int) (haloR * 2), (int) (haloR * 2));
-            // Trailing snow-gold tail
-            g.setColor(new Color(255, 248, 224, 165));
-            g.setStroke(new BasicStroke(type.usesShell() ? 3.0f : 2.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.drawLine(0, 0, (int) (-Math.cos(heading) * (s + 6)), (int) (-Math.sin(heading) * (s + 6)));
-            // Spinning wrapped Christmas gift box
-            g.rotate(type.usesShell() ? time * 9.5 : heading);
-            Color boxColor = type == TowerType.MORTAR_82 ? new Color(46, 168, 72)
-                : (type == TowerType.RADAR ? new Color(56, 148, 224) : new Color(224, 46, 44));
-            g.setColor(new Color(44, 20, 14));
-            g.fillRoundRect(-s / 2 - 1, -s / 2 - 1, s + 2, s + 2, 4, 4);
-            g.setColor(boxColor);
-            g.fillRoundRect(-s / 2, -s / 2, s, s, 3, 3);
-            // Golden ribbon cross & tiny bow on top
-            g.setColor(new Color(255, 228, 88));
-            int rw = Math.max(2, s / 4);
-            g.fillRect(-rw / 2, -s / 2, rw, s);
-            g.fillRect(-s / 2, -rw / 2, s, rw);
-            g.fillOval(-3, -s / 2 - 2, 3, 3);
-            g.fillOval(0, -s / 2 - 2, 3, 3);
-        } else {
-            // HALLOWEEN
-            if (type.usesShell()) {
-                // Spinning glowing Jack-o'-lantern Pumpkin Bomb with violet-orange flame tail
-                g.setPaint(new RadialGradientPaint(0, 0, 18, new float[]{0f, 0.55f, 1f},
-                    new Color[]{new Color(255, 162, 36, 175), new Color(164, 62, 242, 95), new Color(120, 32, 200, 0)}));
-                g.fillOval(-18, -18, 36, 36);
-                g.setColor(new Color(172, 74, 246, 185));
-                g.setStroke(new BasicStroke(4.0f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawLine(0, 0, (int) (-Math.cos(heading) * 20), (int) (-Math.sin(heading) * 20));
-                g.rotate(time * 8.0);
-                int r = type == TowerType.ARTILLERY_105 ? 8 : 6;
-                drawPumpkin(g, 0, 0, r);
-            } else {
-                // Spectral violet-green plasma bolt for Machine Gun / Radar
-                g.rotate(heading);
-                g.setPaint(new GradientPaint(-18, 0, new Color(148, 56, 232, 0), 6, 0, new Color(178, 92, 255, 235)));
-                g.setStroke(new BasicStroke(4.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                g.drawLine(-18, 0, 6, 0);
-                g.setColor(new Color(128, 255, 146, 240));
-                g.fillOval(0, -3, 8, 6);
-            }
-        }
-
-        g.dispose();
-        return true;
+    static boolean hasProjectileModel(SkinTheme theme, TowerType type) {
+        return ReviewedArt.hasSeasonalRound(theme, type);
     }
 
-    /**
-     * Smooth, vibrant 60 FPS themed explosion impacts for Christmas & Halloween ally weapon skins.
-     * Returns true if a themed impact was drawn.
-     */
-    public static boolean drawThemedImpact(Graphics2D graphics, SkinTheme theme, TowerType type,
-            double x, double y, double t) {
-        if (theme != SkinTheme.CHRISTMAS && theme != SkinTheme.HALLOWEEN) return false;
-        if (t < 0 || t >= 1.0) return true;
-        Graphics2D g = (Graphics2D) graphics.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g.translate(x, y);
-        double maxR = type == TowerType.ARTILLERY_105 ? 48 : (type == TowerType.MORTAR_82 ? 38 : 20);
-        double ease = 1.0 - Math.pow(1.0 - t, 2.5);
-        float alpha = (float) Math.max(0.0, 1.0 - t);
+    public static int projectileBodyOffset(SkinTheme theme, TowerType type, EnemyType target) {
+        return type == TowerType.MACHINE_GUN
+            && (hasProjectileModel(theme, type) || ReviewedArt.hasSeasonalImpact(theme, type))
+            ? BattlefieldArt.groundTargetBodyHeight(target) : 0;
+    }
 
-        if (theme == SkinTheme.CHRISTMAS) {
-            // Festive crimson-gold & snow-white star burst
-            float r = (float) Math.max(4, maxR * ease);
-            g.setPaint(new RadialGradientPaint(0, 0, r, new float[]{0f, 0.55f, 1f},
-                new Color[]{
-                    new Color(255, 252, 212, (int) (220 * alpha)),
-                    new Color(238, 66, 54, (int) (145 * alpha)),
-                    new Color(180, 236, 255, 0)
-                }));
-            g.fillOval((int) -r, (int) -r, (int) (r * 2), (int) (r * 2));
-            g.setStroke(new BasicStroke(2.4f * alpha + 0.6f));
-            g.setColor(new Color(255, 234, 122, (int) (235 * alpha)));
-            g.drawOval((int) -r, (int) -(r * 0.72), (int) (r * 2), (int) (r * 1.44));
-            // Radiating golden stars & snow sparkles
-            int rays = type.usesShell() ? 7 : 4;
-            for (int i = 0; i < rays; i++) {
-                double a = (Math.PI * 2 * i / rays) + t * 1.2;
-                double d = maxR * (0.35 + ease * 0.85);
-                double px = Math.cos(a) * d, py = Math.sin(a) * d * 0.75;
-                if (i % 2 == 0) {
-                    drawStar(g, px, py, 5.5 * alpha + 1.5, 2.4 * alpha + 0.6,
-                        new Color(255, 236, 112, (int) (245 * alpha)));
-                } else {
-                    g.setColor(new Color(236, 248, 255, (int) (235 * alpha)));
-                    g.fillOval((int) px - 3, (int) py - 3, 6, 6);
-                }
-            }
-        } else {
-            // HALLOWEEN: spooky violet-and-pumpkin-orange arcane shockwave + fleeing bats & ghost embers
-            float r = (float) Math.max(4, maxR * ease);
-            g.setPaint(new RadialGradientPaint(0, 0, r, new float[]{0f, 0.52f, 1f},
-                new Color[]{
-                    new Color(255, 168, 42, (int) (225 * alpha)),
-                    new Color(148, 52, 232, (int) (165 * alpha)),
-                    new Color(88, 24, 168, 0)
-                }));
-            g.fillOval((int) -r, (int) -r, (int) (r * 2), (int) (r * 2));
-            g.setStroke(new BasicStroke(2.6f * alpha + 0.6f));
-            g.setColor(new Color(188, 96, 255, (int) (230 * alpha)));
-            g.drawOval((int) -r, (int) -(r * 0.72), (int) (r * 2), (int) (r * 1.44));
-            int rays = type.usesShell() ? 6 : 4;
-            for (int i = 0; i < rays; i++) {
-                double a = (Math.PI * 2 * i / rays) - t * 1.1;
-                double d = maxR * (0.35 + ease * 0.90);
-                int px = (int) Math.round(Math.cos(a) * d), py = (int) Math.round(Math.sin(a) * d * 0.72);
-                if (i % 2 == 0 && type.usesShell()) {
-                    drawBat(g, px, py, 0.65 * alpha + 0.25);
-                } else {
-                    g.setColor(i % 2 == 0
-                        ? new Color(128, 255, 146, (int) (235 * alpha))
-                        : new Color(255, 144, 34, (int) (235 * alpha)));
-                    g.fillOval(px - 3, py - 3, 6, 6);
-                }
-            }
-        }
+    public static boolean drawThemedProjectile(Graphics2D g, SkinTheme theme, TowerType type,
+                                                double x, double y, double heading) {
+        return ReviewedArt.seasonalProjectile(g, theme, type, x, y, heading);
+    }
 
-        g.dispose();
-        return true;
+    public static double impactDuration(SkinTheme theme, TowerType type) {
+        return ReviewedArt.seasonalImpactDuration(theme, type);
+    }
+
+    public static boolean drawThemedImpact(Graphics2D g, SkinTheme theme, TowerType type,
+                                           double x, double y, double ageSeconds) {
+        return ReviewedArt.seasonalImpact(g, theme, type, x, y, ageSeconds);
     }
 }

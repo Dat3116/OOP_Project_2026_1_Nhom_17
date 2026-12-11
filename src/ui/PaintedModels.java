@@ -30,6 +30,10 @@ final class PaintedModels {
         sprite.drawGroundShadow(g,x,y,towerHeading(sprite,heading));
     }
 
+    static void seasonalTowerShadow(Graphics2D g,int x,int y) {
+        drawContactShadow(g,x,y,68,30);
+    }
+
     private static double towerHeading(ReviewedArt.Sprite sprite,double yaw) {
         if(!sprite.hasGroundFrames()) return screenHeading(yaw);
         return Math.atan2(Math.sin(yaw)*EmplacementArt.SLOPE/TowerGroundArt.MAP_DEPTH,Math.cos(yaw));
@@ -133,7 +137,11 @@ final class PaintedModels {
     }
 
     private static void contact(Graphics2D g,int x,int y,int width,int height) {
-        g.drawImage(CONTACT,x-width/2+2,y-height/2+2,width,height,null);
+        drawContactShadow(g,x+2,y+2,width,height);
+    }
+
+    private static void drawContactShadow(Graphics2D g,int x,int y,int width,int height) {
+        g.drawImage(CONTACT,x-width/2,y-height/2,width,height,null);
     }
 
     private static BufferedImage contactShadow() {

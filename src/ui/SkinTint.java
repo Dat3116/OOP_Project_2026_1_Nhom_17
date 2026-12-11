@@ -4,8 +4,6 @@ import game.SkinTheme;
 import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
@@ -15,7 +13,7 @@ import java.util.WeakHashMap;
 public final class SkinTint {
     private static final EnumMap<SkinTheme, WeakHashMap<BufferedImage, BufferedImage>> SPRITE_CACHE =
         new EnumMap<>(SkinTheme.class);
-    private static final Map<String, BufferedImage> MAP_CACHE = new HashMap<>();
+    private static final WeakHashMap<BufferedImage, BufferedImage> CHRISTMAS_TOWER_CACHE = new WeakHashMap<>();
 
     static {
         for (SkinTheme t : SkinTheme.values()) SPRITE_CACHE.put(t, new WeakHashMap<>());
@@ -31,9 +29,12 @@ public final class SkinTint {
      * Studio-grade luminance-preserving recoloring + silhouette-accurate frost dusting.
      * Preserves all dark ink outlines, shading depth, and micro-details without any rough overlays.
      */
-    public static BufferedImage tintSprite(BufferedImage src, SkinTheme theme, String spriteId) {
+    public static synchronized BufferedImage tintSprite(BufferedImage src, SkinTheme theme, String spriteId) {
         if (src == null || theme == null || theme == SkinTheme.DEFAULT) return src;
-        WeakHashMap<BufferedImage, BufferedImage> cache = SPRITE_CACHE.get(theme);
+        String id = spriteId == null ? "" : spriteId;
+        boolean christmasTower = theme == SkinTheme.CHRISTMAS
+            && (id.contains("machine-gun") || id.contains("mortar") || id.contains("artillery") || id.contains("radar"));
+        var cache = christmasTower ? CHRISTMAS_TOWER_CACHE : SPRITE_CACHE.get(theme);
         BufferedImage cached = cache.get(src);
         if (cached != null) return cached;
 
@@ -41,8 +42,7 @@ public final class SkinTint {
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB_PRE);
         int[] srcPx = src.getRGB(0, 0, w, h, null, 0, w);
         int[] dstPx = new int[srcPx.length];
-        String id = spriteId == null ? "" : spriteId;
-        boolean isTower = id.contains("machine-gun") || id.contains("mortar") || id.contains("artillery") || id.contains("radar");
+        float[] hsb = theme == SkinTheme.CHRISTMAS ? new float[3] : null;
 
         for (int y = 0; y < h; y++) {
             int row = y * w;
@@ -113,9 +113,8 @@ public final class SkinTint {
                         }
                     }
                     case CHRISTMAS -> {
-                        // Default soldier uniforms & natural weapons + realistic snow piled on gun barrels & towers
-                        // + pixel-fitted Santa cap on defender soldiers!
-                        float[] hsb = Color.RGBtoHSB(r, g, b, null);
+                        // Preserve uniform colors and add snow to exposed tower surfaces.
+                        Color.RGBtoHSB(r, g, b, hsb);
                         float hueDeg = hsb[0] * 360f;
                         float hSat = hsb[1];
                         float hBri = hsb[2];
@@ -125,7 +124,7 @@ public final class SkinTint {
                         ng = g;
                         nb = b;
 
-                        if (isTower && !isSkinTone) {
+                        if (christmasTower && !isSkinTone) {
                             // Thick, organic piled snow blanket covering upward-facing gun barrels, shields, mortar tubes & tower tops!
                             int snowDepth = Math.max(5, h / 20);
                             int wave = (int) Math.round(Math.sin(x * 0.22 + y * 0.05) * Math.max(1.0, snowDepth * 0.25));
@@ -195,12 +194,9 @@ public final class SkinTint {
         return out;
     }
 
-    /** Transforms an entire map background into the seasonal skin concept and caches it. */
-    public static BufferedImage themeMap(BufferedImage base, String mapId, SkinTheme theme) {
+    /** Applies seasonal terrain colors once during map preparation. */
+    public static BufferedImage themeMap(BufferedImage base, SkinTheme theme) {
         if (base == null || theme == null || theme == SkinTheme.DEFAULT) return base;
-        String key = mapId + ":" + theme.name();
-        BufferedImage cached = MAP_CACHE.get(key);
-        if (cached != null) return cached;
 
         int w = base.getWidth(), h = base.getHeight();
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
@@ -290,7 +286,6 @@ public final class SkinTint {
         paintMapProps(g, w, h, theme);
         g.dispose();
 
-        MAP_CACHE.put(key, out);
         return out;
     }
 

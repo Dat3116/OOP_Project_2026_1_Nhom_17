@@ -738,11 +738,7 @@ public final class WinterModeSystem {
         g.fillRect(0, 0, GameMap.WIDTH, GameMap.HEIGHT);
 
         int px = 284, py = 148, pw = 712, ph = 420;
-        // Soft icy outer halo
-        g.setPaint(new RadialGradientPaint(640, 358, 390,
-            new float[]{0f, 0.7f, 1f},
-            new Color[]{new Color(142, 216, 255, 58), new Color(92, 174, 232, 24), new Color(60, 140, 210, 0)}));
-        g.fillOval(250, 88, 780, 540);
+        g.drawImage(BriefingArt.HALO,250,88,null);
 
         // Frosted crystalline panel body
         g.setPaint(new GradientPaint(0, py, new Color(16, 36, 58, 246), 0, py + ph, new Color(10, 22, 38, 248)));
@@ -827,6 +823,21 @@ public final class WinterModeSystem {
         g.setColor(new Color(244, 252, 255));
         g.drawString(btnTxt, briefingButton.x + (briefingButton.width - g.getFontMetrics().stringWidth(btnTxt)) / 2,
             briefingButton.y + 29);
+    }
+
+    private static final class BriefingArt {
+        private static final java.awt.image.BufferedImage HALO=makeHalo();
+
+        private static java.awt.image.BufferedImage makeHalo() {
+            var image=new java.awt.image.BufferedImage(780,540,java.awt.image.BufferedImage.TYPE_INT_ARGB_PRE);
+            Graphics2D g=image.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setPaint(new RadialGradientPaint(390,270,390,new float[]{0f,.7f,1f},
+                new Color[]{new Color(142,216,255,58),new Color(92,174,232,24),new Color(60,140,210,0)}));
+            g.fillOval(0,0,image.getWidth(),image.getHeight());
+            g.dispose();
+            return image;
+        }
     }
 
     private void drawHeaterBrazier(Graphics2D g, double x, double y, float opacity) {

@@ -9,8 +9,10 @@ import java.awt.event.WindowEvent;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import javax.swing.SwingWorker;
 import map.AmbientEffects;
 import map.GameMap;
 import map.MapManager;
@@ -72,6 +74,8 @@ public final class Game {
     private SquadController squads;
     private JFrame window;
     private GamePanel panel;
+    private SwingWorker<Void,Void> pendingMapLoad;
+    private boolean mapLoadFailed;
 
     public Game(MapManager mapManager) {
         this(mapManager,new DifficultyProgress());
@@ -83,7 +87,6 @@ public final class Game {
         BattlefieldArt.setActiveSkin(SkinTheme.DEFAULT);
         BattlefieldArt.setAllyWeaponSkin(treasureVault.getEquippedSkin());
         modules.add(new DebugTools(this));
-        for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
     }
 
     public void showWindow() {
@@ -108,6 +111,11 @@ public final class Game {
         });
         window.setVisible(true);
         panel.startLoop();
+        Thread mapPreparation=new Thread(()->{
+            for(GameMap map:mapManager.getMaps()) mapRenderer.prepare(map);
+        },"map-preparation");
+        mapPreparation.setDaemon(true);
+        mapPreparation.start();
     }
 
     public int getEnemyCount() {
@@ -170,19 +178,57 @@ public final class Game {
         modules.add(module);
     }
 
+    public boolean isLoadingMap() { return pendingMapLoad!=null; }
+    public boolean mapLoadFailed() { return mapLoadFailed; }
+
+    public void selectBattle(Difficulty selected) {
+        requireEdt();
+        if(state!=GameState.LEVEL_SELECT||isLoadingMap()||!isDifficultyUnlocked(selected)) return;
+        GameMap map=mapManager.forDifficulty(selected);
+        if(mapRenderer.isPrepared(map)) {
+            startGame(selected);
+            return;
+        }
+        mapLoadFailed=false;
+        pendingMapLoad=new SwingWorker<>() {
+            @Override protected Void doInBackground() {
+                mapRenderer.prepare(map);
+                return null;
+            }
+
+            @Override protected void done() {
+                if(pendingMapLoad!=this) return;
+                pendingMapLoad=null;
+                try {
+                    get();
+                    startGame(selected);
+                } catch(InterruptedException error) {
+                    Thread.currentThread().interrupt();
+                    mapLoadFailed=true;
+                } catch(ExecutionException error) {
+                    System.err.println(error.getCause());
+                    mapLoadFailed=true;
+                }
+            }
+        };
+        pendingMapLoad.execute();
+    }
+
     public void startGame(Difficulty difficulty) {
         requireEdt();
         java.util.Objects.requireNonNull(difficulty);
         if(!isDifficultyUnlocked(difficulty))
             throw new IllegalStateException("Difficulty is locked: "+difficulty);
         GameMap map=mapManager.forDifficulty(difficulty);
-        this.difficulty=difficulty;
-        this.lastEarnedCups=0;
+        mapRenderer.prepare(map);
         endSession();
-        BattlefieldArt.setActiveSkin(difficulty==Difficulty.HARD?SkinTheme.WINTER:SkinTheme.DEFAULT);
+        this.difficulty=difficulty;
+        lastEarnedCups=0;
+        BattlefieldArt.setActiveSkin(map.getAmbientScene().getSkin());
         BattlefieldArt.setAllyWeaponSkin(treasureVault.getEquippedSkin());
         currentMap=map;
         mapRenderer.activate(map);
+        ambient.start(map);
         map.resetSlots();
         squads=new SquadController(map);
         debug=false;
@@ -284,7 +330,7 @@ public final class Game {
                 module.renderGround(layer);
                 layer.dispose();
             }
-            ambient.draw(g,mapRenderer.hasRestoredBackground(),currentMap.getId());
+            ambient.draw(g,mapRenderer);
             mapRenderer.drawOverlay(g,currentMap,debug);
             for(GameModule module:modules) {
                 Graphics2D layer=(Graphics2D)g.create();
@@ -345,6 +391,8 @@ public final class Game {
     }
 
     private void endSession() {
+        pendingMapLoad=null;
+        mapLoadFailed=false;
         if(currentMap!=null) {
             for(GameModule module:modules) module.onSessionEnded();
             currentMap.resetSlots();
@@ -353,8 +401,8 @@ public final class Game {
         squads=null;
         currentMap=null;
         selectedSlot=null;
-        mapRenderer.resetEffects();
-        ambient.reset();
+        mapRenderer.deactivate();
+        ambient.start(null);
         hoveredSlot=null;
         pointer=null;
         BattlefieldArt.setActiveSkin(SkinTheme.DEFAULT);

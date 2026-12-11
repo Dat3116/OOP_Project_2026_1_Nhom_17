@@ -9,23 +9,30 @@ import java.util.Set;
 
 public abstract class GameMap {
     public static final int WIDTH=1280,HEIGHT=720;
-    private final String id,backgroundResource;
+    private final String id;
+    private final AmbientScene scene;
+    private final Point2D.Double basePosition;
     private final List<Path> paths;
     private final List<TowerSlot> towerSlots;
     private final List<Trench> trenches;
 
-    protected GameMap(String id,String backgroundResource,
-        List<Path> paths,List<TowerSlot> towerSlots,List<Trench> trenches) {
+    protected GameMap(String id,AmbientScene scene,
+        List<Path> paths,List<TowerSlot> towerSlots,List<Trench> trenches,Point2D.Double basePosition) {
         this.id=id;
-        this.backgroundResource=backgroundResource;
+        this.scene=scene;
         this.paths=Collections.unmodifiableList(new ArrayList<>(paths));
         this.towerSlots=Collections.unmodifiableList(new ArrayList<>(towerSlots));
         this.trenches=Collections.unmodifiableList(new ArrayList<>(trenches));
         validateLayout();
+        Point2D.Double end=paths.get(0).getEnd();
+        this.basePosition=basePosition==null?new Point2D.Double(end.x+10,end.y-18)
+            :new Point2D.Double(basePosition.x,basePosition.y);
     }
 
     public String getId() { return id; }
-    public String getBackgroundResource() { return backgroundResource; }
+    public String getBackgroundResource() { return scene.getBackgroundResource(); }
+    public AmbientScene getAmbientScene() { return scene; }
+    public Point2D.Double getBasePosition() { return new Point2D.Double(basePosition.x,basePosition.y); }
     public List<Path> getPaths() { return paths; }
     public List<TowerSlot> getTowerSlots() { return towerSlots; }
     public List<Trench> getTrenches() { return trenches; }
